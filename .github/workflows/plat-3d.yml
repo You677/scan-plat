@@ -1,0 +1,51 @@
+name: Calcul 3D des plats
+on:
+  push:
+    branches: [main]
+    paths: ['plats/plats.json']
+  workflow_dispatch:
+concurrency:
+  group: plat-3d
+  cancel-in-progress: false
+permissions:
+  contents: write
+jobs:
+  calcul:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - name: Y a-t-il un plat à calculer ?
+        id: check
+        run: |
+          n=$(python3 -c "import json;print(sum(1 for p in json.load(open('plats/plats.json')) if p.get('statut')=='calcul'))")
+          echo "n=$n" >> "$GITHUB_OUTPUT"
+      - name: Outils
+        if: steps.check.outputs.n != '0'
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q colmap ffmpeg
+          python3 -m venv /tmp/v
+          /tmp/v/bin/pip install -q open3d "rembg[cpu]" scikit-image trimesh scipy pillow
+      - uses: actions/cache@v4
+        if: steps.check.outputs.n != '0'
+        with:
+          path: ~/.u2net
+          key: u2net-v1
+      - name: Calcul
+        if: steps.check.outputs.n != '0'
+        run: /tmp/v/bin/python pipeline/run_pending.py
+      - name: Enregistrer
+        if: steps.check.outputs.n != '0'
+        run: |
+          git config user.name "calcul-3d"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          for i in 1 2 3 4 5; do
+            git fetch -q origin main && git reset -q --mixed origin/main && git checkout -q origin/main -- plats/plats.json
+            python3 pipeline/apply.py
+            git add plats/plats.json $(python3 -c "import json;print(' '.join(v for v in json.load(open('/tmp/resultats.json')).values() if v))")
+            git commit -q -m "3D calculée" || exit 0
+            git push -q origin HEAD:main && exit 0
+            sleep 5
+          done
+          exit 1

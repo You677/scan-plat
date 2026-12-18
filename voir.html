@@ -3,41 +3,67 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Voir le plat en 3D</title>
+<title>Voir le plat</title>
 <script type="module" src="lib/model-viewer.min.js"></script>
 <style>
-  html,body{margin:0;height:100%;background:#f4f1ec;font-family:system-ui,-apple-system,sans-serif;color:#1d1b18}
+  html,body{margin:0;min-height:100%;background:#f4f1ec;font-family:system-ui,-apple-system,sans-serif;color:#1d1b18}
   header{padding:16px 18px 6px}
   h1{margin:0;font-size:22px}
   p{margin:4px 0 0;color:#5c564d;font-size:15px}
   .prix{font-weight:700;color:#1d1b18}
-  model-viewer{width:100%;height:68vh;background:transparent;--poster-color:transparent}
+  .stage{position:relative;width:100%;height:66vh}
+  model-viewer{width:100%;height:100%;background:transparent}
+  #tour{width:100%;height:100%;display:block;touch-action:pan-y;cursor:grab}
   .ar{position:absolute;left:50%;bottom:18px;transform:translateX(-50%);border:0;border-radius:30px;
-      background:#1d1b18;color:#fff;font-size:17px;font-weight:600;padding:14px 24px;box-shadow:0 4px 14px #0003}
+      background:#1d1b18;color:#fff;font-size:17px;font-weight:600;padding:14px 24px;box-shadow:0 4px 14px #0003;white-space:nowrap}
   .aide{text-align:center;font-size:14px;color:#5c564d;padding:6px 18px 24px}
+  .bientot{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);background:#fff;border-radius:20px;padding:8px 14px;font-size:13px;color:#5c564d;box-shadow:0 2px 10px #0002;white-space:nowrap}
+  .hide{display:none}
   .err{padding:30px 18px}
 </style>
 </head>
 <body>
 <header><h1 id="nom">Chargement…</h1><p id="desc"></p></header>
-<model-viewer id="mv" camera-controls touch-action="pan-y" auto-rotate shadow-intensity="1"
-  ar ar-modes="webxr scene-viewer quick-look" ar-placement="floor" ar-scale="fixed" alt="Plat en 3D">
-  <button slot="ar-button" class="ar">📱 Voir sur ma table</button>
-</model-viewer>
-<div class="aide">Fais glisser avec le doigt pour tourner autour. Le bouton « Voir sur ma table » pose le plat devant toi : vise la table et bouge doucement le téléphone.</div>
+<div class="stage">
+  <model-viewer id="mv" class="hide" camera-controls touch-action="pan-y" auto-rotate shadow-intensity="1"
+    ar ar-modes="webxr scene-viewer quick-look" ar-placement="floor" ar-scale="fixed" alt="Plat en 3D">
+    <button slot="ar-button" class="ar">📱 Voir sur ma table</button>
+  </model-viewer>
+  <canvas id="tour" class="hide"></canvas>
+  <div id="bientot" class="bientot hide">La vue sur ta table arrive bientôt</div>
+</div>
+<div class="aide" id="aide">Fais glisser avec le doigt pour tourner autour du plat.</div>
 <script>
 (async()=>{
   const id=new URLSearchParams(location.search).get('p')||'manette';
   try{
-    const plats=await (await fetch('plats/plats.json',{cache:'no-store'})).json();
+    const plats=await (await fetch('plats/plats.json?'+Date.now(),{cache:'no-store'})).json();
     const p=plats.find(x=>x.id===id); if(!p) throw 0;
     document.title=p.nom; document.getElementById('nom').textContent=p.nom;
-    document.getElementById('desc').innerHTML='';
     const d=document.getElementById('desc'); d.textContent=p.description||'';
-    if(p.prix){const s=document.createElement('span');s.className='prix';s.textContent=' · '+p.prix;d.appendChild(s);}
-    document.getElementById('mv').src=p.modele;
+    if(p.prix){const s=document.createElement('span');s.className='prix';s.textContent=(p.description?' · ':'')+p.prix;d.appendChild(s);}
+    if(p.modele){
+      const mv=document.getElementById('mv'); mv.src=p.modele; mv.classList.remove('hide');
+      document.getElementById('aide').textContent="Fais glisser avec le doigt pour tourner autour. « Voir sur ma table » pose le plat devant toi : vise la table et bouge doucement le téléphone.";
+    } else if(p.tour){ tour(p.tour); document.getElementById('bientot').classList.remove('hide'); }
   }catch(e){document.body.innerHTML='<div class="err">Ce plat est introuvable.</div>';}
 })();
+function tour(src){
+  const c=document.getElementById('tour'), g=c.getContext('2d'), img=new Image(); c.classList.remove('hide');
+  const N=24, COLS=6; let pos=0, drag=null, last=performance.now();
+  img.onload=()=>{ const cw=img.width/COLS, ch=img.height/4;
+    const fit=()=>{c.width=c.clientWidth*devicePixelRatio;c.height=c.clientHeight*devicePixelRatio;};
+    fit(); addEventListener('resize',fit);
+    const draw=()=>{ const i=((Math.round(pos)%N)+N)%N; const s=Math.min(c.width/cw,c.height/ch);
+      g.clearRect(0,0,c.width,c.height); g.drawImage(img,(i%COLS)*cw,Math.floor(i/COLS)*ch,cw,ch,(c.width-cw*s)/2,(c.height-ch*s)/2,cw*s,ch*s); };
+    const loop=(t)=>{ if(drag===null) pos+=(t-last)/250; last=t; draw(); requestAnimationFrame(loop); };
+    requestAnimationFrame(loop);
+    c.onpointerdown=(e)=>{drag={x:e.clientX,p:pos};c.setPointerCapture(e.pointerId);};
+    c.onpointermove=(e)=>{if(drag) pos=drag.p-(e.clientX-drag.x)/15;};
+    c.onpointerup=c.onpointercancel=()=>{drag=null;};
+  };
+  img.src=src;
+}
 </script>
 </body>
 </html>

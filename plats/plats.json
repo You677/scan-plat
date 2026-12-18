@@ -1,3 +1,21 @@
 [
-  {"id":"manette","nom":"Test : la manette","description":"Premier essai, fait à partir de la vidéo du scan guidé.","prix":"","modele":"plats/manette.glb"}
+ {
+  "id": "manette",
+  "nom": "Test : la manette",
+  "description": "Premier essai, fait à partir de la vidéo du scan guidé.",
+  "prix": "",
+  "modele": "plats/manette.glb"
+ },
+ {
+  "id": "manette-scan",
+  "nom": "Test auto : la manette",
+  "description": "Calculée toute seule par le site à partir de la vidéo.",
+  "prix": "",
+  "taille": 16,
+  "video": "videos/manette-scan.mp4",
+  "tour": "tours/manette-scan.jpg",
+  "modele": "",
+  "statut": "calcul",
+  "cree": "2026-12-18T17:50:00Z"
+ }
 ]

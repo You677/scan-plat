@@ -1,0 +1,139 @@
+"""Vidéo d'un plat -> modèle 3D (GLB) avec couleurs.
+Étapes : images de la vidéo -> COLMAP (position du téléphone) -> détourage (rembg)
+-> sculpture par silhouettes -> maillage coloré -> GLB.
+Usage : python build.py VIDEO SORTIE.glb [taille_cm]
+"""
+import os, sys, subprocess, glob, shutil
+import numpy as np
+from PIL import Image
+from scipy import ndimage as nd
+from scipy.spatial import cKDTree
+from skimage import measure
+import open3d as o3d, trimesh
+
+video, out_glb = sys.argv[1], sys.argv[2]
+taille_cm = float(sys.argv[3]) if len(sys.argv) > 3 and sys.argv[3] else 25.0
+W = os.environ.get('WORK', '/tmp/plat-work')
+shutil.rmtree(W, ignore_errors=True); os.makedirs(W + '/images'); os.makedirs(W + '/sparse')
+env = dict(os.environ, QT_QPA_PLATFORM='offscreen')
+def run(*a):
+    print('>', ' '.join(a), flush=True); subprocess.run(a, check=True, env=env, stdout=subprocess.DEVNULL)
+
+# 1. images
+dur = float(subprocess.check_output(['ffprobe', '-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', video]).strip() or 40)
+fps = min(5, max(1, 110 / dur))
+run('ffmpeg', '-loglevel', 'error', '-i', video, '-vf', f'fps={fps:.3f},scale=\'min(960,iw)\':-2', '-q:v', '2', W + '/images/f_%04d.jpg')
+print('images', len(os.listdir(W + '/images')))
+
+# 2. COLMAP
+db = W + '/db.db'
+run('colmap', 'feature_extractor', '--database_path', db, '--image_path', W + '/images',
+    '--ImageReader.single_camera', '1', '--ImageReader.camera_model', 'SIMPLE_RADIAL',
+    '--SiftExtraction.use_gpu', '0', '--SiftExtraction.peak_threshold', '0.0015', '--SiftExtraction.edge_threshold', '15',
+    '--SiftExtraction.max_num_features', '8000')
+run('colmap', 'exhaustive_matcher', '--database_path', db, '--SiftMatching.use_gpu', '0')
+run('colmap', 'mapper', '--database_path', db, '--image_path', W + '/images', '--output_path', W + '/sparse',
+    '--Mapper.init_min_num_inliers', '30', '--Mapper.abs_pose_min_num_inliers', '15', '--Mapper.init_min_tri_angle', '4')
+best = max(glob.glob(W + '/sparse/*'), key=lambda d: os.path.getsize(d + '/images.bin'))
+os.makedirs(W + '/txt'); run('colmap', 'model_converter', '--input_path', best, '--output_path', W + '/txt', '--output_type', 'TXT')
+
+def qmat(q):
+    w, x, y, z = q
+    return np.array([[1-2*(y*y+z*z), 2*(x*y-z*w), 2*(x*z+y*w)], [2*(x*y+z*w), 1-2*(x*x+z*z), 2*(y*z-x*w)], [2*(x*z-y*w), 2*(y*z+x*w), 1-2*(x*x+y*y)]])
+L = [l for l in open(W + '/txt/images.txt') if not l.startswith('#')]
+cams = []
+for i in range(0, len(L), 2):
+    t = L[i].split(); R = qmat(np.array(list(map(float, t[1:5])))); tr = np.array(list(map(float, t[5:8])))
+    cams.append(dict(name=t[9], R=R, t=tr, C=-R.T @ tr))
+c = [l for l in open(W + '/txt/cameras.txt') if not l.startswith('#')][0].split()
+IW, IH = int(c[2]), int(c[3])
+K = np.array([[float(c[4]), 0, float(c[5])], [0, float(c[4]), float(c[6])], [0, 0, 1]]); Ki = np.linalg.inv(K)
+print('cameras', len(cams), flush=True)
+pts = []
+for l in open(W + '/txt/points3D.txt'):
+    if not l.startswith('#'): pts.append(list(map(float, l.split()[1:4])))
+pts = np.array(pts)
+
+# 3. détourage
+from rembg import new_session, remove
+sess = new_session('u2net')
+for cm in cams:
+    im = Image.open(W + '/images/' + cm['name']).convert('RGB'); cm['img'] = np.asarray(im)
+    m = np.asarray(remove(im, session=sess, only_mask=True)) > 127
+    lab, k = nd.label(m)
+    if k > 1:  # garder la tache la plus grosse
+        m = lab == (np.argmax(nd.sum(m, lab, range(1, k + 1))) + 1)
+    cm['mask'] = nd.binary_dilation(nd.binary_fill_holes(m), iterations=2)
+
+# 4. centre de l'objet, table, taille
+def solve(rays):
+    A = np.zeros((3, 3)); b = np.zeros(3)
+    for C, d in rays: P = np.eye(3) - np.outer(d, d); A += P; b += P @ C
+    return np.linalg.solve(A, b)
+rays = []
+for cm in cams:
+    if cm['mask'].sum() < 200: continue
+    y, x = nd.center_of_mass(cm['mask']); d = cm['R'].T @ (Ki @ [x, y, 1]); rays.append((cm['C'], d / np.linalg.norm(d)))
+X0 = solve(rays)
+for _ in range(4):
+    res = np.array([np.linalg.norm((np.eye(3) - np.outer(d, d)) @ (X0 - C)) for C, d in rays])
+    X0 = solve([r for r, e in zip(rays, res) if e <= np.percentile(res, 70)])
+sizes = []
+for cm in cams:
+    ys, xs = np.where(cm['mask'])
+    if len(xs) < 200: continue
+    depth = (cm['R'] @ X0 + cm['t'])[2]; sizes.append(max(np.ptp(xs), np.ptp(ys)) * depth / K[0, 0])
+S = float(np.median(sizes)); print('taille objet (unités)', S, flush=True)
+pc = o3d.geometry.PointCloud(o3d.utility.Vector3dVector(pts))
+near = pts[np.linalg.norm(pts - X0, axis=1) < 3 * S]
+pcn = o3d.geometry.PointCloud(o3d.utility.Vector3dVector(near if len(near) > 50 else pts))
+pl, _ = pcn.segment_plane(S * 0.03, 3, 3000); n = np.array(pl[:3]); d0 = pl[3]
+Cs = np.array([cm['C'] for cm in cams])
+if np.median(Cs @ n + d0) < 0: n, d0 = -n, -d0  # n = vers le haut (côté du téléphone)
+base = X0 - (X0 @ n + d0) * n
+if (X0 @ n + d0) > S or (X0 @ n + d0) < -S * 0.2:  # table mal trouvée : on part du bas de l'objet
+    base = X0 - 0.5 * S * n
+up = n; e1 = np.cross(up, [1, 0, 0] if abs(up[0]) < 0.9 else [0, 1, 0]); e1 /= np.linalg.norm(e1); e2 = np.cross(up, e1)
+
+# 5. sculpture
+half = 0.8 * S; Hm = 1.1 * S; vs = 2 * half / 150
+a = np.arange(-half, half, vs); h = np.arange(vs / 2, Hm, vs)
+A_, B_, H_ = np.meshgrid(a, a, h, indexing='ij'); shp = A_.shape
+P = (base + A_[..., None] * e1 + B_[..., None] * e2 + H_[..., None] * up).reshape(-1, 3)
+inm = np.zeros(len(P), np.int16); vis = np.zeros(len(P), np.int16)
+for cm in cams:
+    Q = P @ cm['R'].T + cm['t']; u = K[0, 0] * Q[:, 0] / Q[:, 2] + K[0, 2]; v = K[1, 1] * Q[:, 1] / Q[:, 2] + K[1, 2]
+    ok = (u >= 0) & (u < IW - 1) & (v >= 0) & (v < IH - 1) & (Q[:, 2] > 0)
+    idx = np.where(ok)[0]; vis[idx] += 1; inm[idx[cm['mask'][v[ok].astype(int), u[ok].astype(int)]]] += 1
+occ = ((inm / np.maximum(vis, 1) >= 0.85) & (vis >= 10)).reshape(shp)
+lab, k = nd.label(occ)
+if k == 0: sys.exit('objet introuvable')
+occ = lab == (np.argmax(nd.sum(occ, lab, range(1, k + 1))) + 1)
+print('voxels', occ.sum(), 'hauteur', np.where(occ)[2].max() * vs / S, flush=True)
+
+# 6. maillage + couleurs
+vol = nd.gaussian_filter(np.pad(occ.astype(np.float32), 2), 1.0)
+v, f, _, _ = measure.marching_cubes(vol, 0.5)
+v = (v - 2) * vs; v[:, 0] -= half; v[:, 1] -= half
+m = o3d.geometry.TriangleMesh(o3d.utility.Vector3dVector(v), o3d.utility.Vector3iVector(f[:, ::-1].copy()))
+m = m.simplify_quadric_decimation(60000); m.remove_unreferenced_vertices(); m.compute_vertex_normals()
+lv = np.asarray(m.vertices); ln = np.asarray(m.vertex_normals); faces = np.asarray(m.triangles)
+Wp = base + lv[:, :1] * e1 + lv[:, 1:2] * e2 + lv[:, 2:3] * up
+Nw = ln[:, :1] * e1 + ln[:, 1:2] * e2 + ln[:, 2:3] * up
+acc = np.zeros((len(Wp), 3)); wsum = np.zeros(len(Wp))
+for cm in cams:
+    Q = Wp @ cm['R'].T + cm['t']; u = K[0, 0] * Q[:, 0] / Q[:, 2] + K[0, 2]; vv = K[1, 1] * Q[:, 1] / Q[:, 2] + K[1, 2]
+    vd = cm['C'] - Wp; vd /= np.linalg.norm(vd, axis=1)[:, None]; cs = (vd * Nw).sum(1)
+    ok = (u >= 1) & (u < IW - 1) & (vv >= 1) & (vv < IH - 1) & (cs > 0.2)
+    ui = u[ok].astype(int); vi = vv[ok].astype(int); ok2 = cm['mask'][vi, ui]
+    idx = np.where(ok)[0][ok2]; w = cs[idx] ** 4
+    acc[idx] += cm['img'][vi[ok2], ui[ok2]] * w[:, None]; wsum[idx] += w
+col = acc / np.maximum(wsum, 1e-9)[:, None]; seen = wsum > 0
+if (~seen).any() and seen.any():
+    _, j = cKDTree(lv[seen]).query(lv[~seen]); col[~seen] = col[seen][j] * 0.9
+# 7. export : Y vers le haut, en mètres
+V = np.c_[lv[:, 0], lv[:, 2], -lv[:, 1]]
+sc = (taille_cm / 100) / max(np.ptp(V[:, 0]), np.ptp(V[:, 2]))
+V = V * sc; V[:, [0, 2]] -= (V[:, [0, 2]].max(0) + V[:, [0, 2]].min(0)) / 2; V[:, 1] -= V[:, 1].min()
+tm = trimesh.Trimesh(V, faces, vertex_colors=np.c_[col, np.full(len(col), 255)].clip(0, 255).astype(np.uint8), process=False)
+tm.export(out_glb); print('ok', out_glb, len(V), 'sommets', flush=True)

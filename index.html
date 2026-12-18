@@ -33,6 +33,16 @@ p{color:#c9c9c9;max-width:30ch}
 .ok{width:96px;height:96px;border-radius:50%;background:#34c759;color:#000;display:grid;place-items:center;font-size:54px;font-weight:800}
 .row{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
 .err{color:#ff8a80}
+#done,#result,#setup{overflow-y:auto;justify-content:flex-start;padding-top:calc(env(safe-area-inset-top) + 28px);padding-bottom:40px}
+.fiche{display:flex;flex-direction:column;gap:12px;width:min(92vw,380px);text-align:left}
+.fiche label{display:flex;flex-direction:column;gap:5px;font-size:14px;color:#c9c9c9;flex:1}
+.fiche input,.tok{font:16px system-ui,sans-serif;padding:13px 14px;border-radius:12px;border:1px solid #333;background:#111;color:#fff;width:100%}
+.row2{display:flex;gap:10px}
+.lnk{display:inline-flex;align-items:center;min-height:54px;padding:0 22px;border-radius:999px;text-decoration:none;font-weight:600}
+.qr{background:#fff;padding:14px;border-radius:16px;line-height:0}
+.qr img{width:min(70vw,260px);height:auto;image-rendering:pixelated}
+.spin{width:56px;height:56px;border-radius:50%;border:6px solid #333;border-top-color:#34c759;animation:sp 1s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
 @media(prefers-reduced-motion:reduce){#arrow.on{animation:none}}
 </style>
 </head>
@@ -43,6 +53,7 @@ p{color:#c9c9c9;max-width:30ch}
   <p>Pose l'assiette au milieu de la table, avec de la lumière. Je vais te guider pour faire le tour, comme Face ID.</p>
   <button class="go" id="startBtn">Commencer</button>
   <p class="err" id="startErr"></p>
+  <div class="row"><a class="ghost lnk" href="plats.html">Mes plats</a><button class="ghost" id="setupBtn">Réglage</button></div>
 </section>
 
 <section id="cam" class="hide" style="position:fixed;inset:0">
@@ -59,11 +70,46 @@ p{color:#c9c9c9;max-width:30ch}
   <h1>C'est OK !</h1>
   <p id="doneInfo">Le plat est scanné sous tous les angles.</p>
   <video id="replay" controls playsinline muted></video>
+  <form id="fiche" class="fiche" onsubmit="return false">
+    <label>Nom du plat<input id="fNom" required maxlength="60" placeholder="Ex : Tajine de poulet"></label>
+    <label>Description<input id="fDesc" maxlength="160" placeholder="Ex : citron confit, olives"></label>
+    <div class="row2">
+      <label>Prix<input id="fPrix" maxlength="12" placeholder="Ex : 14 €"></label>
+      <label>Taille (cm)<input id="fTaille" type="number" inputmode="decimal" value="25" min="5" max="80"></label>
+    </div>
+    <button class="go" id="createBtn" type="submit">Créer le plat et son QR code</button>
+    <p class="err" id="createErr"></p>
+  </form>
   <div class="row">
-    <button class="go" id="shareBtn">Envoyer la vidéo</button>
-    <a class="ghost" id="dlBtn" style="display:inline-flex;align-items:center;min-height:54px;padding:0 22px;border-radius:999px;text-decoration:none;font-weight:600">Enregistrer</a>
+    <a class="ghost" id="dlBtn" style="display:inline-flex;align-items:center;min-height:54px;padding:0 22px;border-radius:999px;text-decoration:none;font-weight:600">Garder la vidéo</a>
+    <button class="ghost" id="againBtn">Recommencer</button>
   </div>
-  <button class="ghost" id="againBtn">Recommencer</button>
+</section>
+
+<section class="screen hide" id="busy">
+  <div class="spin"></div>
+  <h1>Création…</h1>
+  <p id="busyInfo">Je prépare le plat.</p>
+</section>
+
+<section class="screen hide" id="result">
+  <h1 id="resNom">Plat créé</h1>
+  <p>Voici son QR code. Le client le scanne et voit le plat tourner tout de suite. Le bouton « Voir sur ma table » arrive tout seul dans 20 à 30 minutes.</p>
+  <div id="qr" class="qr"></div>
+  <div class="row">
+    <a class="go" id="resOpen" target="_blank" style="display:inline-flex;align-items:center;min-height:54px;padding:0 22px;border-radius:999px;text-decoration:none;font-weight:600">Voir la page client</a>
+    <a class="ghost" id="resQr" style="display:inline-flex;align-items:center;min-height:54px;padding:0 22px;border-radius:999px;text-decoration:none;font-weight:600">Télécharger le QR</a>
+  </div>
+  <div class="row"><a class="ghost lnk" href="plats.html">Tous mes plats</a><button class="ghost" id="newBtn">Scanner un autre plat</button></div>
+</section>
+
+<section class="screen hide" id="setup">
+  <h1>Réglage (une seule fois)</h1>
+  <p>Colle ici ta clé GitHub. Elle reste seulement sur ce téléphone et sert à enregistrer tes plats sur ton site.</p>
+  <input id="tokIn" class="tok" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="github_pat_…">
+  <button class="go" id="tokSave">Enregistrer la clé</button>
+  <p class="err" id="tokErr"></p>
+  <button class="ghost" id="tokBack">Retour</button>
 </section>
 
 <script>
@@ -133,7 +179,7 @@ function pickMime() {
 $('rec').onclick = () => {
   if (!recording) {
     const mime = pickMime();
-    try { rec = new MediaRecorder(stream, mime ? { mimeType: mime, videoBitsPerSecond: 8e6 } : undefined); }
+    try { rec = new MediaRecorder(stream, mime ? { mimeType: mime, videoBitsPerSecond: 5e6 } : undefined); }
     catch { rec = new MediaRecorder(stream); }
     chunks = [];
     rec.ondataavailable = (e) => { if (e.data.size) chunks.push(e.data); };
@@ -157,6 +203,7 @@ function stopRec() {
 function finish() {
   stopCam();
   blob = new Blob(chunks, { type: rec.mimeType || 'video/mp4' });
+  window.scan = { blob, dur: (performance.now() - t0) / 1000, ext: (rec.mimeType || '').includes('webm') ? 'webm' : 'mp4' };
   const url = URL.createObjectURL(blob);
   const ext = (rec.mimeType || '').includes('webm') ? 'webm' : 'mp4';
   $('replay').src = url;
@@ -164,21 +211,13 @@ function finish() {
   $('dlBtn').download = `scan-plat-${new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-')}.${ext}`;
   const done = coverage();
   $('doneInfo').textContent = done.all >= NEED
-    ? `Le plat est scanné sous tous les angles (${Math.round(done.all / NEED * 100)} %). Envoie-moi la vidéo.`
-    : `Scan arrêté à ${Math.round(done.all / NEED * 100)} %. Tu peux l'envoyer quand même, ou recommencer pour un meilleur résultat.`;
+    ? `Le plat est scanné sous tous les angles (${Math.round(done.all / NEED * 100)} %). Donne-lui un nom et crée-le.`
+    : `Scan arrêté à ${Math.round(done.all / NEED * 100)} %. Tu peux le créer quand même, ou recommencer pour un meilleur résultat.`;
   $('cam').classList.add('hide');
   $('done').classList.remove('hide');
   vibrate([60, 60, 120]);
 }
 
-$('shareBtn').onclick = async () => {
-  if (!blob) return;
-  const file = new File([blob], $('dlBtn').download, { type: blob.type });
-  if (navigator.canShare && navigator.canShare({ files: [file] })) {
-    try { await navigator.share({ files: [file], title: 'Scan du plat' }); return; } catch (e) { if (e.name === 'AbortError') return; }
-  }
-  $('dlBtn').click();
-};
 $('againBtn').onclick = () => { $('done').classList.add('hide'); $('start').classList.remove('hide'); };
 
 function vibrate(p) { try { navigator.vibrate && navigator.vibrate(p); } catch {} }
@@ -276,5 +315,7 @@ function draw() {
 }
 }
 </script>
+<script src="lib/qrcode.js"></script>
+<script src="creer.js"></script>
 </body>
 </html>

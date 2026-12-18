@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mes plats</title>
+<style>
+  body{margin:0;background:#000;color:#fff;font:16px/1.4 system-ui,-apple-system,sans-serif;padding:20px 16px 40px}
+  h1{font-size:26px;margin:6px 0 16px}
+  a{color:#34c759}
+  .plat{display:flex;gap:14px;align-items:center;background:#111;border-radius:16px;padding:12px;margin-bottom:12px}
+  .qr{background:#fff;border-radius:10px;padding:6px;line-height:0;flex:none}
+  .qr img{width:96px;height:96px;image-rendering:pixelated}
+  .nom{font-weight:700;font-size:17px}
+  .st{font-size:13px;color:#aaa;margin:2px 0 6px}
+  .ok{color:#34c759}.ko{color:#ff8a80}
+  .liens a{margin-right:12px;font-size:14px}
+</style>
+</head>
+<body>
+<p><a href="./">← Scanner un plat</a></p>
+<h1>Mes plats</h1>
+<div id="liste">Chargement…</div>
+<script src="lib/qrcode.js"></script>
+<script>
+(async()=>{
+  const SITE='https://you677.github.io/scan-plat/';
+  const L=document.getElementById('liste');
+  let plats=[];
+  try{plats=await (await fetch('plats/plats.json?'+Date.now(),{cache:'no-store'})).json();}catch{}
+  if(!plats.length){L.textContent="Aucun plat pour l'instant.";return;}
+  L.innerHTML='';
+  for(const p of plats.slice().reverse()){
+    const url=SITE+'voir.html?p='+encodeURIComponent(p.id);
+    const q=qrcode(0,'M'); q.addData(url); q.make(); const src=q.createDataURL(10,4);
+    const st=p.modele?['ok','Prêt : 3D et « Voir sur ma table »']:p.statut==='echec'?['ko','La 3D a échoué : refais un scan, plus lent et plus éclairé']:['','En cours : la 3D arrive (20 à 30 min)'];
+    const el=document.createElement('div'); el.className='plat';
+    el.innerHTML=`<div class="qr"><img alt="QR code"></div><div><div class="nom"></div><div class="st ${st[0]}"></div><div class="liens"><a target="_blank">Voir</a><a>QR à imprimer</a></div></div>`;
+    el.querySelector('img').src=src; el.querySelector('.nom').textContent=p.nom+(p.prix?' · '+p.prix:'');
+    el.querySelector('.st').textContent=st[1];
+    const [voir,dl]=el.querySelectorAll('.liens a'); voir.href=url; dl.href=src; dl.download='qr-'+p.id+'.png';
+    L.appendChild(el);
+  }
+})();
+</script>
+</body>
+</html>
