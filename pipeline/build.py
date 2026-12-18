@@ -31,7 +31,8 @@ run('colmap', 'feature_extractor', '--database_path', db, '--image_path', W + '/
     '--ImageReader.single_camera', '1', '--ImageReader.camera_model', 'SIMPLE_RADIAL',
     '--SiftExtraction.use_gpu', '0', '--SiftExtraction.peak_threshold', '0.0015', '--SiftExtraction.edge_threshold', '15',
     '--SiftExtraction.max_num_features', '8000')
-run('colmap', 'exhaustive_matcher', '--database_path', db, '--SiftMatching.use_gpu', '0')
+run('colmap', 'sequential_matcher', '--database_path', db, '--SiftMatching.use_gpu', '0',
+    '--SequentialMatching.overlap', '25', '--SequentialMatching.quadratic_overlap', '1')
 run('colmap', 'mapper', '--database_path', db, '--image_path', W + '/images', '--output_path', W + '/sparse',
     '--Mapper.init_min_num_inliers', '30', '--Mapper.abs_pose_min_num_inliers', '15', '--Mapper.init_min_tri_angle', '4')
 best = max(glob.glob(W + '/sparse/*'), key=lambda d: os.path.getsize(d + '/images.bin'))
@@ -110,6 +111,21 @@ lab, k = nd.label(occ)
 if k == 0: sys.exit('objet introuvable')
 occ = lab == (np.argmax(nd.sum(occ, lab, range(1, k + 1))) + 1)
 print('voxels', occ.sum(), 'hauteur', np.where(occ)[2].max() * vs / S, flush=True)
+
+# 5b. Hauteur : une vidéo filmée surtout d'en haut ne dit pas bien la hauteur (la forme
+# s'étire vers le haut). On prend l'empreinte près de la table, puis un relief arrondi
+# plafonné à HAUT x largeur, sans jamais dépasser ce que la sculpture autorise.
+HAUT = float(os.environ.get('HAUT', '0.3'))
+k0 = max(1, int(0.08 * S / vs))
+foot = nd.binary_fill_holes(occ[:, :, :k0 + 1].any(2))
+lab, k = nd.label(foot)
+if k > 1: foot = lab == (np.argmax(nd.sum(foot, lab, range(1, k + 1))) + 1)
+ys_, xs_ = np.where(foot); larg = max(np.ptp(ys_), np.ptp(xs_)) * vs
+hmax = HAUT * larg; dt = nd.distance_transform_edt(foot) * vs
+hm = nd.gaussian_filter(hmax * np.sqrt(np.clip(dt / (0.15 * larg), 0, 1)), 1.5) * foot
+occ = occ & (h[None, None, :] < hm[..., None])
+occ[:, :, 0] |= foot
+print('relief : largeur', larg, 'hauteur max', hmax, flush=True)
 
 # 6. maillage + couleurs
 vol = nd.gaussian_filter(np.pad(occ.astype(np.float32), 2), 1.0)
