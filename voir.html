@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Voir le plat en 3D</title>
+<script type="module" src="lib/model-viewer.min.js"></script>
+<style>
+  html,body{margin:0;height:100%;background:#f4f1ec;font-family:system-ui,-apple-system,sans-serif;color:#1d1b18}
+  header{padding:16px 18px 6px}
+  h1{margin:0;font-size:22px}
+  p{margin:4px 0 0;color:#5c564d;font-size:15px}
+  .prix{font-weight:700;color:#1d1b18}
+  model-viewer{width:100%;height:68vh;background:transparent;--poster-color:transparent}
+  .ar{position:absolute;left:50%;bottom:18px;transform:translateX(-50%);border:0;border-radius:30px;
+      background:#1d1b18;color:#fff;font-size:17px;font-weight:600;padding:14px 24px;box-shadow:0 4px 14px #0003}
+  .aide{text-align:center;font-size:14px;color:#5c564d;padding:6px 18px 24px}
+  .err{padding:30px 18px}
+</style>
+</head>
+<body>
+<header><h1 id="nom">Chargement…</h1><p id="desc"></p></header>
+<model-viewer id="mv" camera-controls touch-action="pan-y" auto-rotate shadow-intensity="1"
+  ar ar-modes="webxr scene-viewer quick-look" ar-placement="floor" ar-scale="fixed" alt="Plat en 3D">
+  <button slot="ar-button" class="ar">📱 Voir sur ma table</button>
+</model-viewer>
+<div class="aide">Fais glisser avec le doigt pour tourner autour. Le bouton « Voir sur ma table » pose le plat devant toi : vise la table et bouge doucement le téléphone.</div>
+<script>
+(async()=>{
+  const id=new URLSearchParams(location.search).get('p')||'manette';
+  try{
+    const plats=await (await fetch('plats/plats.json',{cache:'no-store'})).json();
+    const p=plats.find(x=>x.id===id); if(!p) throw 0;
+    document.title=p.nom; document.getElementById('nom').textContent=p.nom;
+    document.getElementById('desc').innerHTML='';
+    const d=document.getElementById('desc'); d.textContent=p.description||'';
+    if(p.prix){const s=document.createElement('span');s.className='prix';s.textContent=' · '+p.prix;d.appendChild(s);}
+    document.getElementById('mv').src=p.modele;
+  }catch(e){document.body.innerHTML='<div class="err">Ce plat est introuvable.</div>';}
+})();
+</script>
+</body>
+</html>
