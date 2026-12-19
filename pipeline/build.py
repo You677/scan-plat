@@ -222,7 +222,8 @@ final.export(out_glb)
 # allègement : moins de triangles et texture 2048 px (s'ouvre vite sur un téléphone)
 if final is not carved:
     try:
-        run('npx', '--yes', '@gltf-transform/cli@4', 'simplify', out_glb, out_glb, '--ratio', '0.3', '--error', '0.0005')
+        run('npx', '--yes', '@gltf-transform/cli@4', 'weld', out_glb, out_glb)
+        run('npx', '--yes', '@gltf-transform/cli@4', 'simplify', out_glb, out_glb, '--ratio', '0.25', '--error', '0.0005')
         run('npx', '--yes', '@gltf-transform/cli@4', 'resize', out_glb, out_glb, '--width', '2048', '--height', '2048')
     except Exception as e: print('allègement ignoré :', e, flush=True)
 # matière « sans éclairage » : le plat garde exactement les couleurs filmées (le noir reste noir)
