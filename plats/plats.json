@@ -14,8 +14,8 @@
   "taille": 16,
   "video": "videos/manette-scan.mp4",
   "tour": "tours/manette-scan.jpg",
-  "modele": "",
-  "statut": "calcul",
+  "modele": "plats/manette-scan.glb",
+  "statut": "pret",
   "cree": "2026-12-18T17:50:00Z"
  }
 ]
