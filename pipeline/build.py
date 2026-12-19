@@ -197,7 +197,9 @@ def openmvs():
     if keep.sum() < 500: return None
     mm.update_faces(keep); mm.remove_unreferenced_vertices()
     # garder le plus gros morceau
-    cc = trimesh.graph.connected_components(mm.face_adjacency, nodes=np.arange(len(mm.faces)), min_len=1)
+    # les sommets sont dédoublés par la texture : on calcule les morceaux sur une copie « soudée »
+    wm = trimesh.Trimesh(mm.vertices.copy(), mm.faces.copy(), process=False); wm.merge_vertices(merge_tex=True, merge_norm=True)
+    cc = trimesh.graph.connected_components(wm.face_adjacency, nodes=np.arange(len(wm.faces)), min_len=1)
     big_cc = max(cc, key=len); km = np.zeros(len(mm.faces), bool); km[big_cc] = True
     mm.update_faces(km); mm.remove_unreferenced_vertices()
     P = mm.vertices - base
@@ -206,6 +208,7 @@ def openmvs():
     V = V * sc; V[:, [0, 2]] -= (V[:, [0, 2]].max(0) + V[:, [0, 2]].min(0)) / 2; V[:, 1] -= V[:, 1].min()
     mm.vertices = V
     print('openmvs gardé', len(mm.faces), 'faces', flush=True)
+    if len(mm.faces) < 5000: return None
     return mm
 
 final = carved
