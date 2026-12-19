@@ -12,7 +12,7 @@ permissions:
 jobs:
   calcul:
     runs-on: ubuntu-24.04
-    timeout-minutes: 120
+    timeout-minutes: 240
     steps:
       - uses: actions/checkout@v4
       - name: Y a-t-il un plat à calculer ?
@@ -27,6 +27,7 @@ jobs:
           sudo apt-get install -y -q colmap ffmpeg
           python3 -m venv /tmp/v
           /tmp/v/bin/pip install -q open3d "rembg[cpu]" scikit-image trimesh scipy pillow
+          docker pull -q openmvs/openmvs-ubuntu:latest
       - uses: actions/cache@v4
         if: steps.check.outputs.n != '0'
         with:
@@ -34,6 +35,8 @@ jobs:
           key: u2net-v1
       - name: Calcul
         if: steps.check.outputs.n != '0'
+        env:
+          OPENMVS_IMAGE: openmvs/openmvs-ubuntu:latest
         run: /tmp/v/bin/python pipeline/run_pending.py
       - name: Enregistrer
         if: steps.check.outputs.n != '0'

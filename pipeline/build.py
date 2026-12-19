@@ -19,10 +19,15 @@ env = dict(os.environ, QT_QPA_PLATFORM='offscreen')
 def run(*a):
     print('>', ' '.join(a), flush=True); subprocess.run(a, check=True, env=env, stdout=subprocess.DEVNULL)
 
-# 1. images
-dur = float(subprocess.check_output(['ffprobe', '-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', video]).strip() or 40)
-fps = min(5, max(1, 110 / dur))
-run('ffmpeg', '-loglevel', 'error', '-i', video, '-vf', f'fps={fps:.3f},scale=\'min(960,iw)\':-2', '-q:v', '2', W + '/images/f_%04d.jpg')
+# 1. images (une vidéo, ou un dossier d'images déjà extraites par le téléphone)
+if os.path.isdir(video):
+    fr = sorted(f for f in os.listdir(video) if f.lower().endswith(('.jpg', '.jpeg', '.png')))
+    for i, f in enumerate(fr):
+        Image.open(os.path.join(video, f)).convert('RGB').save(W + '/images/f_%04d.jpg' % (i + 1), quality=95)
+else:
+  dur = float(subprocess.check_output(['ffprobe', '-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', video]).strip() or 40)
+  fps = min(5, max(1, 110 / dur))
+  run('ffmpeg', '-loglevel', 'error', '-i', video, '-vf', f'fps={fps:.3f},scale=\'if(gt(iw,ih),min(1600,iw),-2)\':\'if(gt(iw,ih),-2,min(1600,ih))\'', '-q:v', '2', W + '/images/f_%04d.jpg')
 print('images', len(os.listdir(W + '/images')))
 
 # 2. COLMAP
@@ -110,6 +115,7 @@ occ = ((inm / np.maximum(vis, 1) >= 0.85) & (vis >= 10)).reshape(shp)
 lab, k = nd.label(occ)
 if k == 0: sys.exit('objet introuvable')
 occ = lab == (np.argmax(nd.sum(occ, lab, range(1, k + 1))) + 1)
+hull = occ.copy()
 print('voxels', occ.sum(), 'hauteur', np.where(occ)[2].max() * vs / S, flush=True)
 
 # 5b. Hauteur : une vidéo filmée surtout d'en haut ne dit pas bien la hauteur (la forme
@@ -152,4 +158,50 @@ V = np.c_[lv[:, 0], lv[:, 2], -lv[:, 1]]
 sc = (taille_cm / 100) / max(np.ptp(V[:, 0]), np.ptp(V[:, 2]))
 V = V * sc; V[:, [0, 2]] -= (V[:, [0, 2]].max(0) + V[:, [0, 2]].min(0)) / 2; V[:, 1] -= V[:, 1].min()
 tm = trimesh.Trimesh(V, faces, vertex_colors=np.c_[col, np.full(len(col), 255)].clip(0, 255).astype(np.uint8), process=False)
-tm.export(out_glb); print('ok', out_glb, len(V), 'sommets', flush=True)
+carved = tm
+
+# 8. OpenMVS (si disponible) : vrai relief + vraie texture, découpé avec la silhouette
+def openmvs():
+    img = os.environ.get('OPENMVS_IMAGE')
+    if not img: return None
+    def mvs(*a):
+        run('docker', 'run', '--rm', '-v', f'{W}:{W}', '-w', W, img, *a)
+    run('colmap', 'image_undistorter', '--image_path', W + '/images', '--input_path', best,
+        '--output_path', W + '/dense', '--output_type', 'COLMAP', '--max_image_size', '1600')
+    B = '/usr/local/bin/OpenMVS/'
+    mvs(B + 'InterfaceCOLMAP', '-i', W + '/dense', '-o', W + '/scene.mvs', '--image-folder', W + '/dense/images', '-w', W)
+    mvs(B + 'DensifyPointCloud', W + '/scene.mvs', '--resolution-level', '1', '--number-views', '6', '-w', W)
+    mvs(B + 'ReconstructMesh', W + '/scene_dense.mvs', '-w', W)
+    mvs(B + 'TextureMesh', W + '/scene_dense_mesh.mvs', '--export-type', 'obj', '--decimate', '0.5', '-w', W)
+    objs = glob.glob(W + '/*texture*.obj')
+    if not objs: return None
+    mm = trimesh.load(objs[0], process=False, force='mesh')
+    print('openmvs maillage', len(mm.vertices), len(mm.faces), flush=True)
+    # découpe : faces dont le centre est dans la silhouette (un peu élargie) et au-dessus de la table
+    big = nd.binary_dilation(hull, iterations=4)
+    cen = mm.triangles_center - base
+    la, lb, lh = cen @ e1, cen @ e2, cen @ up
+    ia = np.floor((la + half) / vs).astype(int); ib = np.floor((lb + half) / vs).astype(int); ih = np.floor(lh / vs).astype(int)
+    ok = (ia >= 0) & (ia < big.shape[0]) & (ib >= 0) & (ib < big.shape[1]) & (ih >= 0) & (ih < big.shape[2]) & (lh > 0.015 * S)
+    keep = np.zeros(len(cen), bool); keep[ok] = big[ia[ok], ib[ok], ih[ok]]
+    if keep.sum() < 500: return None
+    mm.update_faces(keep); mm.remove_unreferenced_vertices()
+    # garder le plus gros morceau
+    cc = trimesh.graph.connected_components(mm.face_adjacency, nodes=np.arange(len(mm.faces)), min_len=1)
+    big_cc = max(cc, key=len); km = np.zeros(len(mm.faces), bool); km[big_cc] = True
+    mm.update_faces(km); mm.remove_unreferenced_vertices()
+    P = mm.vertices - base
+    V = np.c_[P @ e1, P @ up, -(P @ e2)]
+    sc = (taille_cm / 100) / max(np.ptp(V[:, 0]), np.ptp(V[:, 2]))
+    V = V * sc; V[:, [0, 2]] -= (V[:, [0, 2]].max(0) + V[:, [0, 2]].min(0)) / 2; V[:, 1] -= V[:, 1].min()
+    mm.vertices = V
+    print('openmvs gardé', len(mm.faces), 'faces', flush=True)
+    return mm
+
+final = carved
+try:
+    m2 = openmvs()
+    if m2 is not None: final = m2
+except Exception as e:
+    print('OpenMVS a échoué, on garde la sculpture :', e, flush=True)
+final.export(out_glb); print('ok', out_glb, flush=True)
