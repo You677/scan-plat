@@ -17,7 +17,9 @@
   .ar{position:absolute;left:50%;bottom:18px;transform:translateX(-50%);border:0;border-radius:30px;
       background:#1d1b18;color:#fff;font-size:17px;font-weight:600;padding:14px 24px;box-shadow:0 4px 14px #0003;white-space:nowrap}
   .aide{text-align:center;font-size:14px;color:#5c564d;padding:6px 18px 24px}
-  .bientot{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);background:#fff;border-radius:20px;padding:8px 14px;font-size:13px;color:#5c564d;box-shadow:0 2px 10px #0002;white-space:nowrap}
+  .bientot{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);background:#fff;border-radius:16px;padding:10px 16px;font-size:14px;color:#1d1b18;box-shadow:0 2px 10px #0002;white-space:nowrap;min-width:230px;text-align:center}
+  .barre{height:8px;background:#e8e2d8;border-radius:4px;margin-top:7px;overflow:hidden}
+  .barre i{display:block;height:100%;width:2%;background:#34a853;border-radius:4px;transition:width .8s}
   .hide{display:none}
   .gyro{border:0;border-radius:22px;background:#fff;color:#1d1b18;font-size:15px;font-weight:600;padding:11px 18px;margin-top:10px;box-shadow:0 2px 10px #0002}
   .gyro.on{background:#1d1b18;color:#fff}
@@ -32,7 +34,7 @@
     <button slot="ar-button" class="ar">📱 Voir sur ma table</button>
   </model-viewer>
   <canvas id="tour" class="hide"></canvas>
-  <div id="bientot" class="bientot hide">La vue sur ta table arrive bientôt</div>
+  <div id="bientot" class="bientot hide"><div id="pctTxt">3D en préparation…</div><div class="barre"><i id="pctBar"></i></div></div>
 </div>
 <div style="text-align:center"><button id="gyro" class="gyro">🔄 Tourner en bougeant mon téléphone</button></div>
 <div class="aide" id="aide">Fais glisser avec le doigt pour tourner autour du plat.</div>
@@ -48,7 +50,7 @@
     if(p.modele){
       const mv=document.getElementById('mv'); mv.src=p.modele; mv.classList.remove('hide');
       document.getElementById('aide').textContent="Fais glisser avec le doigt pour tourner autour. « Voir sur ma table » pose le plat devant toi : vise la table et bouge doucement le téléphone.";
-    } else if(p.tour){ tour(p.tour,p.tourN||24,p.tourCols||6); document.getElementById('bientot').classList.remove('hide'); }
+    } else if(p.tour){ tour(p.tour,p.tourN||24,p.tourCols||6); document.getElementById('bientot').classList.remove('hide'); suivi(p); }
   }catch(e){document.body.innerHTML='<div class="err">Ce plat est introuvable.</div>';}
 })();
 // Mode « je bouge mon téléphone » : la boussole du téléphone fait tourner le plat.
@@ -68,6 +70,34 @@ addEventListener('deviceorientation',(e)=>{
   const mv=document.getElementById('mv');
   if(!mv.classList.contains('hide')){ mv.autoRotate=false; const tilt=Math.max(20,Math.min(85,(e.beta||60))); mv.cameraOrbit=`${-heading}deg ${tilt}deg auto`; }
 });
+// Avancement du calcul 3D : on lit l'état du calcul sur GitHub (public) et on estime le temps restant.
+async function suivi(p){
+  const T=document.getElementById('pctTxt'), B=document.getElementById('pctBar');
+  const cree=Date.parse(p.cree||'')||Date.now(); const DUREE=25*60e3;
+  const maj=async()=>{
+    try{
+      const plats=await (await fetch('plats/plats.json?'+Date.now(),{cache:'no-store'})).json();
+      const q=plats.find(x=>x.id===p.id);
+      if(q&&q.modele){ T.textContent='3D prête ! Chargement…'; B.style.width='100%'; setTimeout(()=>location.reload(),2500); return; }
+      if(q&&q.statut==='echec'){ T.textContent='La 3D a échoué : refais une vidéo plus lente et bien éclairée'; B.style.width='0'; return; }
+    }catch{}
+    let debut=cree, etat='';
+    try{
+      const r=await (await fetch('https://api.github.com/repos/You677/scan-plat/actions/workflows/plat-3d.yml/runs?per_page=5',{cache:'no-store'})).json();
+      const run=(r.workflow_runs||[]).filter(x=>Date.parse(x.created_at)>=cree-60e3&&x.conclusion!=='cancelled').pop();
+      if(run){ etat=run.status; if(run.run_started_at) debut=Date.parse(run.run_started_at); }
+    }catch{}
+    if(etat==='queued'||etat==='waiting'||etat==='pending'){ T.textContent='3D en préparation : en file d’attente'; B.style.width='3%'; }
+    else{
+      const f=Math.min(0.97,(Date.now()-debut)/DUREE), pct=Math.max(3,Math.round(f*100));
+      const reste=Math.max(1,Math.round((DUREE-(Date.now()-debut))/60e3));
+      T.textContent=pct>=97?'3D en préparation : 97 %, presque fini…':`3D en préparation : ${pct} % (encore ~${reste} min)`;
+      B.style.width=pct+'%';
+    }
+    setTimeout(maj,20000);
+  };
+  maj();
+}
 function tour(src,N,COLS){
   const c=document.getElementById('tour'), g=c.getContext('2d'), img=new Image(); c.classList.remove('hide');
   const ROWS=Math.ceil(N/COLS); let pos=0, drag=null, last=performance.now();
