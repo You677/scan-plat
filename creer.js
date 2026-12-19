@@ -36,21 +36,28 @@ async function gh(path, opt = {}) {
 const b64 = (buf) => new Promise((ok) => { const fr = new FileReader(); fr.onload = () => ok(fr.result.split(',')[1]); fr.readAsDataURL(new Blob([buf])); });
 const slug = (s) => (s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 30) || 'plat') + '-' + Date.now().toString(36).slice(-4);
 
-// Images du tour : 24 vues tirées de la vidéo, rangées en grille 6 x 4.
-async function makeTour(blob, dur) {
+// Images tirées de la vidéo : ~108 vues nettes pour le calcul 3D, dont 36 pour le tour 360°.
+async function extract(blob, dur) {
   const v = document.createElement('video');
   v.muted = true; v.playsInline = true; v.preload = 'auto'; v.src = URL.createObjectURL(blob);
-  await new Promise((ok, ko) => { v.onloadeddata = ok; v.onerror = ko; setTimeout(ok, 8000); });
-  let D = isFinite(v.duration) && v.duration > 0 ? v.duration : dur;
-  const N = 24, CW = 320, CH = Math.round(CW * (v.videoHeight || 480) / (v.videoWidth || 640));
-  const c = document.createElement('canvas'); c.width = CW * 6; c.height = CH * 4;
-  const g = c.getContext('2d');
+  await new Promise((ok, ko) => { v.onloadeddata = ok; v.onerror = () => ko(new Error('video')); setTimeout(ok, 10000); });
+  const D = isFinite(v.duration) && v.duration > 0 ? v.duration : dur;
+  const vw = v.videoWidth || 640, vh = v.videoHeight || 480;
+  const N = 108, k = Math.min(1, 1600 / Math.max(vw, vh));
+  const big = document.createElement('canvas'); big.width = Math.round(vw * k); big.height = Math.round(vh * k);
+  const tk = 480 / Math.max(vw, vh), TW = Math.round(vw * tk), TH = Math.round(vh * tk);
+  const tour = document.createElement('canvas'); tour.width = TW * 6; tour.height = TH * 6;
+  const gb = big.getContext('2d'), gt = tour.getContext('2d');
+  const frames = [];
   for (let i = 0; i < N; i++) {
-    await new Promise((ok) => { v.onseeked = ok; v.currentTime = Math.min(D - 0.1, (i + 0.5) * D / N); setTimeout(ok, 3000); });
-    g.drawImage(v, (i % 6) * CW, Math.floor(i / 6) * CH, CW, CH);
-    $('busyInfo').textContent = `Je prépare les images du tour (${i + 1}/${N})…`;
+    await new Promise((ok) => { v.onseeked = ok; v.currentTime = Math.min(D - 0.05, (i + 0.5) * D / N); setTimeout(ok, 4000); });
+    gb.drawImage(v, 0, 0, big.width, big.height);
+    frames.push(await new Promise((ok) => big.toBlob(ok, 'image/jpeg', 0.9)));
+    if (i % 3 === 1) { const j = (i - 1) / 3; gt.drawImage(v, (j % 6) * TW, Math.floor(j / 6) * TH, TW, TH); }
+    $('busyInfo').textContent = `Je prépare les images du plat (${i + 1}/${N})…`;
   }
-  return new Promise((ok) => c.toBlob(ok, 'image/jpeg', 0.8));
+  URL.revokeObjectURL(v.src);
+  return { frames, tour: await new Promise((ok) => tour.toBlob(ok, 'image/jpeg', 0.85)) };
 }
 
 async function save(fiche, files) {
@@ -83,14 +90,24 @@ async function create() {
   show('busy');
   try {
     const id = slug(nom);
-    const tour = await makeTour(s.blob, s.dur);
-    $('busyInfo').textContent = 'J’envoie la vidéo sur ton site… (garde l’écran allumé)';
-    const vid = await gh('/git/blobs', { method: 'POST', body: JSON.stringify({ content: await b64(await s.blob.arrayBuffer()), encoding: 'base64' }) });
-    const img = await gh('/git/blobs', { method: 'POST', body: JSON.stringify({ content: await b64(await tour.arrayBuffer()), encoding: 'base64' }) });
+    const { frames, tour } = await extract(s.blob, s.dur);
+    const files = [];
+    let done = 0;
+    const up = async (blob, path) => {
+      for (let t = 0; ; t++) {
+        try { const r = await gh('/git/blobs', { method: 'POST', body: JSON.stringify({ content: await b64(await blob.arrayBuffer()), encoding: 'base64' }) }); files.push([path, r.sha]); break; }
+        catch (e) { if (t >= 2 || e.status === 401 || e.status === 403 || e.status === 404) throw e; await new Promise((ok) => setTimeout(ok, 1500)); }
+      }
+      done++; $('busyInfo').textContent = `J’envoie les images sur ton site (${done}/${frames.length + 1})… garde l’écran allumé`;
+    };
+    await up(tour, `tours/${id}.jpg`);
+    const queue = frames.map((f, i) => [f, `scans/${id}/f_${String(i + 1).padStart(3, '0')}.jpg`]);
+    await Promise.all([0, 1, 2, 3].map(async () => { while (queue.length) { const [f, p] = queue.shift(); await up(f, p); } }));
     $('busyInfo').textContent = 'J’enregistre le plat…';
     const fiche = { id, nom, description: $('fDesc').value.trim(), prix: $('fPrix').value.trim(),
-      taille: Number($('fTaille').value) || 25, video: `videos/${id}.${s.ext}`, tour: `tours/${id}.jpg`, modele: '', statut: 'calcul', cree: new Date().toISOString() };
-    await save(fiche, [[fiche.video, vid.sha], [fiche.tour, img.sha]]);
+      taille: Number($('fTaille').value) || 25, images: `scans/${id}`, tour: `tours/${id}.jpg`, tourN: 36, tourCols: 6,
+      modele: '', statut: 'calcul', cree: new Date().toISOString() };
+    await save(fiche, files);
     const url = `${SITE}voir.html?p=${id}`;
     const qr = qrcode(0, 'M'); qr.addData(url); qr.make();
     const qrUrl = qr.createDataURL(10, 4);
@@ -110,4 +127,14 @@ async function create() {
 }
 $('createBtn').onclick = create;
 $('newBtn').onclick = () => show('start');
+$('fileIn').onchange = () => {
+  const f = $('fileIn').files[0]; if (!f) return;
+  window.scan = { blob: f, dur: 40, ext: (f.name.split('.').pop() || 'mp4').toLowerCase() };
+  $('replay').src = URL.createObjectURL(f);
+  $('dlBtn').classList.add('hide');
+  $('doneInfo').textContent = 'Vidéo importée. Donne un nom au plat et crée-le.';
+  $('createErr').textContent = '';
+  show('done');
+  $('fileIn').value = '';
+};
 })();

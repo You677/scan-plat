@@ -17,7 +17,10 @@ W = os.environ.get('WORK', '/tmp/plat-work')
 shutil.rmtree(W, ignore_errors=True); os.makedirs(W + '/images'); os.makedirs(W + '/sparse')
 env = dict(os.environ, QT_QPA_PLATFORM='offscreen')
 def run(*a):
-    print('>', ' '.join(a), flush=True); subprocess.run(a, check=True, env=env, stdout=subprocess.DEVNULL)
+    print('>', ' '.join(a), flush=True)
+    r = subprocess.run(a, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors='replace')
+    if r.returncode:
+        print(r.stdout[-4000:], flush=True); raise subprocess.CalledProcessError(r.returncode, a)
 
 # 1. images (une vidéo, ou un dossier d'images déjà extraites par le téléphone)
 if os.path.isdir(video):
@@ -168,6 +171,8 @@ def openmvs():
         run('docker', 'run', '--rm', '-v', f'{W}:{W}', '-w', W, img, *a)
     run('colmap', 'image_undistorter', '--image_path', W + '/images', '--input_path', best,
         '--output_path', W + '/dense', '--output_type', 'COLMAP', '--max_image_size', '1600')
+    run('colmap', 'model_converter', '--input_path', W + '/dense/sparse', '--output_path', W + '/dense/sparse', '--output_type', 'TXT')
+    mvs('ls', '-la', '/usr/local/bin/OpenMVS')
     B = '/usr/local/bin/OpenMVS/'
     mvs(B + 'InterfaceCOLMAP', '-i', W + '/dense', '-o', W + '/scene.mvs', '--image-folder', W + '/dense/images', '-w', W)
     mvs(B + 'DensifyPointCloud', W + '/scene.mvs', '--resolution-level', '1', '--number-views', '6', '-w', W)

@@ -19,6 +19,8 @@
   .aide{text-align:center;font-size:14px;color:#5c564d;padding:6px 18px 24px}
   .bientot{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);background:#fff;border-radius:20px;padding:8px 14px;font-size:13px;color:#5c564d;box-shadow:0 2px 10px #0002;white-space:nowrap}
   .hide{display:none}
+  .gyro{border:0;border-radius:22px;background:#fff;color:#1d1b18;font-size:15px;font-weight:600;padding:11px 18px;margin-top:10px;box-shadow:0 2px 10px #0002}
+  .gyro.on{background:#1d1b18;color:#fff}
   .err{padding:30px 18px}
 </style>
 </head>
@@ -32,6 +34,7 @@
   <canvas id="tour" class="hide"></canvas>
   <div id="bientot" class="bientot hide">La vue sur ta table arrive bientôt</div>
 </div>
+<div style="text-align:center"><button id="gyro" class="gyro">🔄 Tourner en bougeant mon téléphone</button></div>
 <div class="aide" id="aide">Fais glisser avec le doigt pour tourner autour du plat.</div>
 <script>
 (async()=>{
@@ -45,21 +48,38 @@
     if(p.modele){
       const mv=document.getElementById('mv'); mv.src=p.modele; mv.classList.remove('hide');
       document.getElementById('aide').textContent="Fais glisser avec le doigt pour tourner autour. « Voir sur ma table » pose le plat devant toi : vise la table et bouge doucement le téléphone.";
-    } else if(p.tour){ tour(p.tour); document.getElementById('bientot').classList.remove('hide'); }
+    } else if(p.tour){ tour(p.tour,p.tourN||24,p.tourCols||6); document.getElementById('bientot').classList.remove('hide'); }
   }catch(e){document.body.innerHTML='<div class="err">Ce plat est introuvable.</div>';}
 })();
-function tour(src){
+// Mode « je bouge mon téléphone » : la boussole du téléphone fait tourner le plat.
+let gyroOn=false, a0=null, heading=0; window.gyroPos=null;
+document.getElementById('gyro').onclick=async()=>{
+  const b=document.getElementById('gyro');
+  if(gyroOn){gyroOn=false;b.classList.remove('on');b.textContent='🔄 Tourner en bougeant mon téléphone';return;}
+  try{ if(typeof DeviceOrientationEvent!=='undefined'&&DeviceOrientationEvent.requestPermission){ if(await DeviceOrientationEvent.requestPermission()!=='granted') throw 0; } }
+  catch{ b.textContent="Autorise les mouvements pour utiliser ce mode"; return; }
+  gyroOn=true; a0=null; b.classList.add('on'); b.textContent='✋ Arrêter : tourne autour de la table';
+};
+addEventListener('deviceorientation',(e)=>{
+  if(!gyroOn) return;
+  const h=e.webkitCompassHeading!=null?e.webkitCompassHeading:(360-(e.alpha||0));
+  if(a0===null) a0=h;
+  heading=((h-a0)%360+360)%360;
+  const mv=document.getElementById('mv');
+  if(!mv.classList.contains('hide')){ mv.autoRotate=false; const tilt=Math.max(20,Math.min(85,(e.beta||60))); mv.cameraOrbit=`${-heading}deg ${tilt}deg auto`; }
+});
+function tour(src,N,COLS){
   const c=document.getElementById('tour'), g=c.getContext('2d'), img=new Image(); c.classList.remove('hide');
-  const N=24, COLS=6; let pos=0, drag=null, last=performance.now();
-  img.onload=()=>{ const cw=img.width/COLS, ch=img.height/4;
+  const ROWS=Math.ceil(N/COLS); let pos=0, drag=null, last=performance.now();
+  img.onload=()=>{ const cw=img.width/COLS, ch=img.height/ROWS;
     const fit=()=>{c.width=c.clientWidth*devicePixelRatio;c.height=c.clientHeight*devicePixelRatio;};
     fit(); addEventListener('resize',fit);
     const draw=()=>{ const i=((Math.round(pos)%N)+N)%N; const s=Math.min(c.width/cw,c.height/ch);
       g.clearRect(0,0,c.width,c.height); g.drawImage(img,(i%COLS)*cw,Math.floor(i/COLS)*ch,cw,ch,(c.width-cw*s)/2,(c.height-ch*s)/2,cw*s,ch*s); };
-    const loop=(t)=>{ if(drag===null) pos+=(t-last)/250; last=t; draw(); requestAnimationFrame(loop); };
+    const loop=(t)=>{ if(gyroOn) pos=heading/360*N; else if(drag===null) pos+=(t-last)/(6000/N); last=t; draw(); requestAnimationFrame(loop); };
     requestAnimationFrame(loop);
     c.onpointerdown=(e)=>{drag={x:e.clientX,p:pos};c.setPointerCapture(e.pointerId);};
-    c.onpointermove=(e)=>{if(drag) pos=drag.p-(e.clientX-drag.x)/15;};
+    c.onpointermove=(e)=>{if(drag) pos=drag.p-(e.clientX-drag.x)/(360/N);};
     c.onpointerup=c.onpointercancel=()=>{drag=null;};
   };
   img.src=src;

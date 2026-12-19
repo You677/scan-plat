@@ -53,6 +53,9 @@ p{color:#c9c9c9;max-width:30ch}
   <p>Pose l'assiette au milieu de la table, avec de la lumière. Je vais te guider pour faire le tour, comme Face ID.</p>
   <button class="go" id="startBtn">Commencer</button>
   <p class="err" id="startErr"></p>
+  <label class="ghost lnk" for="fileIn" style="cursor:pointer">📁 Importer une vidéo</label>
+  <input type="file" id="fileIn" accept="video/*" hidden>
+  <p style="font-size:14px">Astuce : pour un plat bien net, filme avec l'appareil photo de l'iPhone en tournant lentement autour (de haut, de biais et de côté), puis importe la vidéo.</p>
   <div class="row"><a class="ghost lnk" href="plats.html">Mes plats</a><button class="ghost" id="setupBtn">Réglage</button></div>
 </section>
 
@@ -157,6 +160,10 @@ $('startBtn').onclick = async () => {
     $('startErr').textContent = "Je n'ai pas accès à la caméra. Autorise la caméra pour ce site, puis réessaie.";
     return;
   }
+  try {
+    const tr = stream.getVideoTracks()[0], cap = tr.getCapabilities ? tr.getCapabilities() : {};
+    if (cap.width && cap.width.max) await tr.applyConstraints({ width: { ideal: Math.min(1920, cap.width.max) }, height: { ideal: Math.min(1440, cap.height.max) } });
+  } catch {}
   $('video').srcObject = stream;
   $('start').classList.add('hide');
   $('cam').classList.remove('hide');
@@ -207,7 +214,7 @@ function finish() {
   const url = URL.createObjectURL(blob);
   const ext = (rec.mimeType || '').includes('webm') ? 'webm' : 'mp4';
   $('replay').src = url;
-  $('dlBtn').href = url;
+  $('dlBtn').href = url; $('dlBtn').classList.remove('hide');
   $('dlBtn').download = `scan-plat-${new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-')}.${ext}`;
   const done = coverage();
   $('doneInfo').textContent = done.all >= NEED
