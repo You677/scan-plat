@@ -29,7 +29,7 @@ jobs:
           /tmp/v/bin/pip install -q open3d "rembg[cpu]" scikit-image trimesh scipy pillow
           sudo apt-get install -y -q build-essential cmake git libpng-dev libjpeg-dev libtiff-dev libeigen3-dev libcgal-dev \
             libboost-iostreams-dev libboost-program-options-dev libboost-system-dev libboost-serialization-dev libboost-thread-dev \
-            libopencv-dev libgmp-dev libmpfr-dev zlib1g-dev
+            libopencv-dev libgmp-dev libmpfr-dev zlib1g-dev libnanoflann-dev pkg-config
       - uses: actions/cache@v4
         if: steps.check.outputs.n != '0'
         with:
@@ -44,6 +44,7 @@ jobs:
           key: openmvs-v2.4.0-ubuntu24-1
       - name: Compiler OpenMVS (seulement la 1re fois)
         if: steps.check.outputs.n != '0' && steps.omvs.outputs.cache-hit != 'true'
+        continue-on-error: true
         run: |
           git clone -q --depth 1 https://github.com/cdcseacave/VCG.git /tmp/vcglib
           git clone -q --depth 1 --branch v2.4.0 https://github.com/cdcseacave/openMVS.git /tmp/openMVS
