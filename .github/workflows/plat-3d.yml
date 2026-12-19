@@ -29,7 +29,7 @@ jobs:
           /tmp/v/bin/pip install -q open3d "rembg[cpu]" scikit-image trimesh scipy pillow
           sudo apt-get install -y -q build-essential cmake git libpng-dev libjpeg-dev libtiff-dev libeigen3-dev libcgal-dev \
             libboost-iostreams-dev libboost-program-options-dev libboost-system-dev libboost-serialization-dev libboost-thread-dev \
-            libopencv-dev libgmp-dev libmpfr-dev zlib1g-dev libnanoflann-dev pkg-config
+            libopencv-dev libgmp-dev libmpfr-dev zlib1g-dev libnanoflann-dev libjxl-dev pkg-config
       - uses: actions/cache@v4
         if: steps.check.outputs.n != '0'
         with:
