@@ -183,6 +183,7 @@ def openmvs():
     print('fichiers', sorted(os.listdir(W)), flush=True)
     mvs(B + 'TextureMesh', W + '/scene_dense.mvs', '--mesh-file', meshf, '--export-type', 'obj',
         '--max-texture-size', '4096', '-o', W + '/scene_texture.mvs', '-w', W)
+    np.savez(W + '/crop.npz', hull=hull, base=base, e1=e1, e2=e2, up=up, half=half, vs=vs, S=S, taille=taille_cm)
     objs = glob.glob(W + '/*texture*.obj')
     if not objs: return None
     mm = trimesh.load(objs[0], process=False, force='mesh')

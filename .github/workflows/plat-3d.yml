@@ -60,6 +60,16 @@ jobs:
         env:
           OPENMVS_BIN: /opt/openmvs/bin/OpenMVS
         run: /tmp/v/bin/python pipeline/run_pending.py
+      - name: Garder le maillage brut (pour vérifier)
+        if: always() && steps.check.outputs.n != '0'
+        continue-on-error: true
+        uses: actions/upload-artifact@v4
+        with:
+          name: brut
+          path: |
+            /tmp/plat-work/scene_texture*
+            /tmp/plat-work/crop.npz
+          retention-days: 3
       - name: Enregistrer
         if: steps.check.outputs.n != '0'
         run: |
