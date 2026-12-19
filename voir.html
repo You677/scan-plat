@@ -73,7 +73,7 @@ addEventListener('deviceorientation',(e)=>{
 // Avancement du calcul 3D : on lit l'état du calcul sur GitHub (public) et on estime le temps restant.
 async function suivi(p){
   const T=document.getElementById('pctTxt'), B=document.getElementById('pctBar');
-  const cree=Date.parse(p.cree||'')||Date.now(); const DUREE=25*60e3;
+  const cree=Date.parse(p.cree||'')||Date.now(); const DUREE=40*60e3;
   const maj=async()=>{
     try{
       const plats=await (await fetch('plats/plats.json?'+Date.now(),{cache:'no-store'})).json();

@@ -179,7 +179,10 @@ def openmvs():
     mvs(B + 'InterfaceCOLMAP', '-i', W + '/dense', '-o', W + '/scene.mvs', '--image-folder', W + '/dense/images', '-w', W)
     mvs(B + 'DensifyPointCloud', W + '/scene.mvs', '--resolution-level', '1', '--number-views', '6', '-w', W)
     mvs(B + 'ReconstructMesh', W + '/scene_dense.mvs', '-w', W)
-    mvs(B + 'TextureMesh', W + '/scene_dense_mesh.mvs', '--export-type', 'obj', '--decimate', '0.5', '-w', W)
+    meshf = W + '/scene_dense_mesh.ply'
+    print('fichiers', sorted(os.listdir(W)), flush=True)
+    mvs(B + 'TextureMesh', W + '/scene_dense.mvs', '--mesh-file', meshf, '--export-type', 'obj',
+        '--max-texture-size', '4096', '-o', W + '/scene_texture.mvs', '-w', W)
     objs = glob.glob(W + '/*texture*.obj')
     if not objs: return None
     mm = trimesh.load(objs[0], process=False, force='mesh')
@@ -212,6 +215,12 @@ try:
 except Exception as e:
     print('OpenMVS a échoué, on garde la sculpture :', e, flush=True)
 final.export(out_glb)
+# allègement : moins de triangles et texture 2048 px (s'ouvre vite sur un téléphone)
+if final is not carved:
+    try:
+        run('npx', '--yes', '@gltf-transform/cli@4', 'simplify', out_glb, out_glb, '--ratio', '0.3', '--error', '0.0005')
+        run('npx', '--yes', '@gltf-transform/cli@4', 'resize', out_glb, out_glb, '--width', '2048', '--height', '2048')
+    except Exception as e: print('allègement ignoré :', e, flush=True)
 # matière « sans éclairage » : le plat garde exactement les couleurs filmées (le noir reste noir)
 try: run('npx', '--yes', '@gltf-transform/cli@4', 'unlit', out_glb, out_glb)
 except Exception as e: print('unlit ignoré :', e, flush=True)
