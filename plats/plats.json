@@ -4,7 +4,8 @@
   "nom": "Test : la manette",
   "description": "Premier essai, fait à partir de la vidéo du scan guidé.",
   "prix": "",
-  "modele": "plats/manette.glb"
+  "modele": "plats/manette.glb",
+  "statut": "pret"
  },
  {
   "id": "manette-scan",
@@ -15,7 +16,7 @@
   "video": "videos/manette-scan.mp4",
   "tour": "tours/manette-scan.jpg",
   "modele": "plats/manette-scan.glb",
-  "statut": "calcul",
+  "statut": "pret",
   "cree": "2026-12-18T17:50:00Z"
  },
  {
