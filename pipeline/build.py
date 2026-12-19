@@ -160,20 +160,22 @@ if (~seen).any() and seen.any():
 V = np.c_[lv[:, 0], lv[:, 2], -lv[:, 1]]
 sc = (taille_cm / 100) / max(np.ptp(V[:, 0]), np.ptp(V[:, 2]))
 V = V * sc; V[:, [0, 2]] -= (V[:, [0, 2]].max(0) + V[:, [0, 2]].min(0)) / 2; V[:, 1] -= V[:, 1].min()
-tm = trimesh.Trimesh(V, faces, vertex_colors=np.c_[col, np.full(len(col), 255)].clip(0, 255).astype(np.uint8), process=False)
+# glTF attend des couleurs de sommets « linéaires » : sans cette conversion, les sombres ressortent délavés
+cl = np.clip(col / 255, 0, 1); cl = np.where(cl <= 0.04045, cl / 12.92, ((cl + 0.055) / 1.055) ** 2.4)
+tm = trimesh.Trimesh(V, faces, vertex_colors=np.c_[cl * 255, np.full(len(col), 255)].round().astype(np.uint8), process=False)
 carved = tm
 
 # 8. OpenMVS (si disponible) : vrai relief + vraie texture, découpé avec la silhouette
 def openmvs():
-    img = os.environ.get('OPENMVS_IMAGE')
-    if not img: return None
+    img = os.environ.get('OPENMVS_IMAGE'); binp = os.environ.get('OPENMVS_BIN')
+    if not img and not binp: return None
     def mvs(*a):
-        run('docker', 'run', '--rm', '-v', f'{W}:{W}', '-w', W, img, *a)
+        if binp: run(*a)
+        else: run('docker', 'run', '--rm', '-v', f'{W}:{W}', '-w', W, img, *a)
     run('colmap', 'image_undistorter', '--image_path', W + '/images', '--input_path', best,
         '--output_path', W + '/dense', '--output_type', 'COLMAP', '--max_image_size', '1600')
     run('colmap', 'model_converter', '--input_path', W + '/dense/sparse', '--output_path', W + '/dense/sparse', '--output_type', 'TXT')
-    mvs('ls', '-la', '/usr/local/bin/OpenMVS')
-    B = '/usr/local/bin/OpenMVS/'
+    B = (binp.rstrip('/') + '/') if binp else '/usr/local/bin/OpenMVS/'
     mvs(B + 'InterfaceCOLMAP', '-i', W + '/dense', '-o', W + '/scene.mvs', '--image-folder', W + '/dense/images', '-w', W)
     mvs(B + 'DensifyPointCloud', W + '/scene.mvs', '--resolution-level', '1', '--number-views', '6', '-w', W)
     mvs(B + 'ReconstructMesh', W + '/scene_dense.mvs', '-w', W)
@@ -209,4 +211,8 @@ try:
     if m2 is not None: final = m2
 except Exception as e:
     print('OpenMVS a échoué, on garde la sculpture :', e, flush=True)
-final.export(out_glb); print('ok', out_glb, flush=True)
+final.export(out_glb)
+# matière « sans éclairage » : le plat garde exactement les couleurs filmées (le noir reste noir)
+try: run('npx', '--yes', '@gltf-transform/cli@4', 'unlit', out_glb, out_glb)
+except Exception as e: print('unlit ignoré :', e, flush=True)
+print('ok', out_glb, flush=True)
