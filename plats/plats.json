@@ -17,5 +17,19 @@
   "modele": "plats/manette-scan.glb",
   "statut": "calcul",
   "cree": "2026-12-18T17:50:00Z"
+ },
+ {
+  "id": "couscous-s9sf",
+  "nom": "Couscous",
+  "description": "C",
+  "prix": "A",
+  "taille": 25,
+  "images": "scans/couscous-s9sf",
+  "tour": "tours/couscous-s9sf.jpg",
+  "tourN": 36,
+  "tourCols": 6,
+  "modele": "",
+  "statut": "calcul",
+  "cree": "2026-12-19T18:48:29.142Z"
  }
 ]
