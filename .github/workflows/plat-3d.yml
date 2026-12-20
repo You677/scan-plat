@@ -26,7 +26,7 @@ jobs:
           sudo apt-get update -q
           sudo apt-get install -y -q colmap ffmpeg
           python3 -m venv /tmp/v
-          /tmp/v/bin/pip install -q open3d "rembg[cpu]" scikit-image trimesh scipy pillow
+          /tmp/v/bin/pip install -q open3d "rembg[cpu]" scikit-image trimesh scipy pillow usd-core
           sudo apt-get install -y -q build-essential cmake git libpng-dev libjpeg-dev libtiff-dev libeigen3-dev libcgal-dev \
             libboost-iostreams-dev libboost-program-options-dev libboost-system-dev libboost-serialization-dev libboost-thread-dev \
             libopencv-dev libgmp-dev libmpfr-dev zlib1g-dev libnanoflann-dev libjxl-dev pkg-config
@@ -78,7 +78,7 @@ jobs:
           for i in 1 2 3 4 5; do
             git fetch -q origin main && git reset -q --mixed origin/main && git checkout -q origin/main -- plats/plats.json
             python3 pipeline/apply.py
-            git add plats/plats.json $(python3 -c "import json;print(' '.join(v for v in json.load(open('/tmp/resultats.json')).values() if v))")
+            git add plats/plats.json $(python3 -c "import json;import os;print(' '.join(f for v in json.load(open('/tmp/resultats.json')).values() if v for f in (v, v[:-4]+'.usdz') if os.path.exists(f)))")
             git commit -q -m "3D calculée" || exit 0
             git push -q origin HEAD:main && exit 0
             sleep 5

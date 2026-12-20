@@ -17,7 +17,8 @@
   "tour": "tours/manette-scan.jpg",
   "modele": "plats/manette-scan.glb",
   "statut": "pret",
-  "cree": "2026-12-18T17:50:00Z"
+  "cree": "2026-12-18T17:50:00Z",
+  "usdz": "plats/manette-scan.usdz"
  },
  {
   "id": "couscous-s9sf",
@@ -31,6 +32,7 @@
   "tourCols": 6,
   "modele": "plats/couscous-s9sf.glb",
   "statut": "pret",
-  "cree": "2026-12-19T18:48:29.142Z"
+  "cree": "2026-12-19T18:48:29.142Z",
+  "usdz": "plats/couscous-s9sf.usdz"
  }
 ]
