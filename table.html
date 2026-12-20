@@ -4,63 +4,82 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <title>Le plat sur ta table</title>
+<!-- Moteur de suivi 3D (SLAM) de 8th Wall, hébergé ici, sans compte ni clé. -->
+<script src="lib/8thwall/xr.js" async data-preload-chunks="slam"></script>
 <style>
-  html,body{margin:0;height:100%;background:#000;color:#fff;font:16px/1.4 system-ui,-apple-system,sans-serif;overflow:hidden;touch-action:none}
-  video,canvas{position:fixed;inset:0;width:100%;height:100%}
-  video{object-fit:cover}
+  html,body{margin:0;height:100%;background:#000;color:#fff;font:16px/1.4 system-ui,-apple-system,sans-serif;overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none}
+  #c{position:fixed;inset:0;width:100vw;height:100vh;display:block}
   .start{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:24px;text-align:center;background:#111;z-index:5}
   .start h1{font-size:24px;margin:0}
-  .start p{color:#ccc;max-width:30ch;margin:0}
+  .start p{color:#ccc;max-width:32ch;margin:0}
   button{font:600 17px system-ui,sans-serif;border:0;border-radius:999px;min-height:52px;padding:0 24px}
   .go{background:#34c759;color:#000}
-  .tip{position:fixed;left:12px;right:12px;bottom:calc(env(safe-area-inset-bottom) + 18px);text-align:center;font-size:15px;text-shadow:0 1px 6px #000;z-index:2}
-  .top{position:fixed;top:calc(env(safe-area-inset-top) + 12px);left:12px;right:12px;display:flex;justify-content:space-between;z-index:2}
+  .go:disabled{opacity:.6}
+  .msg{position:fixed;left:16px;right:16px;bottom:calc(env(safe-area-inset-bottom) + 24px);text-align:center;z-index:2;pointer-events:none}
+  .msg span{display:inline-block;background:rgba(0,0,0,.6);padding:10px 16px;border-radius:14px;font-size:16px;max-width:34ch}
+  .top{position:fixed;top:calc(env(safe-area-inset-top) + 12px);left:12px;right:12px;display:flex;justify-content:space-between;gap:8px;z-index:2}
   .rond{min-height:44px;height:44px;padding:0 16px;background:rgba(0,0,0,.55);color:#fff;font-size:15px}
+  .credit{position:fixed;right:8px;bottom:calc(env(safe-area-inset-bottom) + 2px);font-size:10px;color:rgba(255,255,255,.6);z-index:2}
+  .credit a{color:inherit}
   .hide{display:none!important}
   .err{color:#ff8a80}
+  a.lien{color:#9fd3ff}
 </style>
 </head>
 <body>
-<video id="vid" playsinline muted autoplay></video>
 <canvas id="c"></canvas>
-<div class="top hide" id="top"><button class="rond" id="retour">✕ Fermer</button><button class="rond" id="recentrer">🎯 Replacer devant moi</button></div>
-<div class="tip hide" id="tip">Le plat est posé devant toi. Tourne le téléphone pour regarder autour.</div>
+<div class="top hide" id="top"><button class="rond" id="retour">✕ Fermer</button><button class="rond hide" id="deplacer">🎯 Déplacer le plat</button></div>
+<div class="msg hide" id="msg"><span id="msgTxt"></span></div>
+<div class="top hide" id="secours" style="top:auto;bottom:calc(env(safe-area-inset-bottom) + 90px);justify-content:center"><button class="rond" id="secoursBtn">Ça n'accroche pas ? Essayer autrement</button></div>
+<div class="credit">Suivi 3D : 8th Wall (Niantic Spatial) · <a href="lib/8thwall/LICENSE" target="_blank">licence</a></div>
 <div class="start" id="start">
   <h1 id="nom">Le plat sur ta table</h1>
-  <p>Tiens ton téléphone comme pour prendre le plat en photo, face à ta table.</p>
-  <button class="go" id="go">Ouvrir la caméra</button>
+  <p>Pointe ton téléphone vers ta table. Le plat va s'y poser en vrai taille, et tu pourras tourner autour.</p>
+  <button class="go" id="go" disabled>Chargement…</button>
   <p class="err" id="err"></p>
+  <p><a class="lien hide" id="simple" href="#">Ça ne marche pas ? Mode caméra simple</a></p>
 </div>
 <script type="importmap">{"imports":{"three":"./lib/three/three.module.js","three/addons/":"./lib/three/"}}</script>
 <script type="module">
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+window.THREE = THREE;  // le moteur 8th Wall se sert de three.js via window.THREE
 
 const $ = (id) => document.getElementById(id);
-const id = new URLSearchParams(location.search).get('p') || '';
+const qs = new URLSearchParams(location.search);
+const id = qs.get('p') || '';
+// 'absolu' = vraie taille mesurée par le téléphone ; 'souple' = secours si la mesure n'aboutit pas
+const SOUPLE = qs.get('echelle') === 'souple';
+const lienSimple = 'table-simple.html?p=' + encodeURIComponent(id);
+$('simple').href = lienSimple;
 $('retour').onclick = () => { location.href = 'voir.html?p=' + encodeURIComponent(id); };
+const dire = (t) => { if (!t) { $('msg').classList.add('hide'); return; } $('msgTxt').textContent = t; $('msg').classList.remove('hide'); };
+const echec = (t) => {
+  $('start').classList.remove('hide'); $('top').classList.add('hide'); dire('');
+  $('err').textContent = t; $('simple').classList.remove('hide');
+  $('go').disabled = false; $('go').textContent = 'Réessayer';
+};
 
-let plat = null;
+// 1. La fiche du plat et son modèle 3D
+let plat = null, modele = null;
 try {
   const plats = await (await fetch('plats/plats.json?' + Date.now(), { cache: 'no-store' })).json();
   plat = plats.find((x) => x.id === id);
   if (plat) $('nom').textContent = plat.nom;
 } catch {}
-if (!plat || !plat.modele) { $('err').textContent = "Ce plat n'a pas encore sa 3D."; $('go').classList.add('hide'); }
+if (!plat || !plat.modele) {
+  $('err').textContent = "Ce plat n'a pas encore sa 3D.";
+  $('go').classList.add('hide');
+} else {
+  modele = new GLTFLoader().loadAsync(plat.modele).catch(() => null);
+}
 
-// Scène : le téléphone est à l'origine, à hauteur des yeux ; le plat est posé sur la table, 45 cm plus bas
-// et 55 cm devant, ce qui donne la vue en plongée d'une photo de plat.
-const DIST = 0.55, BAS = 0.45;
-const renderer = new THREE.WebGLRenderer({ canvas: $('c'), alpha: true, antialias: true });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
-renderer.outputColorSpace = THREE.SRGBColorSpace;
-const scene = new THREE.Scene();
-const camera = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, 0.02, 20);
-scene.add(new THREE.HemisphereLight(0xffffff, 0x8a7a68, 1.6));
-const sun = new THREE.DirectionalLight(0xffffff, 1.4); sun.position.set(0.3, 1, 0.2); scene.add(sun);
-const ancre = new THREE.Group(); scene.add(ancre);
+// 2. Le moteur de suivi
+const xrPret = new Promise((ok) => { if (window.XR8) ok(window.XR8); else addEventListener('xrloaded', () => ok(window.XR8), { once: true }); });
+xrPret.then(() => { if (plat && plat.modele) { $('go').disabled = false; $('go').textContent = 'Ouvrir la caméra'; } });
+setTimeout(() => { if (!window.XR8) { $('err').textContent = 'Le moteur 3D met du temps à charger…'; $('simple').classList.remove('hide'); } }, 15000);
 
-// ombre douce sous l'assiette (dégradé radial)
+// ombre douce sous l'assiette
 function ombre(r) {
   const cv = document.createElement('canvas'); cv.width = cv.height = 128;
   const g = cv.getContext('2d'), gr = g.createRadialGradient(64, 64, 10, 64, 64, 64);
@@ -70,62 +89,121 @@ function ombre(r) {
   const m = new THREE.Mesh(new THREE.PlaneGeometry(r * 2.4, r * 2.4), new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false }));
   m.rotation.x = -Math.PI / 2; m.position.y = 0.002; return m;
 }
-
-function resize() { renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); }
-addEventListener('resize', resize); resize();
-
-// Orientation du téléphone -> orientation de la caméra 3D
-const zee = new THREE.Vector3(0, 0, 1), euler = new THREE.Euler(), q0 = new THREE.Quaternion(), q1 = new THREE.Quaternion(-Math.sqrt(0.5), 0, 0, Math.sqrt(0.5));
-let ori = null;
-addEventListener('deviceorientation', (e) => { if (e.alpha != null) ori = e; });
-function poseCamera() {
-  if (!ori) return false;
-  const a = THREE.MathUtils.degToRad(ori.alpha || 0), b = THREE.MathUtils.degToRad(ori.beta || 0), g = THREE.MathUtils.degToRad(ori.gamma || 0);
-  const so = THREE.MathUtils.degToRad((screen.orientation && screen.orientation.angle) || window.orientation || 0);
-  euler.set(b, a, -g, 'YXZ');
-  camera.quaternion.setFromEuler(euler).multiply(q1).multiply(q0.setFromAxisAngle(zee, -so));
-  return true;
-}
-function placer() {
-  const f = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion); f.y = 0;
-  if (f.lengthSq() < 1e-4) f.set(0, 0, -1);
-  f.normalize();
-  ancre.position.set(f.x * DIST, -BAS, f.z * DIST);
-  ancre.rotation.y = Math.atan2(f.x, f.z) + Math.PI;
+// cercle qui montre où le plat va se poser
+function cible(r) {
+  const g = new THREE.Group();
+  const anneau = new THREE.Mesh(new THREE.RingGeometry(r * 0.92, r, 64), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.9, depthWrite: false }));
+  const fond = new THREE.Mesh(new THREE.CircleGeometry(r * 0.92, 64), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.18, depthWrite: false }));
+  anneau.rotation.x = fond.rotation.x = -Math.PI / 2; anneau.position.y = fond.position.y = 0.003;
+  g.add(anneau, fond); return g;
 }
 
-let pret = false;
-$('go').onclick = async () => {
-  $('err').textContent = '';
-  try { if (typeof DeviceOrientationEvent !== 'undefined' && DeviceOrientationEvent.requestPermission) await DeviceOrientationEvent.requestPermission(); } catch {}
-  try {
-    const s = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } } });
-    $('vid').srcObject = s;
-  } catch { $('err').textContent = 'Autorise la caméra pour voir le plat sur ta table.'; return; }
-  $('go').disabled = true; $('go').textContent = 'Chargement du plat…';
-  const g = await new GLTFLoader().loadAsync(plat.modele);
-  const box = new THREE.Box3().setFromObject(g.scene), c = box.getCenter(new THREE.Vector3());
-  g.scene.position.set(-c.x, -box.min.y, -c.z);  // le dessous de l'assiette sur la table
-  ancre.add(g.scene);
-  const sz = box.getSize(new THREE.Vector3()); ancre.add(ombre(Math.max(sz.x, sz.z) / 2));
-  $('start').classList.add('hide'); $('top').classList.remove('hide'); $('tip').classList.remove('hide');
-  setTimeout(() => $('tip').classList.add('hide'), 6000);
-  pret = true;
+// 3. La scène AR
+let scene, camera, renderer, ancre, viseur, place = false, suivi = 'LIMITED', raison = 'INITIALIZING', vu = false;
+const canvas = $('c');
+
+
+// Le moteur place la surface (table / sol) sur le plan y = 0.
+const rayon = new THREE.Raycaster(), plan = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), pt = new THREE.Vector3();
+function toucheSurface(x, y) {
+  let hits = [];
+  try { hits = window.XR8.XrController.hitTest(x, y, ['DETECTED_SURFACE', 'ESTIMATED_SURFACE']) || []; } catch {}
+  if (hits.length) return hits[0];
+  camera.updateMatrixWorld();
+  rayon.setFromCamera({ x: x * 2 - 1, y: 1 - y * 2 }, camera);
+  if (!rayon.ray.intersectPlane(plan, pt)) return null;
+  if (pt.distanceTo(camera.position) > 4) return null;  // trop loin : on vise l'horizon
+  return { position: { x: pt.x, y: pt.y, z: pt.z } };
+}
+function poser(p) {
+  ancre.position.set(p.x, p.y, p.z);
+  // le plat regarde vers la personne
+  const dx = camera.position.x - p.x, dz = camera.position.z - p.z;
+  ancre.rotation.y = Math.atan2(dx, dz);
+  ancre.visible = true; viseur.visible = false; place = true;
+  $('deplacer').classList.remove('hide');
+  dire('Tourne autour de la table : le plat reste posé.');
+  setTimeout(() => { if (place) dire(''); }, 5000);
+}
+
+const module3D = {
+  name: 'plat-sur-table',
+  onStart: () => {
+    ({ scene, camera, renderer } = window.XR8.Threejs.xrScene());
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    scene.add(new THREE.HemisphereLight(0xffffff, 0x8a7a68, 1.6));
+    const sun = new THREE.DirectionalLight(0xffffff, 1.4); sun.position.set(0.3, 1, 0.2); scene.add(sun);
+    ancre = new THREE.Group(); ancre.visible = false; scene.add(ancre);
+    viseur = cible(0.12); viseur.visible = false; scene.add(viseur);
+    camera.position.set(0, SOUPLE ? 0.45 : 1.4, 0);
+    window.XR8.XrController.updateCameraProjectionMatrix({ origin: camera.position, facing: camera.quaternion });
+    modele.then((g) => {
+      if (!g) { echec("Le modèle 3D du plat n'a pas pu se charger."); return; }
+      const box = new THREE.Box3().setFromObject(g.scene), c = box.getCenter(new THREE.Vector3()), sz = box.getSize(new THREE.Vector3());
+      g.scene.position.set(-c.x, -box.min.y, -c.z);  // le dessous de l'assiette sur la table
+      ancre.add(g.scene); ancre.add(ombre(Math.max(sz.x, sz.z) / 2));
+      viseur.scale.setScalar(Math.max(sz.x, sz.z) / 2 / 0.12);
+    });
+    canvas.addEventListener('touchmove', (e) => e.preventDefault(), { passive: false });
+    canvas.addEventListener('click', (e) => {
+      if (place || suivi !== 'NORMAL') return;
+      const h = toucheSurface(e.clientX / innerWidth, e.clientY / innerHeight) || (viseur.visible ? { position: viseur.position } : null);
+      if (h) poser(h.position);
+    });
+  },
+  onUpdate: () => {
+    if (!ancre || place) return;
+    if (suivi !== 'NORMAL') { viseur.visible = false; return; }
+    const h = toucheSurface(0.5, 0.55);
+    if (h) {
+      viseur.position.set(h.position.x, h.position.y, h.position.z); viseur.visible = true;
+      if (!vu) { vu = true; $('secours').classList.add('hide'); dire('Touche l\'écran pour poser le plat sur le cercle.'); }
+    }
+  },
+  listeners: [{
+    event: 'reality.trackingstatus',
+    process: ({ detail }) => {
+      suivi = detail.status; raison = detail.reason;
+      if (place) return;
+      if (suivi === 'NORMAL') { if (!vu) dire('Vise ta table…'); }
+      else if (raison === 'INITIALIZING') dire('Bouge doucement le téléphone de gauche à droite en visant la table…');
+      else if (raison === 'TOO_MUCH_MOTION') dire('Moins vite 🙂');
+      else if (raison === 'NOT_ENOUGH_TEXTURE') dire('Vise une zone avec plus de détails (un set de table, un objet).');
+      else dire('Bouge doucement le téléphone…');
+    },
+  }],
+  onException: (e) => { console.error(e); echec("Ton téléphone n'a pas pu lancer le suivi 3D."); },
+  onCameraStatusChange: ({ status }) => {
+    if (status === 'failed') echec('Autorise la caméra (et les mouvements) pour voir le plat sur ta table.');
+  },
 };
-$('recentrer').onclick = () => { if (poseCamera()) placer(); };
 
-let place = false, t0 = 0;
-renderer.setAnimationLoop((t) => {
-  if (!pret) return;
-  if (!t0) t0 = t;
-  const ok = poseCamera();
-  if (!ok) {
-    if (t - t0 < 1500) return;  // on attend les capteurs un instant
-    camera.lookAt(0, -BAS, -DIST);  // pas de capteurs : vue fixe en plongée
-  }
-  if (!place) { placer(); place = true; }
-  renderer.render(scene, camera);
-});
+$('secoursBtn').onclick = () => { location.href = 'table.html?p=' + encodeURIComponent(id) + '&echelle=souple'; };
+$('deplacer').onclick = () => { place = false; vu = false; ancre.visible = false; $('deplacer').classList.add('hide'); dire('Vise l\'endroit où poser le plat, puis touche l\'écran.'); };
+
+let lance = false;
+$('go').onclick = async () => {
+  const XR8 = window.XR8; if (!XR8) return;
+  $('err').textContent = ''; $('simple').classList.add('hide');
+  $('start').classList.add('hide'); $('top').classList.remove('hide');
+  dire('Ouverture de la caméra…');
+  if (lance) { XR8.stop(); }
+  try {
+    if (!lance) {
+      XR8.XrController.configure({ scale: SOUPLE ? 'responsive' : 'absolute' });  // absolute = tailles réelles, en mètres
+      XR8.addCameraPipelineModules([
+        XR8.GlTextureRenderer.pipelineModule(),
+        XR8.Threejs.pipelineModule(),
+        XR8.XrController.pipelineModule(),
+        XR8.FullWindowCanvas.pipelineModule(),  // la caméra remplit l'écran
+        module3D,
+      ]);
+    }
+    lance = true;
+    if (!SOUPLE) setTimeout(() => { if (!vu && !place) $('secours').classList.remove('hide'); }, 20000);
+    XR8.run({ canvas });
+  } catch (e) { console.error(e); echec("Ton téléphone n'a pas pu lancer le suivi 3D."); }
+};
 </script>
 </body>
 </html>
