@@ -80,15 +80,7 @@ document.getElementById('arBtn').onclick=async()=>{
   camSimple();
 };
 document.getElementById('camSimple').onclick=()=>camSimple();
-async function camSimple(){
-  const mv=document.getElementById('mv');
-  try{ if(typeof DeviceOrientationEvent!=='undefined'&&DeviceOrientationEvent.requestPermission) await DeviceOrientationEvent.requestPermission(); }catch{}
-  try{ camStream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:'environment'}}}); }
-  catch{ alert("Autorise la caméra pour voir le plat sur ta table."); return; }
-  const m2=document.getElementById('mv2'); m2.cameraOrbit='0deg 60deg 0.75m'; m2.src=mv.src;
-  document.getElementById('camVid').srcObject=camStream;
-  document.getElementById('camMode').classList.remove('hide'); camOn=true; c0=null;
-};
+function camSimple(){ location.href='table.html?p='+encodeURIComponent(new URLSearchParams(location.search).get('p')||''); }
 document.getElementById('camClose').onclick=()=>{ camOn=false; if(camStream) camStream.getTracks().forEach(t=>t.stop()); document.getElementById('camMode').classList.add('hide'); };
 addEventListener('deviceorientation',(e)=>{
   if(!camOn) return;
