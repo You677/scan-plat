@@ -22,6 +22,7 @@
   .barre i{display:block;height:100%;width:2%;background:#34a853;border-radius:4px;transition:width .8s}
   .hide{display:none!important}
   #arBtn{position:absolute}
+  .lien{border:0;background:none;color:#5c564d;text-decoration:underline;font-size:14px;margin-top:10px;padding:6px}
   #camMode{position:fixed;inset:0;z-index:50;background:#000}
   #camVid{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
   #mv2{position:absolute;inset:0;width:100%;height:100%;background:transparent}
@@ -45,6 +46,7 @@
   <div id="bientot" class="bientot hide"><div id="pctTxt">3D en préparation…</div><div class="barre"><i id="pctBar"></i></div></div>
 </div>
 <div style="text-align:center"><button id="gyro" class="gyro">🔄 Tourner en bougeant mon téléphone</button></div>
+<div style="text-align:center"><button id="camSimple" class="lien hide">La table ne marche pas ? Essaie le mode caméra simple</button></div>
 <div id="camMode" class="hide">
   <video id="camVid" playsinline muted autoplay></video>
   <model-viewer id="mv2" camera-orbit="0deg 60deg 170%" camera-controls touch-action="none" shadow-intensity="1.2" shadow-softness="0.6"
@@ -64,7 +66,7 @@
     if(p.prix){const s=document.createElement('span');s.className='prix';s.textContent=(p.description?' · ':'')+p.prix;d.appendChild(s);}
     if(p.modele){
       const mv=document.getElementById('mv'); if(p.usdz) mv.setAttribute('ios-src',p.usdz); mv.src=p.modele; mv.classList.remove('hide');
-      document.getElementById('arBtn').classList.remove('hide');
+      document.getElementById('arBtn').classList.remove('hide'); document.getElementById('camSimple').classList.remove('hide');
       document.getElementById('aide').textContent="Fais glisser avec le doigt pour tourner autour. « Voir sur ma table » pose le plat devant toi : vise la table et bouge doucement le téléphone.";
     } else if(p.tour){ tour(p.tour,p.tourN||24,p.tourCols||6); document.getElementById('bientot').classList.remove('hide'); suivi(p); }
   }catch(e){document.body.innerHTML='<div class="err">Ce plat est introuvable.</div>';}
@@ -75,6 +77,11 @@ let camStream=null, camOn=false, c0=null;
 document.getElementById('arBtn').onclick=async()=>{
   const mv=document.getElementById('mv');
   if(mv.canActivateAR){ try{ await mv.activateAR(); return; }catch(e){} }
+  camSimple();
+};
+document.getElementById('camSimple').onclick=()=>camSimple();
+async function camSimple(){
+  const mv=document.getElementById('mv');
   try{ if(typeof DeviceOrientationEvent!=='undefined'&&DeviceOrientationEvent.requestPermission) await DeviceOrientationEvent.requestPermission(); }catch{}
   try{ camStream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:'environment'}}}); }
   catch{ alert("Autorise la caméra pour voir le plat sur ta table."); return; }
