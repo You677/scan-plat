@@ -5,134 +5,285 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Ma carte</title>
 <script src="lib/qrcode.js"></script>
-<link rel="stylesheet" href="lib/fonts/fonts.css?v=4">
-<link rel="stylesheet" href="lib/admin.css?v=4">
+<link rel="stylesheet" href="lib/fonts/fonts.css?v=5">
+<link rel="stylesheet" href="lib/admin.css?v=5">
 <style>
+  .reprise{background:var(--surface);border-radius:12px;padding:18px 18px 16px;margin:18px 0 0}
+  .reprise h2{margin:0 0 6px;font-size:19px}
+  .reprise p{margin:0 0 14px;color:var(--doux);font-size:15px;max-width:48ch;text-wrap:pretty}
+  .reprise .principal{width:100%}
+  .reprise input[type=file]{position:absolute;width:1px;height:1px;opacity:0}
+  .reprise.pose{outline:2px dashed var(--accent);outline-offset:-2px}
+  .etat{margin-top:12px;font-size:15px}.etat:empty{display:none}
+  .etat .fil{height:3px;border-radius:2px;background:var(--ligne);overflow:hidden;margin-top:9px}.etat .fil i{display:block;height:100%;width:0;background:var(--accent);transition:width .3s}
+  .etat b{color:var(--texte)}.etat ul{margin:8px 0 0;padding-left:18px;color:var(--doux);font-size:14px}.etat li{margin:3px 0;user-select:all}
+  .etat label{margin-top:14px}
+
   .couleurs{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px}
   .couleurs label{display:flex;align-items:center;gap:10px;margin:0;color:var(--texte);background:var(--surface);border-radius:10px;padding:6px 10px;min-height:48px}
   .couleurs input{width:36px;height:32px;padding:0;border:0;background:none;flex:none}
-  .rub{border-top:1px solid var(--ligne);padding:14px 0 4px;margin-top:6px}
-  .rub>.haut{display:flex;gap:8px}
-  .item{background:var(--surface);border-radius:10px;padding:10px;margin-top:10px;display:grid;grid-template-columns:1fr 1fr;gap:8px}
-  .item input,.item select,.item textarea{background:var(--fond)}
-  .item .large{grid-column:1/-1}
-  .barre{position:sticky;bottom:0;background:var(--fond);padding:12px 0 calc(env(safe-area-inset-bottom) + 6px);margin-top:18px;border-top:1px solid var(--ligne)}
-  .barre button{width:100%}
+  .image{display:flex;align-items:center;gap:12px;min-height:56px}
+  .image img{width:64px;height:48px;object-fit:contain;background:var(--surface);border-radius:8px}
+  .image .bouton{position:relative;overflow:hidden}.image input[type=file],.ajout input[type=file]{position:absolute;inset:0;opacity:0;cursor:pointer;padding:0}
+
+  .rub{border-top:1px solid var(--ligne)}
+  .rub>summary{display:flex;align-items:center;gap:10px;min-height:58px;cursor:pointer;list-style:none;font-weight:700}
+  .rub>summary::-webkit-details-marker{display:none}
+  .rub>summary::before{content:"";width:8px;height:8px;border:solid var(--doux);border-width:0 2px 2px 0;transform:rotate(-45deg);transition:transform .2s;flex:none;margin:0 4px 0 2px}
+  .rub[open]>summary::before{transform:rotate(45deg)}
+  .rub>summary span{flex:1;min-width:0}.rub>summary small{color:var(--doux);font-weight:400;font-size:14px}
+  .rub .corps{padding:0 0 20px}
+  .ligne2{display:grid;grid-template-columns:1fr 130px;gap:8px}
+  .plat{background:var(--surface);border-radius:10px;padding:8px;margin-top:8px}
+  .plat input,.plat select,.plat textarea{background:var(--fond)}
+  .plat .tete{display:grid;grid-template-columns:1fr 104px 44px;gap:6px}
+  .plat .tete button{padding:0;min-height:0}
+  .plat .plus{display:grid;gap:8px;margin-top:8px}.plat:not(.ouvert) .plus{display:none}
+  .actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}.actions button{min-height:44px}
+  .photos{display:grid;gap:8px;margin-top:8px}
+  .ph{display:grid;grid-template-columns:72px 1fr auto;gap:10px;align-items:center;background:var(--surface);border-radius:10px;padding:8px}
+  .ph img{width:72px;height:60px;object-fit:contain}.ph select{padding:9px 10px;background:var(--fond)}
+  .ajout{position:relative;overflow:hidden;margin-top:8px}
+
+  .barre{position:sticky;bottom:0;z-index:3;background:var(--fond);padding:12px 0 calc(env(safe-area-inset-bottom) + 6px);margin-top:22px;border-top:1px solid var(--ligne)}
+  .barre .b{display:grid;grid-template-columns:1fr 1.6fr;gap:8px}
   .qr{display:flex;gap:16px;align-items:center}
   .qr .img{background:#fff;border-radius:10px;padding:8px;line-height:0}
-  .qr img{width:128px;height:128px;image-rendering:pixelated}
+  .qr img{width:112px;height:112px;image-rendering:pixelated}
   .qr .liens{display:flex;flex-direction:column;gap:8px;flex:1}
+
+  /* aperçu : plein écran sur téléphone, à côté du formulaire sur ordinateur */
+  #apercu{position:fixed;inset:0;z-index:9;background:#000;display:none}
+  #apercu.ouvert{display:block}
+  #apercu iframe{width:100%;height:100%;border:0;display:block;background:#000}
+  #apercu .fermer{position:absolute;right:12px;top:calc(env(safe-area-inset-top) + 12px);background:rgba(0,0,0,.72);color:#fff}
+  @media(min-width:1080px){
+    body{max-width:1120px;display:grid;grid-template-columns:minmax(0,640px) 400px;gap:0 60px;align-items:start}
+    #form{min-width:0}
+    #apercu{display:block;position:sticky;inset:24px auto auto;height:min(844px,calc(100vh - 48px));border-radius:34px;overflow:hidden;box-shadow:0 0 0 9px #050505,0 0 0 10px #3a3b3e}
+    #apercu .fermer,#voirApercu{display:none!important}.barre .b{grid-template-columns:1fr}
+  }
 </style>
 </head>
 <body>
+<div id="form">
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="i-retour" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol></svg>
 <a class="retour" href="plats.html"><svg class="ico"><use href="#i-retour"/></svg>Mes plats</a>
 <h1>Ma carte</h1>
-<p class="sous">Un seul QR pour tout le restaurant. Range tes plats par rubrique, choisis les couleurs, puis « Enregistrer ».</p>
+<p class="sous">Un seul QR pour tout le restaurant.</p>
+
+<section class="reprise" id="reprise">
+  <h2>Partir de ta carte en PDF</h2>
+  <p>Le site reprend les textes, les prix, les couleurs, les cadres et les photos, dans le style de ta carte. Tu vérifies, puis tu enregistres.</p>
+  <label class="bouton principal" for="pdf" id="pdfBtn" style="color:#161616;margin:0">Choisir le PDF</label><input type="file" id="pdf" accept="application/pdf,.pdf">
+  <div class="etat" id="etat" aria-live="polite"></div>
+</section>
 
 <h2>Le QR de la carte</h2>
 <div class="qr"><div class="img"><img id="qrImg" alt="QR code de la carte"></div>
   <div class="liens"><a class="bouton" id="voir" target="_blank">Voir la carte</a><a class="bouton" id="qrDl">Télécharger le QR</a></div></div>
 
 <h2>Le restaurant</h2>
-<label for="nom">Nom</label><input id="nom" maxlength="40">
-<label for="infos">Sous le nom (adresse, horaires… facultatif)</label><textarea id="infos" maxlength="140"></textarea>
-<label for="logo">Logo (adresse d’une image, facultatif)</label><input id="logo" placeholder="https://…">
+<label for="nom">Nom</label><input id="nom" maxlength="60">
+<label for="infos">Sous le nom (adresse, horaires, facultatif)</label><textarea id="infos" maxlength="160"></textarea>
+<label>Logo (il remplace le nom écrit)</label><div class="image" id="logo"></div>
 
 <h2>Style</h2>
-<label for="style">Présentation</label>
-<select id="style"><option value="ardoise">Ardoise et cadres au pinceau</option><option value="">Fond uni, cadres fins</option></select>
-<label for="police">Police</label>
-<select id="police"><option value="Figtree">Figtree (comme une carte imprimée)</option><option value="Montserrat">Montserrat (plus large)</option><option value="Bricolage">Bricolage (plus ronde)</option></select>
-<h2>Couleurs</h2>
+<div class="ligne2" style="grid-template-columns:1fr 1fr">
+  <div><label for="cadres">Cadres</label><select id="cadres"><option value="pinceau">Au pinceau</option><option value="fin">Trait fin</option><option value="aucun">Aucun</option></select></div>
+  <div><label for="police">Police</label><select id="police"><option>Figtree</option><option>Montserrat</option><option>Bricolage</option><option>Oswald</option><option>Lora</option><option>Playfair Display</option></select></div>
+</div>
+<label>Fond</label>
+<select id="fondType" aria-label="Fond"><option value="ardoise">Ardoise</option><option value="uni">Couleur unie</option><option value="image">Image</option></select>
+<div class="image hide" id="fondImg" style="margin-top:8px"></div>
+<label>Couleurs</label>
 <div class="couleurs" id="couleurs"></div>
-<label for="fondImg">Ta propre image de fond (adresse, facultatif)</label><input id="fondImg" placeholder="https://…">
 
 <h2>Rubriques et plats</h2>
 <div id="rubs"></div>
-<button id="addRub" type="button">Ajouter une rubrique</button>
+<button id="addRub" type="button" style="margin-top:12px">Ajouter une rubrique</button>
 
-<div class="barre"><button class="principal" id="enreg" type="button">Enregistrer la carte</button><p class="msg" id="msg"></p></div>
+<div class="barre"><div class="b"><button id="voirApercu" type="button">Aperçu</button><button class="principal" id="enreg" type="button">Enregistrer la carte</button></div><p class="msg" id="msg" aria-live="polite"></p></div>
+</div>
+<div id="apercu"><iframe title="Aperçu de la carte"></iframe><button class="fermer" type="button">Fermer l’aperçu</button></div>
 
 <script>
 const API='https://api.github.com/repos/You677/scan-plat', SITE='https://you677.github.io/scan-plat/';
-const R=new URLSearchParams(location.search).get('r')||'essai';
+const R=(new URLSearchParams(location.search).get('r')||'essai').replace(/[^\w-]/g,'');
 const $=(i)=>document.getElementById(i);
-const COUL=[['fond','Fond'],['texte','Texte'],['doux','Texte secondaire'],['accent','Touches de couleur']];
-let resto={nom:'',accroche:'',theme:{},categories:[]}, plats=[], modif=false;
+const el=(t,o={},...k)=>{ const x=document.createElement(t); for(const c in o) c==='class'?x.className=o[c]:c in x&&c!=='list'?x[c]=o[c]:x.setAttribute(c,o[c]); x.append(...k.filter((y)=>y!=null)); return x; };
+const COUL=[['fond','Fond'],['texte','Texte'],['titres','Titres'],['prix','Prix'],['accent','Touches de couleur'],['doux','Texte secondaire']];
+let resto={nom:'',theme:{},categories:[]}, plats=[], modif=false;
+const neufs=new Map();   // images pas encore enregistrées : chemin -> { blob, url }
 const dire=(t,c='')=>{ $('msg').textContent=t; $('msg').className='msg '+c; };
-const touche=()=>{ modif=true; dire(''); };
+let retard=0; const touche=()=>{ modif=true; dire(''); clearTimeout(retard); retard=setTimeout(rafraichir,700); };
 
-// QR de la carte
-const url=SITE+'carte.html?r='+encodeURIComponent(R);
-const q=qrcode(0,'M'); q.addData(url); q.make(); const src=q.createDataURL(10,4);
-$('qrImg').src=src; $('qrDl').href=src; $('qrDl').download='qr-carte-'+R+'.png'; $('voir').href=url;
+// ---- QR ----
+const url=SITE+'carte.html?r='+encodeURIComponent(R), q=qrcode(0,'M'); q.addData(url); q.make();
+$('qrImg').src=$('qrDl').href=q.createDataURL(10,4); $('qrDl').download='qr-carte-'+R+'.png'; $('voir').href=url;
 
-function champ(tag,val,ph,on){ const el=document.createElement(tag); el.value=val||''; if(ph) el.placeholder=ph; el.oninput=()=>{on(el.value);touche();}; return el; }
-function dessiner(){
-  const C=$('couleurs'); C.innerHTML='';
-  COUL.forEach(([k,lib])=>{ const l=document.createElement('label'); const i=document.createElement('input'); i.type='color'; i.value=resto.theme[k]||'#888888';
-    i.oninput=()=>{resto.theme[k]=i.value;touche();}; l.append(i,lib); C.appendChild(l); });
-  const W=$('rubs'); W.innerHTML='';
-  resto.categories.forEach((c,ci)=>{
-    const r=document.createElement('div'); r.className='rub';
-    const haut=document.createElement('div'); haut.className='haut';
-    const nom=champ('input',c.nom,'Nom de la rubrique',(v)=>c.nom=v); nom.setAttribute('aria-label','Nom de la rubrique');
-    const del=document.createElement('button'); del.type='button'; del.className='danger'; del.textContent='Retirer';
-    del.onclick=()=>{ if(c.plats.length&&!confirm('Retirer la rubrique « '+c.nom+' » et ses plats ?')) return; resto.categories.splice(ci,1); touche(); dessiner(); };
-    haut.append(nom,del); r.appendChild(haut);
-    const note=champ('input',c.note,'Petite note sous la rubrique (facultatif)',(v)=>c.note=v); note.setAttribute('aria-label','Note sous la rubrique'); note.style.marginTop='8px'; r.appendChild(note);
-    c.plats.forEach((e,ei)=>{
-      const it=document.createElement('div'); it.className='item';
-      const sel=document.createElement('select'); sel.className='large'; sel.setAttribute('aria-label','Plat scanné en 3D');
-      sel.innerHTML='<option value="">Sans 3D</option>'; plats.filter(p=>p.modele).forEach(p=>{ const o=document.createElement('option'); o.value=p.id; o.textContent='3D : '+p.nom; sel.appendChild(o); });
-      sel.value=e.plat||''; sel.onchange=()=>{ if(sel.value) e.plat=sel.value; else delete e.plat; touche(); };
-      const n=champ('input',e.nom,'Nom du plat',(v)=>e.nom=v); n.setAttribute('aria-label','Nom du plat');
-      const pr=champ('input',e.prix,'Prix (ex. 14 €)',(v)=>e.prix=v); pr.setAttribute('aria-label','Prix');
-      const d=champ('textarea',e.description,'Description (facultatif)',(v)=>e.description=v); d.className='large'; d.setAttribute('aria-label','Description');
-      const x=document.createElement('button'); x.type='button'; x.className='danger large'; x.textContent='Retirer ce plat';
-      x.onclick=()=>{ c.plats.splice(ei,1); touche(); dessiner(); };
-      it.append(sel,n,pr,d,x); r.appendChild(it);
-    });
-    const add=document.createElement('button'); add.type='button'; add.style.marginTop='10px'; add.textContent='Ajouter un plat';
-    add.onclick=()=>{ c.plats.push({nom:'',prix:''}); touche(); dessiner(); }; r.appendChild(add);
-    W.appendChild(r);
-  });
+// ---- Aperçu : carte.html vient lire la carte en cours ici ----
+const images=(o,f)=>{ const g=(x)=>{ if(x&&x.src) x.src=f(x.src); }; if(o.logo) o.logo=f(o.logo); if(o.theme&&o.theme.fond_image) o.theme.fond_image=f(o.theme.fond_image); (o.categories||[]).forEach((c)=>{ g(c.cadre); (c.photos||[]).forEach(g); (c.images||[]).forEach(g); (c.plats||[]).forEach((e)=>g(e.photo)); }); return o; };
+const copie=(o)=>JSON.parse(JSON.stringify(o));
+window.carteEnCours=()=>images(propre(),(s)=>neufs.has(s)?neufs.get(s).url:s);
+const cadre=$('apercu').querySelector('iframe'), large=matchMedia('(min-width:1080px)');
+function rafraichir(){
+  if(!large.matches&&!$('apercu').classList.contains('ouvert')) return;
+  let y=0; try{ y=cadre.contentWindow.scrollY||0; }catch{}
+  cadre.onload=()=>{ let n=0; const t=setInterval(()=>{ try{ const w=cadre.contentWindow; if(w.document.documentElement.scrollHeight>y+200||++n>20){ clearInterval(t); w.scrollTo(0,y); } }catch{ clearInterval(t); } },120); };
+  cadre.src='carte.html?r='+encodeURIComponent(R)+'&apercu='+Date.now();
 }
-$('addRub').onclick=()=>{ resto.categories.push({nom:'',plats:[]}); touche(); dessiner(); };
-[['nom','nom'],['infos','infos'],['logo','logo']].forEach(([i,k])=>$(i).oninput=()=>{resto[k]=$(i).value;touche();});
-$('style').onchange=()=>{resto.theme.style=$('style').value;touche();};
-$('police').onchange=()=>{resto.theme.police_titre=resto.theme.police_texte=$('police').value;touche();};
-$('fondImg').oninput=()=>{resto.theme.fond_image=$('fondImg').value;touche();};
+$('voirApercu').onclick=()=>{ $('apercu').classList.add('ouvert'); document.body.style.overflow='hidden'; rafraichir(); };
+$('apercu').querySelector('.fermer').onclick=()=>{ $('apercu').classList.remove('ouvert'); document.body.style.overflow=''; };
+large.addEventListener('change',rafraichir);
+
+// ---- Images choisies sur le téléphone ----
+async function reduite(fichier,max){
+  const i=new Image(); i.src=URL.createObjectURL(fichier); await i.decode(); const k=Math.min(1,max/Math.max(i.naturalWidth,i.naturalHeight)), c=el('canvas'); c.width=Math.round(i.naturalWidth*k); c.height=Math.round(i.naturalHeight*k);
+  const g=c.getContext('2d'); g.imageSmoothingQuality='high'; g.drawImage(i,0,0,c.width,c.height); URL.revokeObjectURL(i.src);
+  const d=g.getImageData(0,0,c.width,c.height).data; let vide=false; for(let n=3;n<d.length;n+=4*53) if(d[n]<250){ vide=true; break; }
+  let b=await new Promise((ok)=>c.toBlob(ok,'image/webp',.85)); if(!b||b.type!=='image/webp') b=await new Promise((ok)=>c.toBlob(ok,vide?'image/png':'image/jpeg',.87));
+  return {b,r:+(c.height/c.width).toFixed(3),rect:!vide,ext:b.type.split('/')[1].replace('jpeg','jpg')};
+}
+function poser(nom,blob){ const chemin=`restos/${R}/${Date.now().toString(36)}-${nom}`; neufs.set(chemin,{blob,url:URL.createObjectURL(blob)}); return chemin; }
+const vue=(s)=>neufs.has(s)?neufs.get(s).url:s;
+function choix(boite,src,max,fait,retirer){
+  const f=el('input',{type:'file',accept:'image/*','aria-label':'Choisir une image'}); f.onchange=async()=>{ if(!f.files[0]) return; try{ const i=await reduite(f.files[0],max); fait(poser('image.'+i.ext,i.b),i); touche(); }catch{ dire('Cette image ne s’ouvre pas. Essaie en JPG ou PNG.','ko'); } };
+  boite.replaceChildren(...(src?[el('img',{src:vue(src),alt:''})]:[]),el('span',{class:'bouton'},src?'Changer':'Choisir une image',f),...(src?[el('button',{type:'button',class:'danger',onclick:()=>{ retirer(); touche(); }},'Retirer')]:[]));
+}
+
+// ---- Formulaire ----
+const champ=(tag,val,o,on)=>{ const x=el(tag,o); x.value=val||''; x.oninput=()=>{ on(x.value); touche(); }; return x; };
+const ouvertes=new Set();
+function dessinerStyle(){
+  const t=resto.theme;
+  $('nom').value=resto.nom||''; $('infos').value=resto.infos||'';
+  choix($('logo'),resto.logo,700,(s)=>{ resto.logo=s; dessinerStyle(); },()=>{ delete resto.logo; dessinerStyle(); });
+  const origine=resto.categories.some((c)=>c.cadre), sel=$('cadres'), opt=sel.querySelector('[value=origine]'); if(origine&&!opt) sel.prepend(el('option',{value:'origine'},'Ceux de ton PDF')); else if(!origine&&opt) opt.remove();
+  sel.value=origine&&!t.sans_cadre?'origine':t.cadres||(t.style==='ardoise'?'pinceau':'fin'); $('police').value=t.police_titre||'Figtree';
+  $('fondType').value=t.fond_image?'image':t.style==='ardoise'?'ardoise':'uni'; $('fondImg').classList.toggle('hide',$('fondType').value!=='image');
+  choix($('fondImg'),t.fond_image,1300,(s)=>{ t.fond_image=s; dessinerStyle(); },()=>{ t.fond_image=''; dessinerStyle(); });
+  $('couleurs').replaceChildren(...COUL.map(([k,lib])=>el('label',{},el('input',{type:'color',value:t[k]||t.texte||'#ffffff',oninput(){ t[k]=this.value; touche(); }}),lib)));
+}
+function bouge(L,i,d){ const j=i+d; if(j<0||j>=L.length) return; [L[i],L[j]]=[L[j],L[i]]; touche(); dessiner(); }
+function dessiner(){
+  $('rubs').replaceChildren(...resto.categories.map((c,ci)=>{
+    const r=el('details',{class:'rub'}), nb=(c.plats||[]).length, corps=el('div',{class:'corps'}); r.open=ouvertes.has(c);
+    r.ontoggle=()=>{ if(r.open){ ouvertes.add(c); if(!corps.childNodes.length) remplir(); } else ouvertes.delete(c); };
+    const tete=el('span',{},[c.nom,c.nom_petit].filter(Boolean).join(' ')||'Rubrique sans nom'); r.append(el('summary',{},tete,el('small',{},nb+(nb>1?' plats':' plat'))),corps);
+    function remplir(){
+      corps.append(el('div',{class:'ligne2'},champ('input',c.nom,{placeholder:'Nom de la rubrique','aria-label':'Nom de la rubrique'},(v)=>{ c.nom=v; tete.textContent=v; }),champ('input',c.nom_petit,{placeholder:'en petit','aria-label':'Suite du nom, en petit'},(v)=>{ v?c.nom_petit=v:delete c.nom_petit; })));
+      c.plats.forEach((e,ei)=>corps.append(plat(c,e,ei)));
+      corps.append(el('div',{class:'actions'},el('button',{type:'button',onclick(){ c.plats.push({nom:'',prix:''}); touche(); dessiner(); }},'Ajouter un plat')));
+      // photos
+      const P=el('div',{class:'photos'});
+      (c.photos||[]).forEach((p,pi)=>{
+        const s=el('select',{'aria-label':'Place de la photo'}); [['haut droite','En haut à droite'],['haut gauche','En haut à gauche'],['bas droite','En bas à droite'],['bas gauche','En bas à gauche'],['bas centre','En bas au milieu'],['liste gauche','À gauche des listes'],['liste droite','À droite des listes']].forEach(([v,n])=>s.append(el('option',{value:v},n)));
+        s.value=p.place+' '+p.cote; s.onchange=()=>{ [p.place,p.cote]=s.value.split(' '); p.bord=Math.min(p.bord||0,20); touche(); };
+        P.append(el('div',{class:'ph'},el('img',{src:vue(p.src),alt:''}),s,el('button',{type:'button',class:'danger',onclick(){ c.photos.splice(pi,1); touche(); dessiner(); }},'Retirer')));
+      });
+      const f=el('input',{type:'file',accept:'image/*','aria-label':'Ajouter une photo'}); f.onchange=async()=>{ if(!f.files[0]) return; try{ const i=await reduite(f.files[0],900); (c.photos=c.photos||[]).push({src:poser('photo.'+i.ext,i.b),place:'haut',cote:'droite',l:Math.round(Math.min(230,200/i.r)),r:i.r,bord:i.rect?0:-20,...(i.rect?{rect:true}:{})}); touche(); dessiner(); }catch{ dire('Cette image ne s’ouvre pas. Essaie en JPG ou PNG.','ko'); } };
+      corps.append(el('label',{},'Photos de la rubrique'),P,el('span',{class:'bouton ajout'},'Ajouter une photo',f));
+      // sous le cadre
+      const sup=(c.supplements||(c.supplement?[c.supplement]:[]))[0]||{};
+      corps.append(el('label',{},'Supplément (en couleur, sous les plats)'),el('div',{class:'ligne2'},champ('input',sup.texte,{placeholder:'Supplément sauce','aria-label':'Supplément'},(v)=>{ sup.texte=v; delete c.supplement; c.supplements=[sup,...(c.supplements||[]).slice(1)]; }),champ('input',sup.prix,{placeholder:'+1 €','aria-label':'Prix du supplément'},(v)=>{ sup.prix=v; delete c.supplement; c.supplements=[sup,...(c.supplements||[]).slice(1)]; })));
+      corps.append(el('label',{},'Note sous la rubrique'),champ('textarea',c.note,{'aria-label':'Note sous la rubrique'},(v)=>{ v?c.note=v:delete c.note; }));
+      (c.listes||[]).forEach((l,li)=>corps.append(el('label',{},'Liste « '+(l.titre||'sans titre')+' » (une ligne par choix)'),champ('textarea',[l.titre,...l.items].join('\n'),{rows:Math.min(9,l.items.length+1),'aria-label':'Liste'},(v)=>{ const L=v.split('\n'); l.titre=L[0]; l.items=L.slice(1).filter((x)=>x.trim()); if(!v.trim()) c.listes.splice(li,1); })));
+      corps.append(el('div',{class:'actions'},el('button',{type:'button',onclick(){ (c.listes=c.listes||[]).push({titre:'Nos sauces',items:['']}); touche(); dessiner(); }},'Ajouter une liste'),
+        el('button',{type:'button',onclick(){ bouge(resto.categories,ci,-1); }},'Monter'),el('button',{type:'button',onclick(){ bouge(resto.categories,ci,1); }},'Descendre'),
+        el('button',{type:'button',class:'danger',onclick(){ if(c.plats.length&&!confirm('Retirer la rubrique « '+c.nom+' » et ses plats ?')) return; resto.categories.splice(ci,1); touche(); dessiner(); }},'Retirer la rubrique')));
+    }
+    if(r.open) remplir(); return r;
+  }));
+}
+function plat(c,e,ei){
+  const b=el('div',{class:'plat'}), sel=el('select',{'aria-label':'Plat scanné en 3D'},el('option',{value:''},'Sans 3D')); plats.filter((p)=>p.modele).forEach((p)=>sel.append(el('option',{value:p.id},'En 3D : '+p.nom))); sel.value=e.plat||''; sel.onchange=()=>{ if(sel.value) e.plat=sel.value; else delete e.plat; touche(); };
+  const plus=el('button',{type:'button','aria-label':'Détails de '+(e.nom||'ce plat'),'aria-expanded':'false',onclick(){ this.setAttribute('aria-expanded',b.classList.toggle('ouvert')); }},'…');
+  b.append(el('div',{class:'tete'},champ('input',e.nom,{placeholder:'Nom du plat','aria-label':'Nom du plat'},(v)=>e.nom=v),champ('input',e.prix,{placeholder:'Prix','aria-label':'Prix'},(v)=>e.prix=v),plus));
+  const im=el('div',{class:'image'}); const dessinePhoto=()=>choix(im,e.photo&&e.photo.src,700,(s,i)=>{ e.photo={src:s,r:i.r,...(i.rect?{rect:true}:{})}; dessinePhoto(); },()=>{ delete e.photo; dessinePhoto(); }); dessinePhoto();
+  b.append(el('div',{class:'plus'},champ('textarea',e.description,{placeholder:'Description','aria-label':'Description'},(v)=>{ v?e.description=v:delete e.description; }),sel,im,
+    el('div',{class:'actions',style:'margin:0'},el('button',{type:'button',onclick(){ bouge(c.plats,ei,-1); }},'Monter'),el('button',{type:'button',onclick(){ bouge(c.plats,ei,1); }},'Descendre'),el('button',{type:'button',class:'danger',onclick(){ c.plats.splice(ei,1); touche(); dessiner(); }},'Retirer ce plat'))));
+  if(e.plat) b.classList.add('ouvert'); return b;
+}
+$('addRub').onclick=()=>{ const c={nom:'',plats:[{nom:'',prix:''}]}; resto.categories.push(c); ouvertes.add(c); touche(); dessiner(); };
+$('nom').oninput=()=>{ resto.nom=$('nom').value; touche(); }; $('infos').oninput=()=>{ resto.infos=$('infos').value; touche(); };
+$('cadres').onchange=()=>{ const v=$('cadres').value, t=resto.theme; if(v==='origine') delete t.sans_cadre; else { t.cadres=v; if(resto.categories.some((c)=>c.cadre)) t.sans_cadre=true; } touche(); };
+$('police').onchange=()=>{ resto.theme.police_titre=resto.theme.police_texte=$('police').value; touche(); };
+$('fondType').onchange=()=>{ const v=$('fondType').value, t=resto.theme; t.style=v==='ardoise'?'ardoise':''; if(v!=='image') t.fond_image=''; $('fondImg').classList.toggle('hide',v!=='image'); touche(); };
+
+// ---- Import du PDF ----
+const simple=(s)=>(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
+const proche=(a,b)=>{ const A=new Set(simple(a).split(' ').filter((x)=>x.length>2)), B=new Set(simple(b).split(' ').filter((x)=>x.length>2)); if(!A.size||!B.size) return 0; let n=0; A.forEach((x)=>{ if(B.has(x)) n++; }); return n/Math.min(A.size,B.size)-.02*Math.abs(A.size-B.size); };
+async function importer(fichier){
+  const E=$('etat'), fil=el('i'), txt=el('span',{},'J’ouvre le PDF…'); E.replaceChildren(txt,el('div',{class:'fil'},fil)); $('pdfBtn').textContent='Lecture en cours…'; let pas=0;
+  try{
+    const M=await import('./lib/importe-pdf.js?v=5');
+    const o=await M.lireCarte(new Uint8Array(await fichier.arrayBuffer()),(t)=>{ txt.textContent=t; pas+=(94-pas)*.12; fil.style.width=pas+'%'; }); fil.style.width='100%';
+    // les images prennent leur adresse définitive ; elles partent sur le site à l'enregistrement
+    const dossier=`restos/${R}/${Date.now().toString(36)}/`; o.fichiers.forEach((b,n)=>neufs.set(dossier+n,{blob:b,url:URL.createObjectURL(b)}));
+    const anciens=resto.categories.flatMap((c)=>c.plats).filter((e)=>e.plat), nouveau=images(o.resto,(s)=>dossier+s);
+    resto={...nouveau,nom:nouveau.nom||(resto.exemple?'':resto.nom)||'',...(resto.logo?{logo:resto.logo}:{})};
+    // les plats déjà scannés gardent leur 3D : on les retrouve par leur nom
+    const tous=resto.categories.flatMap((c)=>c.plats.map((e)=>({c,e}))), aRelier=[], relies=[];
+    plats.filter((p)=>p.modele&&anciens.some((e)=>e.plat===p.id)).forEach((p)=>{ const noms=[p.nom,...anciens.filter((e)=>e.plat===p.id).map((e)=>e.nom)], m=tous.map((x)=>({x,n:Math.max(...noms.map((n)=>proche(n,x.e.nom)))})).sort((a,b)=>b.n-a.n)[0]; if(m&&m.n>.7){ m.x.e.plat=p.id; relies.push([p,m.x.e]); } else aRelier.push(p); });
+    const nPhotos=[...o.fichiers.keys()].filter((n)=>n.startsWith('photo-')).length;
+    const s=(n,x)=>n+' '+x+(n>1?'s':'');
+    E.replaceChildren(el('b',{},`${s(o.nPlats,'plat')}, ${s(resto.categories.length,'rubrique')}${nPhotos?', '+s(nPhotos,'photo'):''}.`),' Vérifie avec l’aperçu, corrige si besoin, puis enregistre.');
+    relies.forEach(([p,e])=>E.append(el('div',{style:'margin-top:8px'},`Ton plat 3D « ${p.nom} » est relié à « ${e.nom} ».`)));
+    aRelier.forEach((p)=>{ const sel=el('select',{},el('option',{value:''},'Ne pas le mettre sur la carte')); resto.categories.forEach((c)=>{ const g=el('optgroup',{label:c.nom}); c.plats.forEach((e)=>{ const op=el('option',{},e.nom); op.plat=e; g.append(op); }); sel.append(g); });
+      sel.onchange=()=>{ tous.forEach((x)=>{ if(x.e.plat===p.id) delete x.e.plat; }); const op=sel.selectedOptions[0]; if(op.plat) op.plat.plat=p.id; touche(); dessiner(); }; E.append(el('label',{},`À quel plat relier ton scan 3D « ${p.nom} » ?`),sel); });
+    if(!resto.nom&&!resto.logo) E.append(el('div',{style:'margin-top:8px'},'Le nom du restaurant n’est pas écrit dans ce PDF, c’est souvent un logo : ajoute-le plus bas.'));
+    if(o.restes.length) E.append(el('div',{style:'margin-top:12px'},'Textes que je n’ai pas su ranger, à recopier si tu en as besoin :'),el('ul',{},...o.restes.map((x)=>el('li',{},x.texte+(o.restes.length>3?` (page ${x.page})`:'')))));
+    ouvertes.clear(); dessinerStyle(); dessiner(); touche(); rafraichir();
+  }catch(e){
+    console.error(e);
+    E.textContent=e.code==='photo'?'Ce PDF est une photo de la carte : il n’y a pas de texte à lire dedans. Demande au restaurateur ou à son imprimeur le PDF d’origine.'
+      :e.code==='vide'?'Je n’ai pas trouvé de plats avec un prix dans ce PDF. Vérifie que c’est bien la carte.':'Ce fichier ne s’ouvre pas. Vérifie que c’est bien un PDF, sans mot de passe.';
+  }
+  $('pdfBtn').textContent='Choisir un autre PDF'; $('pdf').value='';
+}
+$('pdf').onchange=()=>{ if($('pdf').files[0]) importer($('pdf').files[0]); };
+['dragover','dragleave','drop'].forEach((t)=>$('reprise').addEventListener(t,(e)=>{ e.preventDefault(); $('reprise').classList.toggle('pose',t==='dragover'); if(t==='drop'&&e.dataTransfer.files[0]) importer(e.dataTransfer.files[0]); }));
+
+// ---- Enregistrement : la carte et ses images partent en une seule fois ----
+function propre(){   // sans lignes vides ni listes vides
+  const o=copie(resto); o.categories=o.categories.filter((c)=>c.nom||c.plats.length).map((c)=>{ c.plats=c.plats.filter((e)=>e.nom||e.plat); if(c.supplements) c.supplements=c.supplements.filter((s)=>s.texte||s.prix); ['photos','supplements','listes','images'].forEach((k)=>{ if(c[k]&&!c[k].length) delete c[k]; }); return c; }); return o;
+}
+async function gh(chemin,opt={}){
+  const r=await fetch(API+chemin,{...opt,cache:'no-store',headers:{Authorization:'Bearer '+localStorage.getItem('ghToken'),Accept:'application/vnd.github+json',...(opt.body?{'Content-Type':'application/json'}:{})}});
+  if(!r.ok) throw Object.assign(new Error('GitHub '+r.status),{status:r.status}); return r.json();
+}
+const post=(chemin,o,method='POST')=>gh(chemin,{method,body:JSON.stringify(o)});
+const b64=(b)=>new Promise((ok)=>{ const f=new FileReader(); f.onload=()=>ok(f.result.split(',')[1]); f.readAsDataURL(b); });
+$('enreg').onclick=async()=>{
+  if(!localStorage.getItem('ghToken')){ dire('Cet appareil n’a pas la clé du site. Ouvre « Réglage » sur la page Scanner, puis reviens.','ko'); return; }
+  const b=$('enreg'); b.disabled=true; dire('Enregistrement…');
+  try{
+    const o=propre(), utiles=new Set(); images(o,(s)=>{ utiles.add(s); return s; });
+    const envois=[...neufs].filter(([c])=>utiles.has(c)), arbre=[]; let n=0;
+    const file=[...envois]; await Promise.all([0,1,2].map(async()=>{ while(file.length){ const [chemin,x]=file.shift(); for(let t=0;;t++){ try{ const r=await post('/git/blobs',{content:await b64(x.blob),encoding:'base64'}); arbre.push({path:chemin,mode:'100644',type:'blob',sha:r.sha}); break; }catch(e){ if(t>1||[401,403,404].includes(e.status)) throw e; await new Promise((ok)=>setTimeout(ok,1200)); } } dire(`J’envoie les images (${++n}/${envois.length})…`); } }));
+    dire('J’enregistre la carte…');
+    const j=await post('/git/blobs',{content:JSON.stringify(o,null,1)+'\n',encoding:'utf-8'}); arbre.push({path:`restos/${R}.json`,mode:'100644',type:'blob',sha:j.sha});
+    for(let essai=0;;essai++){   // on recommence si le site a bougé entre-temps
+      const ref=await gh('/git/ref/heads/main'), tete=await gh('/git/commits/'+ref.object.sha), tout=await gh('/git/trees/'+tete.tree.sha+'?recursive=1');
+      // les images de l'ancienne carte qui ne servent plus sont retirées
+      const vieux=(tout.tree||[]).filter((f)=>f.type==='blob'&&f.path.startsWith(`restos/${R}/`)&&!utiles.has(f.path)).map((f)=>({path:f.path,mode:'100644',type:'blob',sha:null}));
+      const t=await post('/git/trees',{base_tree:tete.tree.sha,tree:[...arbre,...vieux]}), c=await post('/git/commits',{message:'Carte : '+(o.nom||R),tree:t.sha,parents:[ref.object.sha]});
+      try{ await post('/git/refs/heads/main',{sha:c.sha},'PATCH'); break; }catch(e){ if(e.status!==422||essai>3) throw e; }
+    }
+    // les images restent affichées depuis cet appareil en attendant que le site se mette à jour
+    modif=false; envois.forEach(([c])=>{ neufs.get(c).fait=true; }); dire('Enregistré. La carte est à jour dans une minute environ.','ok');
+  }catch(e){ console.error(e); dire([401,403,404].includes(e.status)?'La clé du site ne marche plus : refais le « Réglage ».':'Pas enregistré (réseau ?). Rien n’est perdu, réessaie.','ko'); }
+  b.disabled=false;
+};
+addEventListener('beforeunload',(e)=>{ if(modif){ e.preventDefault(); e.returnValue=''; } });
 
 (async()=>{
   try{ resto=await (await fetch('restos/'+encodeURIComponent(R)+'.json?'+Date.now(),{cache:'no-store'})).json(); }catch{}
   try{ plats=await (await fetch('plats/plats.json?'+Date.now(),{cache:'no-store'})).json(); }catch{}
-  resto.theme=resto.theme||{}; resto.categories=resto.categories||[];
-  $('nom').value=resto.nom||''; $('infos').value=resto.infos||''; $('logo').value=resto.logo||'';
-  $('style').value=resto.theme.style||''; $('police').value=resto.theme.police_titre||'Figtree'; $('fondImg').value=resto.theme.fond_image||'';
-  dessiner();
+  resto.theme=resto.theme||{}; resto.categories=(resto.categories||[]).map((c)=>({...c,plats:c.plats||[]}));
+  dessinerStyle(); dessiner(); rafraichir();
 })();
-
-$('enreg').onclick=async()=>{
-  const tok=localStorage.getItem('ghToken');
-  if(!tok){ dire('Ce téléphone n’a pas la clé du site. Ouvre « Réglage » sur la page Scanner, puis reviens.','ko'); return; }
-  const b=$('enreg'); b.disabled=true; dire('Enregistrement…');
-  const H={Authorization:'Bearer '+tok,Accept:'application/vnd.github+json'};
-  const chemin='/contents/restos/'+encodeURIComponent(R)+'.json';
-  // on n’enregistre pas les lignes vides
-  const propre=JSON.parse(JSON.stringify(resto)); propre.categories=propre.categories.filter(c=>c.nom||c.plats.length).map(c=>({...c,plats:c.plats.filter(e=>e.nom||e.plat)}));
-  try{
-    let sha; const r0=await fetch(API+chemin+'?ref=main',{headers:H,cache:'no-store'});
-    if(r0.ok) sha=(await r0.json()).sha; else if(r0.status!==404) throw r0.status;
-    const txt=JSON.stringify(propre,null,1)+'\n';
-    const r=await fetch(API+chemin,{method:'PUT',headers:{...H,'Content-Type':'application/json'},body:JSON.stringify({message:'Carte : '+R,content:btoa(unescape(encodeURIComponent(txt))),sha})});
-    if(!r.ok) throw r.status;
-    modif=false; dire('Enregistré. La carte est à jour dans une minute environ.','ok');
-  }catch(s){ dire(s===401||s===403?'La clé du site ne marche plus : refais le « Réglage ».':'Pas enregistré (réseau ?). Réessaie.','ko'); }
-  b.disabled=false;
-};
-addEventListener('beforeunload',(e)=>{ if(modif){ e.preventDefault(); e.returnValue=''; } });
 </script>
 </body>
 </html>
