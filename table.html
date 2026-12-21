@@ -7,7 +7,7 @@
 <!-- Moteur de suivi 3D (SLAM) de 8th Wall, hébergé ici, sans compte ni clé. -->
 <script src="lib/8thwall/xr.js" async data-preload-chunks="slam"></script>
 <script src="lib/pinceau.js?v=6"></script>
-<script src="lib/ingredients.js?v=8"></script>
+<script src="lib/ingredients.js?v=9"></script>
 <link rel="stylesheet" href="lib/fonts/fonts.css?v=5">
 <style>
   html,body{margin:0;height:100%;background:#000;color:#fff;font:16px/1.4 "Figtree",system-ui,sans-serif;overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none}
@@ -299,6 +299,7 @@ const module3D = {
     if (place && plat3d) {   // le plat descend sur la table, le cercle s’efface sous lui
       const k = calme ? 1 : Math.min(1, (t - arrivee) / 520), e = 1 - Math.pow(1 - k, 3);
       plat3d.position.y = 0.05 * (1 - e); plat3d.scale.setScalar(0.94 + 0.06 * e); viseur.u.uFin.value = k; if (k === 1) viseur.visible = false;
+      if (v && !v.chaud && t - arrivee > 700) { v.chaud = true; v.chauffer(); }
       if (v && ouvreA && t > ouvreA && !v.ouvert) ouvrir();
       if (v && (v.ouvert || v.bouge)) { camera.updateMatrixWorld(); ancre.updateMatrixWorld(true); v.image(); }
     }
