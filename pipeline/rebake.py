@@ -121,11 +121,12 @@ if vide.any():
     _, (iy, ix) = ndimage.distance_transform_edt(vide, return_indices=True)
     out = out[iy, ix]
 # 4) points parasites : petits morceaux gris/bleus pris sur une mauvaise photo (table, reflet).
-#    Un pixel nettement plus terne que son voisinage prend la couleur médiane du voisinage.
+#    Un pixel gris/bleuté nettement plus terne que son voisinage prend la couleur médiane du voisinage.
 med = np.stack([ndimage.median_filter(out[..., k], size=7) for k in range(3)], -1)
 sat = lambda x: x.max(-1) - x.min(-1)
-terne = (sat(med) - sat(out) > 25) & (np.abs(out - med).sum(-1) > 60)
-terne = ndimage.binary_dilation(terne, iterations=1)
+# seulement les points froids (gris, bleutés) : les grains de couscous, beiges et chauds, sont gardés
+froid = out[..., 2] >= out[..., 0] - 8
+terne = froid & (sat(med) - sat(out) > 25) & (np.abs(out - med).sum(-1) > 60)
 out[terne] = med[terne]
 print(f'points parasites corrigés : {terne.mean() * 100:.1f} % des pixels')
 # case de couleur unie pour la paroi, dans une zone vide de la texture

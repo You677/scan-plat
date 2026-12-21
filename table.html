@@ -141,7 +141,7 @@ function poser(p) {
   ancre.rotation.y = Math.atan2(dx, dz);
   ancre.visible = true; viseur.visible = false; place = true;
   $('deplacer').classList.remove('hide'); $('taille').classList.remove('hide');
-  dire('Tourne autour de la table. Deux doigts pour la taille, un doigt pour faire tourner le plat.');
+  dire('Tourne autour de la table. Un doigt pour faire tourner le plat, deux doigts pour la taille.');
   setTimeout(() => { if (place) dire(''); }, 7000);
 }
 
@@ -187,20 +187,33 @@ const module3D = {
       plat3d.add(g.scene); plat3d.add(ombre(Math.max(sz.x, sz.z) / 2 * 0.8));
       viseur.scale.setScalar(Math.max(sz.x, sz.z) / 2 / 0.12);
     });
-    let d0 = 0, t0 = 1, x0 = null, r0 = 0;
+    // Gestes : un doigt = tourner le plat (dans les deux sens, en douceur) ;
+    // deux doigts = écarter pour la taille, tourner les doigts pour tourner le plat.
+    let d0 = 0, t0 = 1, xPrec = null, aPrec = null;
     const ecart = (e) => Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
-    canvas.addEventListener('touchstart', (e) => {
-      if (!place) return;
-      if (e.touches.length === 2) { d0 = ecart(e); t0 = taille; x0 = null; }
-      else if (e.touches.length === 1) { x0 = e.touches[0].clientX; r0 = plat3d.rotation.y; }
-    }, { passive: true });
+    const angle = (e) => Math.atan2(e.touches[1].clientY - e.touches[0].clientY, e.touches[1].clientX - e.touches[0].clientX);
+    const debut = (e) => {
+      if (e.touches.length >= 2) { d0 = ecart(e); t0 = taille; aPrec = angle(e); xPrec = null; }
+      else if (e.touches.length === 1) { xPrec = e.touches[0].clientX; d0 = 0; aPrec = null; }
+      else { xPrec = null; d0 = 0; aPrec = null; }
+    };
+    canvas.addEventListener('touchstart', (e) => { if (place) debut(e); }, { passive: true });
+    canvas.addEventListener('touchend', (e) => { if (place) debut(e); });  // repart proprement quand un doigt se lève
+    canvas.addEventListener('touchcancel', (e) => { if (place) debut(e); });
     canvas.addEventListener('touchmove', (e) => {
       e.preventDefault();
       if (!place) return;
-      if (e.touches.length === 2 && d0) regler(t0 * ecart(e) / d0);
-      else if (e.touches.length === 1 && x0 !== null) plat3d.rotation.y = r0 + (e.touches[0].clientX - x0) / innerWidth * Math.PI * 1.5;
+      if (e.touches.length >= 2 && d0) {
+        regler(t0 * ecart(e) / d0);
+        const a = angle(e); let da = a - aPrec;
+        if (da > Math.PI) da -= 2 * Math.PI; if (da < -Math.PI) da += 2 * Math.PI;
+        plat3d.rotation.y -= da; aPrec = a;
+      } else if (e.touches.length === 1 && xPrec !== null) {
+        const x = e.touches[0].clientX;
+        plat3d.rotation.y += (x - xPrec) / innerWidth * Math.PI * 1.2;  // un écran entier ≈ 216°
+        xPrec = x;
+      }
     }, { passive: false });
-    canvas.addEventListener('touchend', (e) => { if (e.touches.length < 2) d0 = 0; if (!e.touches.length) x0 = null; });
     canvas.addEventListener('click', (e) => {
       if (place || suivi !== 'NORMAL') return;
       const h = toucheSurface(e.clientX / innerWidth, e.clientY / innerHeight) || (viseur.visible ? { position: viseur.position } : null);
