@@ -43,6 +43,7 @@
 <script type="module">
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 window.THREE = THREE;  // le moteur 8th Wall se sert de three.js via window.THREE
 
 const $ = (id) => document.getElementById(id);
@@ -131,8 +132,12 @@ const module3D = {
   onStart: () => {
     ({ scene, camera, renderer } = window.XR8.Threejs.xrScene());
     renderer.outputColorSpace = THREE.SRGBColorSpace;
-    scene.add(new THREE.HemisphereLight(0xffffff, 0x8a7a68, 1.6));
-    const sun = new THREE.DirectionalLight(0xffffff, 1.4); sun.position.set(0.3, 1, 0.2); scene.add(sun);
+    renderer.toneMapping = THREE.NeutralToneMapping;
+    // lumière de studio : une pièce douce en reflet (sauce et assiette brillent un peu) + une lumière principale
+    const pm = new THREE.PMREMGenerator(renderer), salle = new RoomEnvironment();
+    scene.environment = pm.fromScene(salle, 0.04).texture; scene.environmentIntensity = 0.9;
+    salle.dispose(); pm.dispose();
+    const sun = new THREE.DirectionalLight(0xfff4e6, 1.2); sun.position.set(0.4, 1, 0.3); scene.add(sun);
     ancre = new THREE.Group(); ancre.visible = false; scene.add(ancre);
     viseur = cible(0.12); viseur.visible = false; scene.add(viseur);
     camera.position.set(0, SOUPLE ? 0.45 : 1.4, 0);
