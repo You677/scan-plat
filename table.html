@@ -7,7 +7,7 @@
 <!-- Moteur de suivi 3D (SLAM) de 8th Wall, hébergé ici, sans compte ni clé. -->
 <script src="lib/8thwall/xr.js" async data-preload-chunks="slam"></script>
 <script src="lib/pinceau.js?v=6"></script>
-<script src="lib/ingredients.js?v=9"></script>
+<script src="lib/ingredients.js?v=10"></script>
 <link rel="stylesheet" href="lib/fonts/fonts.css?v=5">
 <style>
   html,body{margin:0;height:100%;background:#000;color:#fff;font:16px/1.4 "Figtree",system-ui,sans-serif;overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none}
@@ -211,7 +211,7 @@ $('reel').onclick = () => regler(1);
 const liste = Ingredients.charger(id);
 async function preparer(objet) {
   const l = await liste; if (!l.length) return;
-  const v = Ingredients.dansScene(THREE, { objet, camera, boite: $('noms') }, l, { marges: { haut: 64, bas: 92, cote: 14 }, change: etat });
+  const v = Ingredients.dansScene(THREE, { objet, camera, boite: $('noms') }, l, { marges: { haut: 64, get bas() { const m = $('msg'); return m.classList.contains('hide') ? 92 : innerHeight - m.getBoundingClientRect().top + 8; }, cote: 14 }, change: etat });
   if (!v) return; if (vitrine) vitrine.detruire(); await v.preparer(); vitrine = v; if (place) $('ingr').classList.remove('hide');
 }
 function etat(v) { const g = v.choix >= 0; $('ingr').textContent = g ? 'Tout le plat' : 'Ingrédients'; $('ingr').setAttribute('aria-pressed', v.ouvert); $('pied').classList.toggle('hide', g || !place); if (g) dire(''); }
@@ -270,10 +270,7 @@ const module3D = {
       else if (e.touches.length === 1) { xPrec = e.touches[0].clientX; d0 = 0; aPrec = null; }
       else { xPrec = null; d0 = 0; aPrec = null; }
     };
-    canvas.addEventListener('touchstart', (e) => { if (place) debut(e); }, { passive: true });
-    canvas.addEventListener('touchend', (e) => { if (place) debut(e); });  // repart proprement quand un doigt se lève
-    canvas.addEventListener('touchcancel', (e) => { if (place) debut(e); });
-    canvas.addEventListener('touchmove', (e) => {
+    const suivre = (e) => {
       e.preventDefault();
       if (!place) return;
       if (e.touches.length >= 2 && d0) {
@@ -286,7 +283,12 @@ const module3D = {
         plat3d.rotation.y += (x - xPrec) / innerWidth * Math.PI * 1.2;  // un écran entier ≈ 216°
         xPrec = x;
       }
-    }, { passive: false });
+    };
+    for (const zone of [canvas, $('noms')]) {  // un geste commencé sur un nom compte aussi
+      zone.addEventListener('touchstart', (e) => { if (place) debut(e); }, { passive: true });
+      for (const fin of ['touchend', 'touchcancel']) zone.addEventListener(fin, (e) => { if (place) debut(e); });  // repart proprement quand un doigt se lève
+      zone.addEventListener('touchmove', suivre, { passive: false });
+    }
     canvas.addEventListener('click', (e) => {
       if (place) return toucher(e.clientX, e.clientY);
       if (suivi !== 'NORMAL') return;
