@@ -6,19 +6,22 @@
 <title>Le plat sur ta table</title>
 <!-- Moteur de suivi 3D (SLAM) de 8th Wall, hébergé ici, sans compte ni clé. -->
 <script src="lib/8thwall/xr.js" async data-preload-chunks="slam"></script>
+<link rel="stylesheet" href="lib/fonts/fonts.css">
 <style>
   html,body{margin:0;height:100%;background:#000;color:#fff;font:16px/1.4 system-ui,-apple-system,sans-serif;overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none}
   #c{position:fixed;inset:0;width:100vw;height:100vh;display:block}
-  .start{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:24px;text-align:center;background:#111;z-index:5}
-  .start h1{font-size:24px;margin:0}
-  .start p{color:#ccc;max-width:32ch;margin:0}
-  button{font:600 17px system-ui,sans-serif;border:0;border-radius:999px;min-height:52px;padding:0 24px}
-  .go{background:#34c759;color:#000}
+  .start{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:24px;text-align:center;background:#161718;z-index:5}
+  .start h1{font:800 24px/1.2 "Montserrat",system-ui,sans-serif;margin:0}
+  .start p{color:#b9b8b4;max-width:32ch;margin:0}
+  button{display:inline-flex;align-items:center;justify-content:center;gap:8px;font:600 17px system-ui,sans-serif;border:0;border-radius:12px;min-height:52px;padding:0 24px}
+  .ico{width:18px;height:18px;flex:none;stroke:currentColor;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+  :focus-visible{outline:2px solid #f4cf57;outline-offset:3px}
+  .go{background:#f4cf57;color:#161616}
   .go:disabled{opacity:.6}
   .msg{position:fixed;left:16px;right:16px;bottom:calc(env(safe-area-inset-bottom) + 24px);text-align:center;z-index:2;pointer-events:none}
   .msg span{display:inline-block;background:rgba(0,0,0,.6);padding:10px 16px;border-radius:14px;font-size:16px;max-width:34ch}
   .top{position:fixed;top:calc(env(safe-area-inset-top) + 12px);left:12px;right:12px;display:flex;justify-content:space-between;gap:8px;z-index:2}
-  .rond{min-height:44px;height:44px;padding:0 16px;background:rgba(0,0,0,.55);color:#fff;font-size:15px}
+  .rond{min-height:44px;height:44px;padding:0 16px;border-radius:22px;background:rgba(0,0,0,.55);color:#fff;font-size:15px}
   .credit{position:fixed;right:8px;bottom:calc(env(safe-area-inset-bottom) + 2px);font-size:10px;color:rgba(255,255,255,.6);z-index:2}
   .credit a{color:inherit}
   .taille{position:fixed;top:calc(env(safe-area-inset-top) + 66px);left:0;right:0;display:flex;justify-content:center;align-items:center;gap:8px;z-index:2}
@@ -29,15 +32,20 @@
 </style>
 </head>
 <body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+  <symbol id="i-viser" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></symbol>
+  <symbol id="i-reel" viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.4-5.7"/><path d="M4 4v4h4"/></symbol>
+</svg>
 <canvas id="c"></canvas>
-<div class="top hide" id="top"><button class="rond" id="retour">✕ Fermer</button><button class="rond hide" id="deplacer">🎯 Déplacer le plat</button></div>
-<div class="taille hide" id="taille"><span id="tailleTxt">Taille réelle</span><button class="rond hide" id="reel">↺ Taille réelle</button></div>
+<div class="top hide" id="top"><button class="rond" id="retour"><svg class="ico" aria-hidden="true"><use href="#i-x"/></svg>Fermer</button><button class="rond hide" id="deplacer"><svg class="ico" aria-hidden="true"><use href="#i-viser"/></svg>Déplacer le plat</button></div>
+<div class="taille hide" id="taille"><span id="tailleTxt">Taille réelle</span><button class="rond hide" id="reel"><svg class="ico" aria-hidden="true"><use href="#i-reel"/></svg>Taille réelle</button></div>
 <div class="msg hide" id="msg"><span id="msgTxt"></span></div>
 <div class="top hide" id="secours" style="top:auto;bottom:calc(env(safe-area-inset-bottom) + 90px);justify-content:center"><button class="rond" id="secoursBtn">Ça n'accroche pas ? Essayer autrement</button></div>
-<div class="credit">Suivi 3D : 8th Wall (Niantic Spatial) · <a href="lib/8thwall/LICENSE" target="_blank">licence</a></div>
+<div class="credit">Suivi 3D : 8th Wall (Niantic Spatial), <a href="lib/8thwall/LICENSE" target="_blank">licence</a></div>
 <div class="start" id="start">
   <h1 id="nom">Le plat sur ta table</h1>
-  <p>Pointe ton téléphone vers ta table. Le plat va s'y poser en vrai taille, et tu pourras tourner autour.</p>
+  <p>Pointe ton téléphone vers ta table. Le plat s'y pose en taille réelle, et tu peux tourner autour.</p>
   <button class="go" id="go" disabled>Chargement…</button>
   <p class="err" id="err"></p>
   <p><a class="lien hide" id="simple" href="#">Ça ne marche pas ? Mode caméra simple</a></p>

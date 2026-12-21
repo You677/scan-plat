@@ -5,71 +5,60 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Ma carte</title>
 <script src="lib/qrcode.js"></script>
+<link rel="stylesheet" href="lib/fonts/fonts.css">
+<link rel="stylesheet" href="lib/admin.css">
 <style>
-  body{margin:0;background:#000;color:#fff;font:16px/1.4 system-ui,-apple-system,sans-serif;padding:16px 16px 60px;max-width:640px;margin:auto}
-  a{color:#34c759}
-  h1{font-size:26px;margin:8px 0 4px}
-  h2{font-size:19px;margin:26px 0 10px}
-  .sous{color:#aaa;font-size:14px;margin:0}
-  label{display:block;font-size:14px;color:#aaa;margin:10px 0 4px}
-  input,select,textarea{font:inherit;width:100%;box-sizing:border-box;padding:11px 12px;border-radius:10px;border:1px solid #444;background:#111;color:#fff}
-  textarea{min-height:44px;resize:vertical}
-  .couleurs{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px}
-  .couleurs label{display:flex;align-items:center;gap:10px;margin:0;color:#ddd;background:#111;border-radius:10px;padding:8px 10px}
-  .couleurs input{width:40px;height:32px;padding:0;border:0;background:none;flex:none}
-  .rub{background:#111;border-radius:16px;padding:12px;margin-bottom:14px}
+  .couleurs{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px}
+  .couleurs label{display:flex;align-items:center;gap:10px;margin:0;color:var(--texte);background:var(--surface);border-radius:10px;padding:6px 10px;min-height:48px}
+  .couleurs input{width:36px;height:32px;padding:0;border:0;background:none;flex:none}
+  .rub{border-top:1px solid var(--ligne);padding:14px 0 4px;margin-top:6px}
   .rub>.haut{display:flex;gap:8px}
-  .item{border-top:1px solid #222;padding-top:10px;margin-top:10px;display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .item{background:var(--surface);border-radius:10px;padding:10px;margin-top:10px;display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .item input,.item select,.item textarea{background:var(--fond)}
   .item .large{grid-column:1/-1}
-  button{font:600 15px system-ui,-apple-system,sans-serif;border:0;border-radius:10px;padding:11px 14px;cursor:pointer}
-  .vert{background:#34c759;color:#000}
-  .gris{background:#222;color:#fff}
-  .rouge{background:#2a1515;color:#ff8a80}
-  .barre{position:sticky;bottom:0;background:#000;padding:12px 0;display:flex;gap:10px;flex-wrap:wrap;align-items:center}
-  .msg{font-size:14px;color:#aaa;min-height:1.4em}
-  .msg.ok{color:#34c759}.msg.ko{color:#ff8a80}
-  .qr{display:flex;gap:14px;align-items:center;background:#111;border-radius:16px;padding:12px}
-  .qr .img{background:#fff;border-radius:10px;padding:6px;line-height:0}
-  .qr img{width:120px;height:120px;image-rendering:pixelated}
-  button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid #34c759;outline-offset:2px}
+  .barre{position:sticky;bottom:0;background:var(--fond);padding:12px 0 calc(env(safe-area-inset-bottom) + 6px);margin-top:18px;border-top:1px solid var(--ligne)}
+  .barre button{width:100%}
+  .qr{display:flex;gap:16px;align-items:center}
+  .qr .img{background:#fff;border-radius:10px;padding:8px;line-height:0}
+  .qr img{width:128px;height:128px;image-rendering:pixelated}
+  .qr .liens{display:flex;flex-direction:column;gap:8px;flex:1}
 </style>
 </head>
 <body>
-<p><a href="plats.html">← Mes plats</a></p>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="i-retour" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol></svg>
+<a class="retour" href="plats.html"><svg class="ico"><use href="#i-retour"/></svg>Mes plats</a>
 <h1>Ma carte</h1>
 <p class="sous">Un seul QR pour tout le restaurant. Range tes plats par rubrique, choisis les couleurs, puis « Enregistrer ».</p>
 
 <h2>Le QR de la carte</h2>
 <div class="qr"><div class="img"><img id="qrImg" alt="QR code de la carte"></div>
-  <div><a id="voir" target="_blank">Voir la carte</a><br><a id="qrDl">Télécharger le QR à imprimer</a></div></div>
+  <div class="liens"><a class="bouton" id="voir" target="_blank">Voir la carte</a><a class="bouton" id="qrDl">Télécharger le QR</a></div></div>
 
 <h2>Le restaurant</h2>
 <label for="nom">Nom</label><input id="nom" maxlength="40">
-<label for="accroche">Phrase d'accueil</label><textarea id="accroche" maxlength="140"></textarea>
+<label for="infos">Sous le nom (adresse, horaires… facultatif)</label><textarea id="infos" maxlength="140"></textarea>
 <label for="logo">Logo (adresse d'une image, facultatif)</label><input id="logo" placeholder="https://…">
 
 <h2>Style</h2>
 <label for="style">Présentation</label>
-<select id="style"><option value="ardoise">Ardoise : fond ardoise, cadres à la craie</option><option value="">Simple : fond uni</option></select>
+<select id="style"><option value="ardoise">Ardoise et cadres à la craie</option><option value="">Fond uni, cadres fins</option></select>
 <label for="police">Police</label>
 <select id="police"><option value="Montserrat">Montserrat (sobre)</option><option value="Bricolage">Bricolage (plus ronde)</option></select>
 <h2>Couleurs</h2>
 <div class="couleurs" id="couleurs"></div>
-<label for="motif">Motif en haut de la carte</label>
-<select id="motif"><option value="zellige">Zellige (étoiles)</option><option value="">Aucun</option></select>
-<label for="fondImg">Image de fond (adresse, facultatif)</label><input id="fondImg" placeholder="https://…">
+<label for="fondImg">Ta propre image de fond (adresse, facultatif)</label><input id="fondImg" placeholder="https://…">
 
 <h2>Rubriques et plats</h2>
 <div id="rubs"></div>
-<button class="gris" id="addRub" type="button">+ Ajouter une rubrique</button>
+<button id="addRub" type="button">Ajouter une rubrique</button>
 
-<div class="barre"><button class="vert" id="enreg" type="button">Enregistrer la carte</button><span class="msg" id="msg"></span></div>
+<div class="barre"><button class="principal" id="enreg" type="button">Enregistrer la carte</button><p class="msg" id="msg"></p></div>
 
 <script>
 const API='https://api.github.com/repos/You677/scan-plat', SITE='https://you677.github.io/scan-plat/';
 const R=new URLSearchParams(location.search).get('r')||'essai';
 const $=(i)=>document.getElementById(i);
-const COUL=[['fond','Fond'],['surface','Cartes'],['texte','Texte'],['doux','Texte doux'],['accent','Accent']];
+const COUL=[['fond','Fond'],['texte','Texte'],['doux','Texte secondaire'],['accent','Touches de couleur']];
 let resto={nom:'',accroche:'',theme:{},categories:[]}, plats=[], modif=false;
 const dire=(t,c='')=>{ $('msg').textContent=t; $('msg').className='msg '+c; };
 const touche=()=>{ modif=true; dire(''); };
@@ -89,9 +78,10 @@ function dessiner(){
     const r=document.createElement('div'); r.className='rub';
     const haut=document.createElement('div'); haut.className='haut';
     const nom=champ('input',c.nom,'Nom de la rubrique',(v)=>c.nom=v); nom.setAttribute('aria-label','Nom de la rubrique');
-    const del=document.createElement('button'); del.type='button'; del.className='rouge'; del.textContent='Retirer';
+    const del=document.createElement('button'); del.type='button'; del.className='danger'; del.textContent='Retirer';
     del.onclick=()=>{ if(c.plats.length&&!confirm('Retirer la rubrique « '+c.nom+' » et ses plats ?')) return; resto.categories.splice(ci,1); touche(); dessiner(); };
     haut.append(nom,del); r.appendChild(haut);
+    const note=champ('input',c.note,'Petite note sous la rubrique (facultatif)',(v)=>c.note=v); note.setAttribute('aria-label','Note sous la rubrique'); note.style.marginTop='8px'; r.appendChild(note);
     c.plats.forEach((e,ei)=>{
       const it=document.createElement('div'); it.className='item';
       const sel=document.createElement('select'); sel.className='large'; sel.setAttribute('aria-label','Plat scanné en 3D');
@@ -100,28 +90,27 @@ function dessiner(){
       const n=champ('input',e.nom,'Nom du plat',(v)=>e.nom=v); n.setAttribute('aria-label','Nom du plat');
       const pr=champ('input',e.prix,'Prix (ex. 14 €)',(v)=>e.prix=v); pr.setAttribute('aria-label','Prix');
       const d=champ('textarea',e.description,'Description (facultatif)',(v)=>e.description=v); d.className='large'; d.setAttribute('aria-label','Description');
-      const x=document.createElement('button'); x.type='button'; x.className='rouge large'; x.textContent='Retirer ce plat';
+      const x=document.createElement('button'); x.type='button'; x.className='danger large'; x.textContent='Retirer ce plat';
       x.onclick=()=>{ c.plats.splice(ei,1); touche(); dessiner(); };
       it.append(sel,n,pr,d,x); r.appendChild(it);
     });
-    const add=document.createElement('button'); add.type='button'; add.className='gris'; add.style.marginTop='10px'; add.textContent='+ Ajouter un plat';
+    const add=document.createElement('button'); add.type='button'; add.style.marginTop='10px'; add.textContent='Ajouter un plat';
     add.onclick=()=>{ c.plats.push({nom:'',prix:''}); touche(); dessiner(); }; r.appendChild(add);
     W.appendChild(r);
   });
 }
 $('addRub').onclick=()=>{ resto.categories.push({nom:'',plats:[]}); touche(); dessiner(); };
-[['nom','nom'],['accroche','accroche'],['logo','logo']].forEach(([i,k])=>$(i).oninput=()=>{resto[k]=$(i).value;touche();});
+[['nom','nom'],['infos','infos'],['logo','logo']].forEach(([i,k])=>$(i).oninput=()=>{resto[k]=$(i).value;touche();});
 $('style').onchange=()=>{resto.theme.style=$('style').value;touche();};
 $('police').onchange=()=>{resto.theme.police_titre=resto.theme.police_texte=$('police').value;touche();};
-$('motif').onchange=()=>{resto.theme.motif=$('motif').value;touche();};
 $('fondImg').oninput=()=>{resto.theme.fond_image=$('fondImg').value;touche();};
 
 (async()=>{
   try{ resto=await (await fetch('restos/'+encodeURIComponent(R)+'.json?'+Date.now(),{cache:'no-store'})).json(); }catch{}
   try{ plats=await (await fetch('plats/plats.json?'+Date.now(),{cache:'no-store'})).json(); }catch{}
   resto.theme=resto.theme||{}; resto.categories=resto.categories||[];
-  $('nom').value=resto.nom||''; $('accroche').value=resto.accroche||''; $('logo').value=resto.logo||'';
-  $('motif').value=resto.theme.motif||''; $('style').value=resto.theme.style||''; $('police').value=resto.theme.police_titre||'Bricolage'; $('fondImg').value=resto.theme.fond_image||'';
+  $('nom').value=resto.nom||''; $('infos').value=resto.infos||''; $('logo').value=resto.logo||'';
+  $('style').value=resto.theme.style||''; $('police').value=resto.theme.police_titre||'Montserrat'; $('fondImg').value=resto.theme.fond_image||'';
   dessiner();
 })();
 

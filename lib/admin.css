@@ -1,0 +1,24 @@
+/* Pages du restaurateur (mes plats, flèches, ma carte) : mêmes couleurs que la carte d'ardoise. */
+:root{--fond:#161718;--surface:#1f2022;--ligne:#36373a;--texte:#f2f1ee;--doux:#a9a8a4;--accent:#f4cf57;--ok:#8fd19e;--ko:#ff8a80;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0 auto;max-width:640px;background:var(--fond);color:var(--texte);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+     padding:calc(env(safe-area-inset-top) + 14px) 18px calc(env(safe-area-inset-bottom) + 48px);-webkit-font-smoothing:antialiased}
+::selection{background:var(--accent);color:#141414}
+:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+h1{font:800 27px/1.15 "Montserrat",system-ui,sans-serif;letter-spacing:-.01em;margin:10px 0 6px}
+h2{font:800 17px/1.2 "Montserrat",system-ui,sans-serif;margin:30px 0 10px}
+.sous{color:var(--doux);font-size:15px;margin:0 0 14px;max-width:46ch}
+a{color:var(--texte);text-underline-offset:3px}
+.retour{display:inline-flex;align-items:center;gap:6px;min-height:44px;color:var(--doux);text-decoration:none;font-size:15px}
+.ico{width:20px;height:20px;flex:none;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+button,.bouton{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:0 16px;border:0;border-radius:10px;
+  font:600 15px system-ui,-apple-system,sans-serif;text-decoration:none;cursor:pointer;background:#2a2b2e;color:var(--texte)}
+button:disabled{opacity:.45;cursor:default}
+.principal{background:var(--accent);color:#161616}
+.danger{background:#2c1b1b;color:var(--ko)}
+label{display:block;font-size:14px;color:var(--doux);margin:12px 0 5px}
+input,select,textarea{font:16px system-ui,-apple-system,sans-serif;width:100%;padding:12px;border-radius:10px;border:1px solid var(--ligne);background:var(--surface);color:var(--texte);caret-color:var(--accent)}
+textarea{min-height:48px;resize:vertical}
+.msg{min-height:1.4em;font-size:14px;color:var(--doux);margin:8px 0 0}
+.msg.ok{color:var(--ok)}.msg.ko{color:var(--ko)}
+.hide{display:none!important}

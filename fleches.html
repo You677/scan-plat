@@ -7,33 +7,24 @@
 <script type="module" src="lib/model-viewer.min.js"></script>
 <link rel="stylesheet" href="lib/fonts/fonts.css">
 <script src="lib/etiquettes.js"></script>
+<link rel="stylesheet" href="lib/admin.css">
 <style>
-  body{margin:0;background:#000;color:#fff;font:16px/1.4 system-ui,-apple-system,sans-serif;padding:16px 16px 40px}
-  a{color:#34c759}
-  h1{font-size:24px;margin:8px 0 2px}
-  .sous{color:#aaa;font-size:14px;margin:0 0 12px}
-  .stage{position:relative;height:58vh;min-height:320px;background:#f4f1ec;border-radius:18px;overflow:hidden}
-  model-viewer{width:100%;height:100%;background:transparent;--poster-color:transparent}
-  .consigne{position:absolute;left:12px;right:12px;top:10px;text-align:center;font-size:14px;color:#1d1b18;background:#fffc;border-radius:12px;padding:7px 10px;pointer-events:none}
+  .stage{position:relative;height:58vh;min-height:320px;background:#f4f1ec;border-radius:12px;overflow:hidden}
+  model-viewer{width:100%;height:100%;background:transparent}
+  .consigne{position:absolute;left:10px;right:10px;top:10px;text-align:center;font-size:14px;color:#1d1b18;background:rgba(255,255,255,.85);border-radius:8px;padding:8px 10px;pointer-events:none}
   .ajout{display:flex;gap:8px;margin:12px 0}
-  .ajout input{flex:1;min-width:0;font:inherit;padding:12px 14px;border-radius:12px;border:1px solid #444;background:#111;color:#fff}
-  button{font:600 15px system-ui,-apple-system,sans-serif;border:0;border-radius:12px;padding:12px 16px;cursor:pointer}
-  .vert{background:#34c759;color:#000}
-  .gris{background:#222;color:#fff}
-  .hide{display:none!important}
-  ul{list-style:none;padding:0;margin:12px 0}
-  li{display:flex;align-items:center;justify-content:space-between;background:#111;border-radius:12px;padding:8px 8px 8px 14px;margin-bottom:8px}
-  li span{font:700 22px/1 "Caveat",cursive}
-  li button{background:#2a1515;color:#ff8a80;padding:8px 12px}
-  .msg{min-height:1.4em;font-size:14px;color:#aaa}
-  .msg.ok{color:#34c759}.msg.ko{color:#ff8a80}
-  button:focus-visible,input:focus-visible{outline:3px solid #34c759;outline-offset:2px}
+  .ajout input{flex:1;min-width:0}
+  ul{list-style:none;padding:0;margin:14px 0}
+  li{display:flex;align-items:center;justify-content:space-between;border-top:1px solid var(--ligne);padding:6px 0}
+  li span{font:700 24px/1 "Caveat",cursive}
+  .enreg{width:100%}
 </style>
 </head>
 <body>
-<p><a href="plats.html">← Mes plats</a></p>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="i-retour" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol></svg>
+<a class="retour" href="plats.html"><svg class="ico"><use href="#i-retour"/></svg>Mes plats</a>
 <h1 id="titre">Flèches des ingrédients</h1>
-<p class="sous">Touche un ingrédient sur le plat, écris son nom, puis « Ajouter ». Fais glisser pour tourner le plat.</p>
+<p class="sous">Touche un ingrédient sur le plat, écris son nom, puis « Ajouter ». Glisse le doigt pour tourner le plat.</p>
 <div class="stage">
   <model-viewer id="mv" camera-controls touch-action="pan-y" interaction-prompt="none" camera-orbit="0deg 35deg auto"
     tone-mapping="neutral" environment-image="neutral" shadow-intensity="2" shadow-softness="1" alt="Plat en 3D"></model-viewer>
@@ -41,10 +32,10 @@
 </div>
 <form class="ajout hide" id="ajout">
   <input id="nomIngr" maxlength="24" placeholder="Nom de l'ingrédient (ex. Poulet)" autocomplete="off" aria-label="Nom de l'ingrédient">
-  <button class="vert" type="submit">Ajouter</button>
+  <button class="principal" type="submit">Ajouter</button>
 </form>
 <ul id="liste"></ul>
-<button class="vert" id="enreg" disabled>Enregistrer les flèches</button>
+<button class="principal enreg" id="enreg" disabled>Enregistrer les flèches</button>
 <p class="msg" id="msg"></p>
 <script>
 const API='https://api.github.com/repos/You677/scan-plat';
@@ -58,7 +49,7 @@ function dessiner(){
   // le point choisi (pas encore nommé) est montré avec « ? »
   Etiquettes.afficher(mv, choix?liste.concat([{nom:'?',pos:choix.pos,normal:choix.normal}]):liste, {anim:false});
   const L=document.getElementById('liste'); L.innerHTML='';
-  liste.forEach((e,i)=>{ const li=document.createElement('li'); li.innerHTML='<span></span><button type="button">Retirer</button>';
+  liste.forEach((e,i)=>{ const li=document.createElement('li'); li.innerHTML='<span></span><button type="button" class="danger">Retirer</button>';
     li.querySelector('span').textContent=e.nom;
     li.querySelector('button').onclick=()=>{ liste.splice(i,1); modif=true; dessiner(); };
     L.appendChild(li); });

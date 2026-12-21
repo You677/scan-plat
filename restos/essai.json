@@ -1,33 +1,37 @@
 {
  "nom": "Carte d'essai",
- "accroche": "Touche un plat marqué 3D pour le voir de tous les côtés, puis sur ta table.",
+ "infos": "",
+ "exemple": "Carte d'essai : à part le couscous poulet scanné, les plats, les prix et les textes sont des exemples à remplacer.",
  "theme": {
   "style": "ardoise",
-  "fond": "#161718",
-  "surface": "#1f2022",
-  "texte": "#f4f4f2",
-  "doux": "#b5b5b3",
-  "accent": "#f2c94c",
-  "scene": "#f4f1ec",
+  "fond": "#1e1f21",
+  "texte": "#f2f1ee",
+  "doux": "#b9b8b4",
+  "accent": "#f4cf57",
   "police_titre": "Montserrat",
   "police_texte": "Montserrat",
-  "motif": "",
   "fond_image": ""
  },
  "categories": [
   {
-   "nom": "Plats",
+   "nom": "Couscous",
+   "note": "Tous nos couscous sont servis avec bouillon de légumes à part.",
    "plats": [
     {
      "plat": "couscous-s9sf",
      "nom": "Couscous poulet",
-     "description": "Semoule, poulet, pomme de terre, sauce tomate.",
-     "prix": "14 €"
+     "description": "Semoule, cuisse de poulet, pomme de terre, sauce tomate",
+     "prix": "14,00"
     },
     {
-     "nom": "Plat sans 3D (exemple)",
-     "description": "Un plat sans scan reste affiché comme sur une carte normale.",
-     "prix": "12 €"
+     "nom": "Couscous merguez",
+     "description": "Semoule, merguez grillées, légumes",
+     "prix": "14,50"
+    },
+    {
+     "nom": "Couscous royal (3 viandes)",
+     "description": "Poulet, merguez, agneau",
+     "prix": "18,90"
     }
    ]
   },
@@ -35,9 +39,12 @@
    "nom": "Desserts",
    "plats": [
     {
-     "nom": "Dessert (exemple)",
-     "description": "Remplace ce texte par le vrai dessert.",
-     "prix": "5 €"
+     "nom": "Cornes de gazelle (3 pièces)",
+     "prix": "5,50"
+    },
+    {
+     "nom": "Salade d'oranges à la cannelle",
+     "prix": "5,00"
     }
    ]
   },
@@ -45,8 +52,13 @@
    "nom": "Boissons",
    "plats": [
     {
-     "nom": "Thé à la menthe (exemple)",
-     "prix": "2,50 €"
+     "nom": "Thé à la menthe",
+     "description": "Théière pour deux",
+     "prix": "4,00"
+    },
+    {
+     "nom": "Eau plate (50 cl)",
+     "prix": "3,00"
     }
    ]
   }
