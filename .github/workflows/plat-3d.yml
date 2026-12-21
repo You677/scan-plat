@@ -26,7 +26,7 @@ jobs:
           sudo apt-get update -q
           sudo apt-get install -y -q colmap ffmpeg
           python3 -m venv /tmp/v
-          /tmp/v/bin/pip install -q open3d "rembg[cpu]" scikit-image trimesh scipy pillow usd-core
+          /tmp/v/bin/pip install -q open3d "rembg[cpu]" scikit-image trimesh scipy pillow usd-core xatlas
           sudo apt-get install -y -q build-essential cmake git libpng-dev libjpeg-dev libtiff-dev libeigen3-dev libcgal-dev \
             libboost-iostreams-dev libboost-program-options-dev libboost-system-dev libboost-serialization-dev libboost-thread-dev \
             libopencv-dev libgmp-dev libmpfr-dev zlib1g-dev libnanoflann-dev libjxl-dev pkg-config
