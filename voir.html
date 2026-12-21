@@ -38,12 +38,14 @@
 <div class="stage">
   <model-viewer id="mv" class="hide" camera-controls touch-action="pan-y" auto-rotate
     tone-mapping="neutral" environment-image="neutral" shadow-intensity="2" shadow-softness="1"
-    alt="Plat en 3D">
+    ar ar-modes="webxr scene-viewer quick-look" ar-placement="floor" ar-scale="fixed" alt="Plat en 3D">
+    <div slot="ar-button" style="display:none"></div>
   </model-viewer>
-  <button id="arBtn" class="ar hide">📷 Poser le plat sur ma table</button>
+  <button id="arBtn" class="ar hide">📱 Voir sur ma table</button>
   <canvas id="tour" class="hide"></canvas>
   <div id="bientot" class="bientot hide"><div id="pctTxt">3D en préparation…</div><div class="barre"><i id="pctBar"></i></div></div>
 </div>
+<div style="text-align:center"><button id="camSimple" class="lien hide">Ça ne marche pas ? Essaie le mode caméra</button></div>
 <div style="text-align:center"><button id="gyro" class="gyro">🔄 Tourner en bougeant mon téléphone</button></div>
 <div id="camMode" class="hide">
   <video id="camVid" playsinline muted autoplay></video>
@@ -64,15 +66,22 @@
     if(p.prix){const s=document.createElement('span');s.className='prix';s.textContent=(p.description?' · ':'')+p.prix;d.appendChild(s);}
     if(p.modele){
       const mv=document.getElementById('mv'); if(p.usdz) mv.setAttribute('ios-src',p.usdz); mv.src=p.modele; mv.classList.remove('hide');
-      document.getElementById('arBtn').classList.remove('hide');
-      document.getElementById('aide').textContent="Fais glisser avec le doigt pour tourner autour. « Poser le plat sur ma table » ouvre la caméra : le plat se pose sur ta table en vraie taille et tu peux tourner autour.";
+      document.getElementById('arBtn').classList.remove('hide'); document.getElementById('camSimple').classList.remove('hide');
+      document.getElementById('aide').textContent="Fais glisser avec le doigt pour tourner autour. « Voir sur ma table » pose le plat en vraie taille sur ta table : allume bien la pièce, vise la table et bouge doucement le téléphone quelques secondes.";
     } else if(p.tour){ tour(p.tour,p.tourN||24,p.tourCols||6); document.getElementById('bientot').classList.remove('hide'); suivi(p); }
   }catch(e){document.body.innerHTML='<div class="err">Ce plat est introuvable.</div>';}
 })();
 // « Voir sur ma table » : vraie réalité augmentée quand le téléphone sait la faire (iPhone, Android avec Google),
 // sinon le plat est posé sur l'image de la caméra et tourne avec les mouvements du téléphone.
 let camStream=null, camOn=false, c0=null;
-document.getElementById('arBtn').onclick=()=>camSimple();
+// AR du téléphone (Apple Quick Look / Google Scene Viewer) ; sinon notre mode caméra
+document.getElementById('arBtn').onclick=async()=>{
+  const mv=document.getElementById('mv');
+  if(mv.canActivateAR){ try{ await mv.activateAR(); return; }catch(e){} }
+  camSimple();
+};
+document.getElementById('mv').addEventListener('ar-status',(e)=>{ if(e.detail.status==='failed') camSimple(); });
+document.getElementById('camSimple').onclick=()=>camSimple();
 function camSimple(){ location.href='table.html?p='+encodeURIComponent(new URLSearchParams(location.search).get('p')||''); }
 document.getElementById('camClose').onclick=()=>{ camOn=false; if(camStream) camStream.getTracks().forEach(t=>t.stop()); document.getElementById('camMode').classList.add('hide'); };
 addEventListener('deviceorientation',(e)=>{
