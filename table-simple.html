@@ -46,10 +46,10 @@ try {
   plat = plats.find((x) => x.id === id);
   if (plat) $('nom').textContent = plat.nom;
 } catch {}
-if (!plat || !plat.modele) { $('err').textContent = "Ce plat n'a pas encore sa 3D."; $('go').classList.add('hide'); }
+if (!plat || !plat.modele) { $('err').textContent = "Ce plat n’a pas encore sa 3D."; $('go').classList.add('hide'); }
 
-// Scène : le téléphone est à l'origine, à hauteur des yeux ; le plat est posé sur la table, 45 cm plus bas
-// et 55 cm devant, ce qui donne la vue en plongée d'une photo de plat.
+// Scène : le téléphone est à l’origine, à hauteur des yeux ; le plat est posé sur la table, 45 cm plus bas
+// et 55 cm devant, ce qui donne la vue en plongée d’une photo de plat.
 const DIST = 0.55, BAS = 0.45;
 const renderer = new THREE.WebGLRenderer({ canvas: $('c'), alpha: true, antialias: true });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
@@ -60,7 +60,7 @@ scene.add(new THREE.HemisphereLight(0xffffff, 0x8a7a68, 1.6));
 const sun = new THREE.DirectionalLight(0xffffff, 1.4); sun.position.set(0.3, 1, 0.2); scene.add(sun);
 const ancre = new THREE.Group(); scene.add(ancre);
 
-// ombre douce sous l'assiette (dégradé radial)
+// ombre douce sous l’assiette (dégradé radial)
 function ombre(r) {
   const cv = document.createElement('canvas'); cv.width = cv.height = 128;
   const g = cv.getContext('2d'), gr = g.createRadialGradient(64, 64, 10, 64, 64, 64);
@@ -105,7 +105,7 @@ $('go').onclick = async () => {
   $('go').disabled = true; $('go').textContent = 'Chargement du plat…';
   const g = await new GLTFLoader().loadAsync(plat.modele);
   const box = new THREE.Box3().setFromObject(g.scene), c = box.getCenter(new THREE.Vector3());
-  g.scene.position.set(-c.x, -box.min.y, -c.z);  // le dessous de l'assiette sur la table
+  g.scene.position.set(-c.x, -box.min.y, -c.z);  // le dessous de l’assiette sur la table
   ancre.add(g.scene);
   const sz = box.getSize(new THREE.Vector3()); ancre.add(ombre(Math.max(sz.x, sz.z) / 2));
   $('start').classList.add('hide'); $('top').classList.remove('hide'); $('tip').classList.remove('hide');

@@ -15,8 +15,9 @@
   .ajout{display:flex;gap:8px;margin:12px 0}
   .ajout input{flex:1;min-width:0}
   ul{list-style:none;padding:0;margin:14px 0}
-  li{display:flex;align-items:center;justify-content:space-between;border-top:1px solid var(--ligne);padding:6px 0}
-  li span{font:700 24px/1 "Caveat",cursive}
+  li{display:grid;grid-template-columns:1fr auto;gap:8px 10px;align-items:center;border-top:1px solid var(--ligne);padding:12px 0}
+  li span{font:400 28px/1 "Main du chef","Caveat",cursive}
+  li input{grid-column:1/-1}
   .enreg{width:100%}
 </style>
 </head>
@@ -24,14 +25,14 @@
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="i-retour" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol></svg>
 <a class="retour" href="plats.html"><svg class="ico"><use href="#i-retour"/></svg>Mes plats</a>
 <h1 id="titre">Flèches des ingrédients</h1>
-<p class="sous">Touche un ingrédient sur le plat, écris son nom, puis « Ajouter ». Glisse le doigt pour tourner le plat.</p>
+<p class="sous">Touche un ingrédient sur le plat, écris son nom, puis « Ajouter ». Glisse le doigt pour tourner le plat. Le petit mot s’affiche quand le client touche l’ingrédient.</p>
 <div class="stage">
-  <model-viewer id="mv" camera-controls touch-action="pan-y" interaction-prompt="none" camera-orbit="0deg 35deg auto"
+  <model-viewer id="mv" camera-controls touch-action="pan-y" interaction-prompt="none" camera-orbit="25deg 38deg 122%" max-camera-orbit="auto auto 140%"
     tone-mapping="neutral" environment-image="neutral" shadow-intensity="2" shadow-softness="1" alt="Plat en 3D"></model-viewer>
   <div class="consigne" id="consigne">Touche un ingrédient</div>
 </div>
 <form class="ajout hide" id="ajout">
-  <input id="nomIngr" maxlength="24" placeholder="Nom de l'ingrédient (ex. Poulet)" autocomplete="off" aria-label="Nom de l'ingrédient">
+  <input id="nomIngr" maxlength="24" placeholder="Nom de l’ingrédient (ex. Poulet)" autocomplete="off" aria-label="Nom de l’ingrédient">
   <button class="principal" type="submit">Ajouter</button>
 </form>
 <ul id="liste"></ul>
@@ -46,11 +47,13 @@ const f3=(v)=>[v.x,v.y,v.z].map(n=>(+n).toFixed(4)).join(' ');
 
 function dire(t,c=''){ msg.textContent=t; msg.className='msg '+c; }
 function dessiner(){
-  // le point choisi (pas encore nommé) est montré avec « ? »
-  Etiquettes.afficher(mv, choix?liste.concat([{nom:'?',pos:choix.pos,normal:choix.normal}]):liste, {anim:false});
+  // le point choisi (pas encore nommé) est montré avec « ? »
+  Etiquettes.afficher(mv, choix?liste.concat([{nom:'?',pos:choix.pos,normal:choix.normal}]):liste, {anim:false,focus:false,marges:{haut:50,bas:8,cote:8}});
   const L=document.getElementById('liste'); L.innerHTML='';
-  liste.forEach((e,i)=>{ const li=document.createElement('li'); li.innerHTML='<span></span><button type="button" class="danger">Retirer</button>';
+  liste.forEach((e,i)=>{ const li=document.createElement('li'); li.innerHTML='<span></span><button type="button" class="danger">Retirer</button><input maxlength="60" placeholder="Petit mot du chef (facultatif)" autocomplete="off">';
     li.querySelector('span').textContent=e.nom;
+    const d=li.querySelector('input'); d.value=e.detail||''; d.setAttribute('aria-label','Petit mot sur '+e.nom);
+    d.oninput=()=>{ if(d.value.trim()) e.detail=d.value.trim(); else delete e.detail; modif=true; document.getElementById('enreg').disabled=false; };
     li.querySelector('button').onclick=()=>{ liste.splice(i,1); modif=true; dessiner(); };
     L.appendChild(li); });
   document.getElementById('enreg').disabled=!modif;
@@ -90,7 +93,7 @@ document.getElementById('ajout').onsubmit=(e)=>{
 // Enregistrement sur le site (avec la clé déjà réglée sur ce téléphone).
 document.getElementById('enreg').onclick=async()=>{
   const tok=localStorage.getItem('ghToken');
-  if(!tok){ dire('Ce téléphone n’a pas la clé du site. Ouvre « Réglage » sur la page Scanner, puis reviens ici.','ko'); return; }
+  if(!tok){ dire('Ce téléphone n’a pas la clé du site. Ouvre « Réglage » sur la page Scanner, puis reviens ici.','ko'); return; }
   const b=document.getElementById('enreg'); b.disabled=true; dire('Enregistrement…');
   const H={Authorization:'Bearer '+tok,Accept:'application/vnd.github+json'};
   const chemin='/contents/plats/etiquettes/'+encodeURIComponent(id)+'.json';
@@ -102,7 +105,7 @@ document.getElementById('enreg').onclick=async()=>{
       body:JSON.stringify({message:'Flèches : '+id,content:btoa(unescape(encodeURIComponent(txt))),sha})});
     if(!r.ok) throw r.status;
     modif=false; dire('Enregistré. Les clients verront les flèches dans une minute environ.','ok');
-  }catch(s){ b.disabled=false; dire(s===401||s===403?'La clé du site ne marche plus : refais le « Réglage ».':'Pas enregistré (réseau ?). Réessaie.','ko'); }
+  }catch(s){ b.disabled=false; dire(s===401||s===403?'La clé du site ne marche plus : refais le « Réglage ».':'Pas enregistré (réseau ?). Réessaie.','ko'); }
 };
 addEventListener('beforeunload',(e)=>{ if(modif){ e.preventDefault(); e.returnValue=''; } });
 </script>

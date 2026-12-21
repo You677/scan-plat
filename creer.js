@@ -1,4 +1,4 @@
-// Création d'un plat depuis le téléphone : envoi de la vidéo + images du tour + fiche,
+// Création d’un plat depuis le téléphone : envoi de la vidéo + images du tour + fiche,
 // en un seul enregistrement sur GitHub. Le calcul 3D se lance ensuite tout seul (GitHub Actions).
 (() => {
 const $ = (id) => document.getElementById(id);
@@ -23,7 +23,7 @@ $('tokSave').onclick = async () => {
     $('tokErr').textContent = '';
     if (afterSetup) { show('done'); afterSetup(); } else show('start');
   } catch {
-    $('tokErr').textContent = "Cette clé ne marche pas. Vérifie qu'elle donne bien « Contents : Read and write » sur scan-plat.";
+    $('tokErr').textContent = "Cette clé ne marche pas. Vérifie qu’elle donne bien « Contents : Read and write » sur scan-plat.";
   }
 };
 
@@ -61,7 +61,7 @@ async function extract(blob, dur) {
 }
 
 async function save(fiche, files) {
-  // un seul « commit » avec tous les fichiers ; on réessaie si le site a bougé entre-temps
+  // un seul « commit » avec tous les fichiers ; on réessaie si le site a bougé entre-temps
   for (let essai = 0; essai < 4; essai++) {
     const ref = await gh(`/git/ref/heads/${BRANCH}`);
     const head = await gh(`/git/commits/${ref.object.sha}`);
@@ -83,7 +83,7 @@ async function save(fiche, files) {
 async function create() {
   const s = window.scan;
   const nom = $('fNom').value.trim();
-  if (!s || !s.blob) { $('createErr').textContent = "Il n'y a pas de vidéo. Recommence le scan."; return; }
+  if (!s || !s.blob) { $('createErr').textContent = "Il n’y a pas de vidéo. Recommence le scan."; return; }
   if (!nom) { $('createErr').textContent = 'Donne un nom au plat.'; $('fNom').focus(); return; }
   if (!token()) { afterSetup = create; $('tokErr').textContent = ''; show('setup'); return; }
   $('createErr').textContent = '';
@@ -121,7 +121,7 @@ async function create() {
     show('done');
     $('createErr').textContent = e.status === 401 || e.status === 403 || e.status === 404
       ? 'Ta clé GitHub ne marche plus. Appuie à nouveau sur le bouton pour la remettre.'
-      : "L'envoi a échoué (connexion ?). Réessaie, ta vidéo est toujours là.";
+      : "L’envoi a échoué (connexion ?). Réessaie, ta vidéo est toujours là.";
     if (e.status === 401 || e.status === 403 || e.status === 404) localStorage.removeItem('ghToken');
   }
 }

@@ -9,17 +9,19 @@
 <meta name="theme-color" content="#f4f1ec">
 <script src="lib/etiquettes.js"></script>
 <style>
-  html,body{margin:0;min-height:100%;background:#f4f1ec;font-family:system-ui,-apple-system,sans-serif;color:#1d1b18}
-  header{padding:16px 18px 6px}
-  h1{margin:0;font:800 22px/1.2 "Montserrat",system-ui,sans-serif;letter-spacing:-.01em;display:flex;justify-content:space-between;gap:12px;align-items:baseline}
-  h1 .prix{font:600 17px system-ui,sans-serif;white-space:nowrap}
-  p{margin:4px 0 0;color:#5c564d;font-size:15px}
-  .prix{font-weight:700;color:#1d1b18}
-  .stage{position:relative;width:100%;height:66vh}
+  html,body{margin:0;min-height:100%;background:#f4f1ec;font-family:"Figtree",system-ui,sans-serif;color:#1d1b18}
+  button{font-family:inherit}
+  header{padding:18px 20px 4px}
+  h1{margin:0;font:700 25px/1.15 "Figtree",system-ui,sans-serif;letter-spacing:-.012em;display:flex;justify-content:space-between;gap:12px;align-items:baseline;text-wrap:balance}
+  h1 .prix{font-size:19px;font-weight:500;letter-spacing:0;white-space:nowrap}
+  p{margin:5px 0 0;color:#5c564d;font-size:16px;line-height:1.4}
+  .prix{color:#1d1b18}
+  .stage{position:relative;width:100%;height:62vh;height:62svh;min-height:380px}
   model-viewer{width:100%;height:100%;background:transparent}
+  #mv{-webkit-mask-image:linear-gradient(#000 calc(100% - 36px),transparent);mask-image:linear-gradient(#000 calc(100% - 36px),transparent)}
   #tour{width:100%;height:100%;display:block;touch-action:pan-y;cursor:grab}
-  .ar{position:absolute;left:50%;bottom:18px;transform:translateX(-50%);display:flex;align-items:center;gap:10px;border:0;border-radius:12px;min-height:52px;
-      background:#1d1b18;color:#fff;font-size:17px;font-weight:600;padding:0 24px;box-shadow:0 6px 18px rgba(0,0,0,.22);white-space:nowrap}
+  .ar{display:flex;align-items:center;justify-content:center;gap:10px;width:calc(100% - 40px);max-width:420px;margin:0 auto;border:0;border-radius:10px;min-height:54px;
+      background:#1d1b18;color:#fff;font-size:17px;font-weight:700;padding:0 24px;white-space:nowrap}
   .ico{width:20px;height:20px;flex:none;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
   :focus-visible{outline:2px solid #1d1b18;outline-offset:3px}
   ::selection{background:#1d1b18;color:#fff}
@@ -28,7 +30,6 @@
   .barre{height:8px;background:#e8e2d8;border-radius:4px;margin-top:7px;overflow:hidden}
   .barre i{display:block;height:100%;width:2%;background:#34a853;border-radius:4px;transition:width .8s}
   .hide{display:none!important}
-  #arBtn{position:absolute}
   .lien{border:0;background:none;color:#5c564d;text-decoration:underline;text-underline-offset:3px;font-size:14px;margin-top:6px;min-height:44px;padding:0 8px}
   #camMode{position:fixed;inset:0;z-index:50;background:#000}
   #camVid{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
@@ -38,8 +39,8 @@
   .gyro{display:inline-flex;align-items:center;gap:8px;border:1px solid #d8d1c4;border-radius:12px;background:transparent;color:#1d1b18;font-size:15px;font-weight:600;min-height:46px;padding:0 16px;margin-top:6px}
   .gyro.on{background:#1d1b18;color:#fff}
   .err{padding:30px 18px}
-  .ingr{position:absolute;top:10px;right:12px;border:1px solid #d8d1c4;border-radius:12px;background:rgba(255,255,255,.7);color:#1d1b18;font:600 14px system-ui,sans-serif;min-height:44px;padding:0 14px}
-  .ingr[aria-pressed="false"]{opacity:.7}
+  .ingr{position:absolute;z-index:2;top:6px;right:10px;border:0;background:none;color:#1d1b18;font-size:15px;font-weight:500;min-height:44px;padding:0 10px;text-decoration:underline;text-decoration-thickness:1.5px;text-underline-offset:5px}
+  .ingr[aria-pressed="false"]{color:#5c564d;text-decoration-color:transparent}
 </style>
 </head>
 <body>
@@ -50,17 +51,17 @@
 </svg>
 <header><h1 id="nom">Chargement…</h1><p id="desc"></p></header>
 <div class="stage">
-  <model-viewer id="mv" class="hide" camera-controls touch-action="pan-y" auto-rotate
+  <model-viewer id="mv" class="hide" camera-controls touch-action="pan-y" auto-rotate rotation-per-second="14deg" interaction-prompt="none" camera-orbit="0deg 58deg auto"
     tone-mapping="neutral" environment-image="neutral" shadow-intensity="2" shadow-softness="1"
     ar ar-modes="webxr scene-viewer quick-look" ar-placement="floor" ar-scale="auto" alt="Plat en 3D">
     <div slot="ar-button" style="display:none"></div>
   </model-viewer>
   <button id="ingr" class="ingr hide" aria-pressed="true">Ingrédients</button>
-  <button id="arBtn" class="ar hide"><svg class="ico" aria-hidden="true"><use href="#i-table"/></svg>Voir sur ma table</button>
   <canvas id="tour" class="hide"></canvas>
   <div id="bientot" class="bientot hide"><div id="pctTxt">3D en préparation…</div><div class="barre"><i id="pctBar"></i></div></div>
 </div>
-<div style="text-align:center"><button id="camSimple" class="lien hide">Ça ne marche pas ? Essaie le mode caméra</button></div>
+<button id="arBtn" class="ar hide"><svg class="ico" aria-hidden="true"><use href="#i-table"/></svg>Voir sur ma table</button>
+<div style="text-align:center"><button id="camSimple" class="lien hide">Ça ne marche pas&nbsp;? Essaie le mode caméra</button></div>
 <div style="text-align:center"><button id="gyro" class="gyro"><svg class="ico" aria-hidden="true"><use href="#i-tel"/></svg><span>Tourner en bougeant mon téléphone</span></button></div>
 <div id="camMode" class="hide">
   <video id="camVid" playsinline muted autoplay></video>
@@ -83,15 +84,20 @@
       const mv=document.getElementById('mv'); if(p.usdz) mv.setAttribute('ios-src',p.usdz); mv.src=p.modele; mv.classList.remove('hide');
       document.getElementById('arBtn').classList.remove('hide'); document.getElementById('camSimple').classList.remove('hide');
       // flèches sur les ingrédients, tracées une fois le plat affiché
-      Etiquettes.charger(p.id).then((l)=>{ if(!l.length) return; const go=()=>{ Etiquettes.afficher(mv,l); const b=document.getElementById('ingr'); b.classList.remove('hide');
-        b.onclick=()=>{ const on=b.getAttribute('aria-pressed')!=='true'; b.setAttribute('aria-pressed',on); Etiquettes.masquer(mv,!on); }; };
-        mv.loaded?go():mv.addEventListener('load',go,{once:true}); });
+      // entrée en scène du plat, puis les ingrédients s’écrivent un par un (touche un nom pour zoomer dessus)
+      Etiquettes.charger(p.id).then(async(l)=>{
+        await Etiquettes.entree(mv);
+        if(!l.length) return;
+        Etiquettes.lier(document.getElementById('desc'),p.description,l,(i)=>Etiquettes.focaliser(mv,i));
+        Etiquettes.afficher(mv,l,{style:'encre',marges:{haut:50,bas:12,cote:10},retourBas:14});
+        const b=document.getElementById('ingr'); b.classList.remove('hide');
+        b.onclick=()=>{ const on=b.getAttribute('aria-pressed')!=='true'; b.setAttribute('aria-pressed',on); Etiquettes.masquer(mv,!on); }; });
       document.getElementById('aide').textContent="Glisse le doigt pour tourner autour du plat. Pour le poser sur ta table, allume bien la pièce, vise la table et bouge doucement le téléphone quelques secondes.";
     } else if(p.tour){ tour(p.tour,p.tourN||24,p.tourCols||6); document.getElementById('bientot').classList.remove('hide'); suivi(p); }
   }catch(e){document.body.innerHTML='<div class="err">Ce plat est introuvable.</div>';}
 })();
-// « Voir sur ma table » : vraie réalité augmentée quand le téléphone sait la faire (iPhone, Android avec Google),
-// sinon le plat est posé sur l'image de la caméra et tourne avec les mouvements du téléphone.
+// « Voir sur ma table » : vraie réalité augmentée quand le téléphone sait la faire (iPhone, Android avec Google),
+// sinon le plat est posé sur l’image de la caméra et tourne avec les mouvements du téléphone.
 let camStream=null, camOn=false, c0=null;
 // AR du téléphone (Apple Quick Look / Google Scene Viewer) ; sinon notre mode caméra
 document.getElementById('arBtn').onclick=async()=>{
@@ -111,7 +117,7 @@ addEventListener('deviceorientation',(e)=>{
   const m2=document.getElementById('mv2'); const r=(m2.getCameraOrbit&&m2.loaded)?m2.getCameraOrbit().radius:0.75;
   m2.cameraOrbit=`${-th}deg ${phi}deg ${r}m`;
 });
-// Mode « je bouge mon téléphone » : la boussole du téléphone fait tourner le plat.
+// Mode « je bouge mon téléphone » : la boussole du téléphone fait tourner le plat.
 let gyroOn=false, a0=null, heading=0; window.gyroPos=null;
 document.getElementById('gyro').onclick=async()=>{
   const b=document.getElementById('gyro');
@@ -129,7 +135,7 @@ addEventListener('deviceorientation',(e)=>{
   const mv=document.getElementById('mv');
   if(!mv.classList.contains('hide')){ mv.autoRotate=false; const tilt=Math.max(20,Math.min(85,(e.beta||60))); mv.cameraOrbit=`${-heading}deg ${tilt}deg auto`; }
 });
-// Avancement du calcul 3D : on lit l'état du calcul sur GitHub (public) et on estime le temps restant.
+// Avancement du calcul 3D : on lit l’état du calcul sur GitHub (public) et on estime le temps restant.
 async function suivi(p){
   const T=document.getElementById('pctTxt'), B=document.getElementById('pctBar');
   const cree=Date.parse(p.cree||'')||Date.now(); const DUREE=40*60e3;

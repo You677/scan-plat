@@ -8,16 +8,16 @@
 <link rel="stylesheet" href="lib/fonts/fonts.css">
 <style>
 *{box-sizing:border-box;margin:0}
-html,body{height:100%;background:#161718;color:#f2f1ee;font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow:hidden}
-button{font:600 17px system-ui,sans-serif;border:0;border-radius:12px;min-height:54px;padding:0 26px;cursor:pointer}
-:focus-visible{outline:2px solid #f4cf57;outline-offset:3px}
-::selection{background:#f4cf57;color:#141414}
+html,body{height:100%;background:#161718;color:#f2f1ee;font:16px/1.4 "Figtree",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow:hidden}
+button{font:700 17px "Figtree",system-ui,sans-serif;border:0;border-radius:12px;min-height:54px;padding:0 26px;cursor:pointer}
+:focus-visible{outline:2px solid #ffed00;outline-offset:3px}
+::selection{background:#ffed00;color:#141414}
 .ico{width:20px;height:20px;flex:none;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .screen{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px;text-align:center;gap:18px}
 .hide{display:none!important}
-h1{font:800 28px/1.15 "Montserrat",system-ui,sans-serif;letter-spacing:-.01em}
+h1{font:700 28px/1.15 "Figtree",system-ui,sans-serif;letter-spacing:-.01em}
 p{color:#b9b8b4;max-width:32ch}
-.go{background:#f4cf57;color:#161616}
+.go{background:#ffed00;color:#161616}
 .ghost{background:#26272a;color:#f2f1ee}
 #cam video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 #cam canvas{position:absolute;inset:0;width:100%;height:100%}
@@ -34,19 +34,19 @@ p{color:#b9b8b4;max-width:32ch}
 .pct{font-size:15px;color:#ddd}
 .close{position:absolute;top:calc(env(safe-area-inset-top) + 12px);left:14px;width:44px;height:44px;min-height:0;padding:0;border-radius:50%;background:rgba(0,0,0,.5);color:#fff;display:grid;place-items:center}
 #done video{width:min(80vw,320px);border-radius:18px;background:#111}
-.ok{width:96px;height:96px;border-radius:50%;background:#f4cf57;color:#161616;display:grid;place-items:center}
+.ok{width:96px;height:96px;border-radius:50%;background:#ffed00;color:#161616;display:grid;place-items:center}
 .ok .ico{width:48px;height:48px;stroke-width:2.6}
 .row{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
 .err{color:#ff8a80}
 #done,#result,#setup{overflow-y:auto;justify-content:flex-start;padding-top:calc(env(safe-area-inset-top) + 28px);padding-bottom:40px}
 .fiche{display:flex;flex-direction:column;gap:12px;width:min(92vw,380px);text-align:left}
 .fiche label{display:flex;flex-direction:column;gap:5px;font-size:14px;color:#b9b8b4;flex:1}
-.fiche input,.tok{font:16px system-ui,sans-serif;padding:13px 14px;border-radius:10px;border:1px solid #3a3b3e;background:#1f2022;color:#f2f1ee;width:100%;caret-color:#f4cf57}
+.fiche input,.tok{font:16px "Figtree",system-ui,sans-serif;padding:13px 14px;border-radius:10px;border:1px solid #3a3b3e;background:#1f2022;color:#f2f1ee;width:100%;caret-color:#ffed00}
 .row2{display:flex;gap:10px}
 .lnk{display:inline-flex;align-items:center;gap:10px;min-height:54px;padding:0 22px;border-radius:12px;text-decoration:none;font-weight:600}
 .qr{background:#fff;padding:14px;border-radius:16px;line-height:0}
 .qr img{width:min(70vw,260px);height:auto;image-rendering:pixelated}
-.spin{width:56px;height:56px;border-radius:50%;border:6px solid #333;border-top-color:#f4cf57;animation:sp 1s linear infinite}
+.spin{width:56px;height:56px;border-radius:50%;border:6px solid #333;border-top-color:#ffed00;animation:sp 1s linear infinite}
 @keyframes sp{to{transform:rotate(360deg)}}
 @media(prefers-reduced-motion:reduce){#arrow.on{animation:none}}
 </style>
@@ -61,12 +61,12 @@ p{color:#b9b8b4;max-width:32ch}
 
 <section class="screen" id="start">
   <h1>Scanner un plat</h1>
-  <p>Pose l'assiette au milieu de la table, avec de la lumière. Je vais te guider pour faire le tour, comme Face ID.</p>
+  <p>Pose l’assiette au milieu de la table, avec de la lumière. Je vais te guider pour faire le tour, comme Face ID.</p>
   <button class="go" id="startBtn">Commencer</button>
   <p class="err" id="startErr"></p>
   <label class="ghost lnk" for="fileIn" style="cursor:pointer"><svg class="ico" aria-hidden="true"><use href="#i-video"/></svg>Importer une vidéo</label>
   <input type="file" id="fileIn" accept="video/*" hidden>
-  <p style="font-size:14px">Astuce : pour un plat bien net, filme avec l'appareil photo de l'iPhone en tournant lentement autour (de haut, de biais et de côté), puis importe la vidéo.</p>
+  <p style="font-size:14px">Astuce : pour un plat bien net, filme avec l’appareil photo de l’iPhone en tournant lentement autour (de haut, de biais et de côté), puis importe la vidéo.</p>
   <div class="row"><a class="ghost lnk" href="plats.html">Mes plats</a><button class="ghost" id="setupBtn">Réglage</button></div>
 </section>
 
@@ -75,13 +75,13 @@ p{color:#b9b8b4;max-width:32ch}
   <canvas id="ring"></canvas>
   <div id="arrow" aria-hidden="true"><svg class="ico" style="width:64px;height:64px;stroke-width:2.4;transform:rotate(var(--rot,0deg))"><use href="#i-fleche"/></svg></div>
   <button class="close" id="closeBtn" aria-label="Annuler"><svg class="ico"><use href="#i-x"/></svg></button>
-  <div class="top"><div id="tip">Vise le plat</div><div id="sub">Garde l'assiette au centre du cercle</div></div>
-  <div class="bottom"><div class="pct" id="pct">Appuie pour lancer l'enregistrement</div><button id="rec" aria-label="Enregistrer"></button></div>
+  <div class="top"><div id="tip">Vise le plat</div><div id="sub">Garde l’assiette au centre du cercle</div></div>
+  <div class="bottom"><div class="pct" id="pct">Appuie pour lancer l’enregistrement</div><button id="rec" aria-label="Enregistrer"></button></div>
 </section>
 
 <section class="screen hide" id="done">
   <div class="ok"><svg class="ico" aria-hidden="true"><use href="#i-ok"/></svg></div>
-  <h1>C'est OK !</h1>
+  <h1>C’est OK !</h1>
   <p id="doneInfo">Le plat est scanné sous tous les angles.</p>
   <video id="replay" controls playsinline muted></video>
   <form id="fiche" class="fiche" onsubmit="return false">
@@ -108,7 +108,7 @@ p{color:#b9b8b4;max-width:32ch}
 
 <section class="screen hide" id="result">
   <h1 id="resNom">Plat créé</h1>
-  <p>Voici son QR code. Le client le scanne et voit le plat tourner tout de suite. Le bouton « Voir sur ma table » arrive tout seul dans 30 à 40 minutes.</p>
+  <p>Voici son QR code. Le client le scanne et voit le plat tourner tout de suite. Le bouton « Voir sur ma table » arrive tout seul dans 30 à 40 minutes.</p>
   <div id="qr" class="qr"></div>
   <div class="row">
     <a class="go lnk" id="resOpen" target="_blank">Voir la page client</a>
@@ -168,7 +168,7 @@ $('startBtn').onclick = async () => {
       video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } },
     });
   } catch (err) {
-    $('startErr').textContent = "Je n'ai pas accès à la caméra. Autorise la caméra pour ce site, puis réessaie.";
+    $('startErr').textContent = "Je n’ai pas accès à la caméra. Autorise la caméra pour ce site, puis réessaie.";
     return;
   }
   try {
@@ -262,7 +262,7 @@ function guide() {
   const b = bandOf(pitch);
   // première hauteur pas encore assez couverte
   const todo = c.per.findIndex((v) => v < NEED);
-  if (todo === -1) return { tip: "C'est OK !", sub: '', dir: 0, done: true };
+  if (todo === -1) return { tip: "C’est OK !", sub: '', dir: 0, done: true };
   if (b !== todo) {
     const target = BANDS[todo];
     if (pitch < target.min) return { tip: todo === 2 ? 'Baisse le téléphone, vue de côté' : 'Baisse un peu le téléphone', sub: target.say, dir: 0, up: false };
@@ -290,7 +290,7 @@ function loop() {
   }
   const g = guide();
   $('tip').textContent = g.tip;
-  $('tip').style.color = g.warn ? '#ffb340' : g.done ? '#f4cf57' : '#fff';
+  $('tip').style.color = g.warn ? '#ffb340' : g.done ? '#ffed00' : '#fff';
   $('sub').textContent = g.sub;
   const ar = $('arrow');
   ar.classList.toggle('on', !!(g.dir || g.up != null));
@@ -316,7 +316,7 @@ function draw() {
     for (let i = 0; i < SECT; i++) {
       const a0 = (i / SECT) * Math.PI * 2 - Math.PI / 2 + 0.04, a1 = ((i + 1) / SECT) * Math.PI * 2 - Math.PI / 2 - 0.04;
       x.beginPath(); x.arc(cx, cy, r, a0, a1);
-      x.strokeStyle = cov[bi][i] ? '#f4cf57' : 'rgba(255,255,255,.28)';
+      x.strokeStyle = cov[bi][i] ? '#ffed00' : 'rgba(255,255,255,.28)';
       x.lineWidth = 9; x.lineCap = 'round'; x.stroke();
     }
   });

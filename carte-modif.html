@@ -28,7 +28,7 @@
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="i-retour" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol></svg>
 <a class="retour" href="plats.html"><svg class="ico"><use href="#i-retour"/></svg>Mes plats</a>
 <h1>Ma carte</h1>
-<p class="sous">Un seul QR pour tout le restaurant. Range tes plats par rubrique, choisis les couleurs, puis « Enregistrer ».</p>
+<p class="sous">Un seul QR pour tout le restaurant. Range tes plats par rubrique, choisis les couleurs, puis « Enregistrer ».</p>
 
 <h2>Le QR de la carte</h2>
 <div class="qr"><div class="img"><img id="qrImg" alt="QR code de la carte"></div>
@@ -37,13 +37,13 @@
 <h2>Le restaurant</h2>
 <label for="nom">Nom</label><input id="nom" maxlength="40">
 <label for="infos">Sous le nom (adresse, horaires… facultatif)</label><textarea id="infos" maxlength="140"></textarea>
-<label for="logo">Logo (adresse d'une image, facultatif)</label><input id="logo" placeholder="https://…">
+<label for="logo">Logo (adresse d’une image, facultatif)</label><input id="logo" placeholder="https://…">
 
 <h2>Style</h2>
 <label for="style">Présentation</label>
-<select id="style"><option value="ardoise">Ardoise et cadres à la craie</option><option value="">Fond uni, cadres fins</option></select>
+<select id="style"><option value="ardoise">Ardoise et cadres au pinceau</option><option value="">Fond uni, cadres fins</option></select>
 <label for="police">Police</label>
-<select id="police"><option value="Montserrat">Montserrat (sobre)</option><option value="Bricolage">Bricolage (plus ronde)</option></select>
+<select id="police"><option value="Figtree">Figtree (comme une carte imprimée)</option><option value="Montserrat">Montserrat (plus large)</option><option value="Bricolage">Bricolage (plus ronde)</option></select>
 <h2>Couleurs</h2>
 <div class="couleurs" id="couleurs"></div>
 <label for="fondImg">Ta propre image de fond (adresse, facultatif)</label><input id="fondImg" placeholder="https://…">
@@ -79,7 +79,7 @@ function dessiner(){
     const haut=document.createElement('div'); haut.className='haut';
     const nom=champ('input',c.nom,'Nom de la rubrique',(v)=>c.nom=v); nom.setAttribute('aria-label','Nom de la rubrique');
     const del=document.createElement('button'); del.type='button'; del.className='danger'; del.textContent='Retirer';
-    del.onclick=()=>{ if(c.plats.length&&!confirm('Retirer la rubrique « '+c.nom+' » et ses plats ?')) return; resto.categories.splice(ci,1); touche(); dessiner(); };
+    del.onclick=()=>{ if(c.plats.length&&!confirm('Retirer la rubrique « '+c.nom+' » et ses plats ?')) return; resto.categories.splice(ci,1); touche(); dessiner(); };
     haut.append(nom,del); r.appendChild(haut);
     const note=champ('input',c.note,'Petite note sous la rubrique (facultatif)',(v)=>c.note=v); note.setAttribute('aria-label','Note sous la rubrique'); note.style.marginTop='8px'; r.appendChild(note);
     c.plats.forEach((e,ei)=>{
@@ -110,17 +110,17 @@ $('fondImg').oninput=()=>{resto.theme.fond_image=$('fondImg').value;touche();};
   try{ plats=await (await fetch('plats/plats.json?'+Date.now(),{cache:'no-store'})).json(); }catch{}
   resto.theme=resto.theme||{}; resto.categories=resto.categories||[];
   $('nom').value=resto.nom||''; $('infos').value=resto.infos||''; $('logo').value=resto.logo||'';
-  $('style').value=resto.theme.style||''; $('police').value=resto.theme.police_titre||'Montserrat'; $('fondImg').value=resto.theme.fond_image||'';
+  $('style').value=resto.theme.style||''; $('police').value=resto.theme.police_titre||'Figtree'; $('fondImg').value=resto.theme.fond_image||'';
   dessiner();
 })();
 
 $('enreg').onclick=async()=>{
   const tok=localStorage.getItem('ghToken');
-  if(!tok){ dire('Ce téléphone n’a pas la clé du site. Ouvre « Réglage » sur la page Scanner, puis reviens.','ko'); return; }
+  if(!tok){ dire('Ce téléphone n’a pas la clé du site. Ouvre « Réglage » sur la page Scanner, puis reviens.','ko'); return; }
   const b=$('enreg'); b.disabled=true; dire('Enregistrement…');
   const H={Authorization:'Bearer '+tok,Accept:'application/vnd.github+json'};
   const chemin='/contents/restos/'+encodeURIComponent(R)+'.json';
-  // on n'enregistre pas les lignes vides
+  // on n’enregistre pas les lignes vides
   const propre=JSON.parse(JSON.stringify(resto)); propre.categories=propre.categories.filter(c=>c.nom||c.plats.length).map(c=>({...c,plats:c.plats.filter(e=>e.nom||e.plat)}));
   try{
     let sha; const r0=await fetch(API+chemin+'?ref=main',{headers:H,cache:'no-store'});
@@ -129,7 +129,7 @@ $('enreg').onclick=async()=>{
     const r=await fetch(API+chemin,{method:'PUT',headers:{...H,'Content-Type':'application/json'},body:JSON.stringify({message:'Carte : '+R,content:btoa(unescape(encodeURIComponent(txt))),sha})});
     if(!r.ok) throw r.status;
     modif=false; dire('Enregistré. La carte est à jour dans une minute environ.','ok');
-  }catch(s){ dire(s===401||s===403?'La clé du site ne marche plus : refais le « Réglage ».':'Pas enregistré (réseau ?). Réessaie.','ko'); }
+  }catch(s){ dire(s===401||s===403?'La clé du site ne marche plus : refais le « Réglage ».':'Pas enregistré (réseau ?). Réessaie.','ko'); }
   b.disabled=false;
 };
 addEventListener('beforeunload',(e)=>{ if(modif){ e.preventDefault(); e.returnValue=''; } });
