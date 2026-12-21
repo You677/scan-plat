@@ -12,7 +12,7 @@
 <script>self.ModelViewerElement={meshoptDecoderLocation:'data:text/javascript,'}</script>
 <script type="module" src="lib/model-viewer.min.js"></script>
 <script src="lib/pinceau.js?v=6"></script>
-<script src="lib/ingredients.js?v=7"></script>
+<script src="lib/ingredients.js?v=8"></script>
 <script src="lib/plat-vivant.js?v=6"></script>
 <style>
   /* Couleurs et polices : restos/<id>.json (thème du restaurant).
@@ -52,11 +52,11 @@
   /* le plat scanné déborde du bord de la page, comme les photos de la carte imprimée */
   .tablee{position:relative;height:calc(var(--lp)*(var(--rp,.69) - var(--vide,0)) - 8px)}
   .rub:first-child .tablee{margin-top:-80px}
-  .photo{position:absolute;right:calc(var(--bord)*-1 - 76px);top:calc(var(--lp)*var(--vide,0)*-1);width:var(--lp);touch-action:pan-y;cursor:grab}
+  .photo{position:absolute;right:calc(var(--bord)*-1 - var(--lp)*.221);top:calc(var(--lp)*var(--vide,0)*-1);width:var(--lp);touch-action:pan-y;cursor:grab}
   .photo:active{cursor:grabbing}
   .photo model-viewer{position:absolute;inset:0;width:100%;height:100%;background:transparent;pointer-events:none;opacity:0;--poster-color:transparent;--progress-bar-height:0px}
   .photo.en-vie model-viewer{opacity:1}.photo.en-vie img{visibility:hidden}
-  .tablee{--lp:344px}
+  .tablee{--lp:min(344px,88.3vw)}
   /* photos reprises de la carte imprimée : même côté, mêmes proportions que sur le papier (cotes prises sur un écran de 390) */
   .bande{position:relative;z-index:1;pointer-events:none;margin:0 calc(var(--bord)*-1);height:calc(var(--h)*var(--u))}
   .bande.haut{margin-bottom:4px;z-index:0}.bande.bas{margin-top:14px}.bande.dessus{margin-top:-14px}
@@ -65,8 +65,8 @@
   .flotte img{display:block;width:100%;height:auto;filter:drop-shadow(0 10px 12px rgba(0,0,0,.42))}
   .clair .flotte img{filter:none}
   .photo img,.photo canvas{display:block;width:100%;height:auto;-webkit-user-drag:none;user-select:none}
-  .touche{position:absolute;left:0;bottom:26px;width:112px;margin:0;font:400 14px/1.4 var(--corps);text-wrap:balance;pointer-events:none;transition:opacity .4s}
-  .geste-tour{position:absolute;right:calc(var(--bord)*-1 + 8px);bottom:-2px;width:232px;height:auto;overflow:visible;pointer-events:none;transition:opacity .4s;--l:1.5s}
+  .touche{position:absolute;left:0;bottom:26px;width:112px;margin:0;font:400 clamp(12px,3.6vw,14px)/1.4 var(--corps);text-wrap:balance;pointer-events:none;transition:opacity .4s}
+  .geste-tour{position:absolute;right:calc(var(--bord)*-1 + 8px);bottom:-2px;width:calc(var(--lp)*.674);height:auto;overflow:visible;pointer-events:none;transition:opacity .4s;--l:1.5s}
   .compris .touche,.compris .geste-tour{opacity:0}
 
   /* le cadre au pinceau, ouvert par le titre */
@@ -395,7 +395,7 @@ function ouvrir(f,direct){
   platActif=f; const mv=$('mv'), aff=$('affiche'), th=PlatVivant.BASE+(f.vif?f.vif.angle()%360:0), C=f.vif&&f.vif.cadre, copie=f.vif&&f.vif.copier(aff);
   const remplir=()=>{
     $('fNom').textContent=f.nom; $('fPrix').textContent=f.prix; $('fDesc').textContent=f.description; $('fDesc').classList.toggle('hide',!f.description);
-    $('ingr').hidden=true;
+    $('ingr').hidden=true; f.liste=f.liste||Ingredients.charger(f.id); f.liste.then((l)=>{ if(platActif===f) $('camera').textContent=l.length?'Mode caméra : le plat s’ouvre sur ta table':'Ça ne marche pas ? Essaie le mode caméra'; });
     if(f.usdz) mv.setAttribute('ios-src',f.usdz); else mv.removeAttribute('ios-src');
     aff.classList.remove('fini','hide'); mv.classList.remove('pret');
     if(!$('fiche').open) $('fiche').showModal();
@@ -413,7 +413,7 @@ function ouvrir(f,direct){
     if(platActif!==f) return;
     requestAnimationFrame(()=>requestAnimationFrame(()=>{ mv.classList.add('pret'); aff.classList.add('fini'); }));
     // le plat arrive sous le même angle que sur la carte, puis il s'ouvre
-    if(!f.scene) f.scene=Ingredients.fiche(mv,{id:f.id,description:f.description,desc:$('fDesc'),bouton:$('ingr'),...styleIngredients()});
+    if(!f.scene) f.scene=Ingredients.fiche(mv,{id:f.id,liste:f.liste,description:f.description,desc:$('fDesc'),bouton:$('ingr'),...styleIngredients()});
     f.scene.reprendre([th,PlatVivant.PHI,C&&C.d]);
   };
   if(mv.src===f.modele&&mv.loaded) pret(); else { fiches.forEach((x)=>{ if(x!==f&&x.scene){ x.scene.finir(); x.scene=null; } }); mv.addEventListener('load',pret,{once:true}); mv.src=f.modele; }
@@ -421,7 +421,7 @@ function ouvrir(f,direct){
 // les noms et les flèches prennent l'écriture et les couleurs de la carte
 function styleIngredients(){
   const t=resto.theme||{}, v=(n)=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
-  return {encre:t.texte||'#ffffff',police:v('--titre'),gras:t.titre_gras===false?400:800,espace:Math.min(.06,t.espace_titre??.02),capitales:t.capitales!==false,marges:{haut:62,bas:10,cote:16}};
+  return {encre:t.texte||'#ffffff',papier:t.fond||'#15161a',police:v('--titre'),gras:t.titre_gras===false?400:800,espace:Math.min(.06,t.espace_titre??.02),capitales:t.capitales!==false,marges:{haut:62,bas:10,cote:16}};
 }
 // en fermant, le plat retourne à sa place sur la carte, tourné comme on l’a laissé
 function fermer(){
