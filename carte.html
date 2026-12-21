@@ -64,12 +64,40 @@
   .bas .desc{margin:4px 0 14px}
   .table{display:block;width:100%;border:0;border-radius:999px;background:var(--accent);color:var(--fond);font:800 17px var(--corps);padding:15px}
   .camera{display:block;margin:10px auto 0;border:0;background:none;color:var(--doux);text-decoration:underline;font:15px var(--corps);padding:6px}
+  /* Style « ardoise » : fond d'ardoise, cadres tracés à la craie, titres espacés en capitales */
+  body.st-ardoise{background-color:var(--fond);background-image:var(--ardoise);background-size:600px 600px;background-attachment:scroll}
+  .st-ardoise .tete{padding-bottom:18px}
+  .st-ardoise h1{font-weight:800;font-size:clamp(30px,9vw,46px);letter-spacing:.14em;text-transform:uppercase;line-height:1.05;max-width:none}
+  .st-ardoise .accroche{font-size:15px}
+  .st-ardoise nav{background:color-mix(in srgb,var(--fond) 92%,transparent);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+  .st-ardoise nav a{font-weight:500;letter-spacing:.06em;text-transform:uppercase;font-size:13px;border-radius:2px;border-color:color-mix(in srgb,var(--texte) 45%,transparent)}
+  .st-ardoise nav a[aria-current]{background:var(--texte);border-color:var(--texte);color:var(--fond)}
+  .st-ardoise section{position:relative;margin:30px 22px 0;padding:0 0 14px}
+  .st-ardoise h2{display:inline-block;position:relative;z-index:1;color:var(--texte);font-size:22px;letter-spacing:.17em;text-transform:uppercase;margin:0 0 6px;line-height:1.2}
+  .st-ardoise .bord{position:absolute;left:0;right:0;bottom:0;border:2.2px solid var(--texte);opacity:.95;filter:url(#craie);pointer-events:none}
+  .st-ardoise .plat{padding:9px 18px;border-bottom:0;gap:2px 14px}
+  .st-ardoise .nom{font-weight:500;font-size:17px}
+  .st-ardoise .prix{font-weight:500}
+  .st-ardoise .points{border:0}
+  .st-ardoise .desc{font-size:13px;line-height:1.35}
+  .st-ardoise .vign{width:64px;height:64px;box-shadow:0 0 0 1.5px var(--texte)}
+  .st-ardoise .b3d{color:#111}
+  .st-ardoise .voir3d{font-size:13px;letter-spacing:.04em}
+  .st-ardoise dialog{background:var(--fond) var(--ardoise);background-size:600px 600px}
+  .st-ardoise .bas .ligne .nom{font-weight:800;letter-spacing:.06em;text-transform:uppercase;font-size:19px}
+  .st-ardoise .table{background:var(--texte);color:var(--fond);border-radius:4px;letter-spacing:.04em}
   .hide{display:none!important}
   a:focus-visible,button:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
   .err{padding:40px 22px}
 </style>
 </head>
 <body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><filter id="craie" x="-2%" y="-2%" width="104%" height="104%">
+  <feTurbulence type="fractalNoise" baseFrequency="0.8" numOctaves="2" seed="3" result="b"/>
+  <feDisplacementMap in="SourceGraphic" in2="b" scale="3" xChannelSelector="R" yChannelSelector="G" result="d"/>
+  <feTurbulence type="fractalNoise" baseFrequency="1.6" numOctaves="1" seed="8" result="g"/>
+  <feColorMatrix in="g" type="matrix" values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 -1.3 1.5" result="trous"/>
+  <feComposite in="d" in2="trous" operator="in"/></filter></svg>
 <header class="tete"><img class="logo hide" id="logo" alt=""><h1 id="nomResto">La carte</h1><p class="accroche" id="accroche"></p></header>
 <nav id="nav" aria-label="Rubriques de la carte"></nav>
 <main id="carte"></main>
@@ -106,12 +134,32 @@ function zellige(c){
   <path d='M0 0 L6 0 0 6Z M56 0 L50 0 56 6Z M0 56 L6 56 0 50Z M56 56 L50 56 56 50Z M28 0 V7 M28 49 V56 M0 28 H7 M49 28 H56'/></g></svg>`;
   return `url("data:image/svg+xml,${encodeURIComponent(s)}")`;
 }
+// Texture d'ardoise (grain + nuages) dessinée par le navigateur, sans image.
+function ardoise(c){
+  const s=`<svg xmlns='http://www.w3.org/2000/svg' width='600' height='600'><filter id='g'><feTurbulence type='fractalNoise' baseFrequency='0.75' numOctaves='3' stitchTiles='stitch'/>
+  <feColorMatrix values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 .09 0'/></filter><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.005 0.01' numOctaves='4' seed='5' stitchTiles='stitch'/>
+  <feColorMatrix values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 .16 -.03'/></filter>
+  <rect width='600' height='600' fill='${c}'/><rect width='600' height='600' filter='url(%23n)'/><rect width='600' height='600' filter='url(%23g)'/></svg>`;
+  return `url("data:image/svg+xml,${encodeURIComponent(s).replace(/%2523/g,'%23')}")`;
+}
+// Cadres à la craie : le trait du haut s'arrête au titre, comme sur une carte imprimée.
+function cadres(){
+  if(!document.body.classList.contains('st-ardoise')) return;
+  document.querySelectorAll('main section').forEach((sec)=>{
+    let b=sec.querySelector('.bord'); if(!b){ b=document.createElement('div'); b.className='bord'; sec.prepend(b); }
+    const h=sec.querySelector('h2'), hh=h.offsetHeight/2, hw=h.offsetWidth+12;
+    b.style.top=hh+'px';
+    b.style.clipPath=`polygon(${hw}px -4px,calc(100% + 4px) -4px,calc(100% + 4px) calc(100% + 4px),-4px calc(100% + 4px),-4px ${hh+8}px,${hw}px ${hh+8}px)`;
+  });
+}
+addEventListener('resize',cadres); document.fonts&&document.fonts.ready.then(cadres);
 function theme(t={}){
   const r=document.documentElement.style, m={fond:'--fond',surface:'--surface',texte:'--texte',doux:'--doux',accent:'--accent',scene:'--scene'};
   for(const k in m) if(t[k]) r.setProperty(m[k],t[k]);
   if(t.police_titre) r.setProperty('--titre',`"${t.police_titre}",system-ui,sans-serif`);
   if(t.police_texte) r.setProperty('--corps',`"${t.police_texte}",system-ui,sans-serif`);
   if(t.motif==='zellige') r.setProperty('--motif',zellige(t.accent||'#e8b84a'));
+  if(t.style==='ardoise'){ document.body.classList.add('st-ardoise'); r.setProperty('--ardoise',ardoise(t.fond||'#161718')); }
   if(t.fond_image) r.setProperty('--fond-img',`url("${encodeURI(t.fond_image)}")`);
   const mc=document.createElement('meta'); mc.name='theme-color'; mc.content=t.fond||'#13203a'; document.head.appendChild(mc);
 }
@@ -157,7 +205,7 @@ function vignette(el,p,photo){
     // la rubrique visible est mise en avant dans la barre du haut
     const liens=[...nav.querySelectorAll('a')];
     const io=new IntersectionObserver((ents)=>ents.forEach((en)=>{ if(en.isIntersecting){ liens.forEach(l=>l.toggleAttribute('aria-current',l.hash==='#'+en.target.id)); const l=liens.find(l=>l.hash==='#'+en.target.id); l&&l.scrollIntoView({inline:'center',block:'nearest'}); } }),{rootMargin:'-45% 0px -50% 0px'});
-    main.querySelectorAll('section').forEach(s=>io.observe(s));
+    main.querySelectorAll('section').forEach(s=>io.observe(s)); cadres();
   }catch(e){ document.body.innerHTML='<p class="err">Cette carte est introuvable.</p>'; }
 })();
 

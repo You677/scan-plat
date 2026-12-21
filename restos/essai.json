@@ -2,35 +2,52 @@
  "nom": "Carte d'essai",
  "accroche": "Touche un plat marqué 3D pour le voir de tous les côtés, puis sur ta table.",
  "theme": {
-  "fond": "#13203a",
-  "surface": "#1b2b4b",
-  "texte": "#f2e9d6",
-  "doux": "#a8b2c8",
-  "accent": "#e8b84a",
+  "style": "ardoise",
+  "fond": "#161718",
+  "surface": "#1f2022",
+  "texte": "#f4f4f2",
+  "doux": "#b5b5b3",
+  "accent": "#f2c94c",
   "scene": "#f4f1ec",
-  "police_titre": "Bricolage",
-  "police_texte": "Bricolage",
-  "motif": "zellige",
+  "police_titre": "Montserrat",
+  "police_texte": "Montserrat",
+  "motif": "",
   "fond_image": ""
  },
  "categories": [
   {
    "nom": "Plats",
    "plats": [
-    { "plat": "couscous-s9sf", "nom": "Couscous poulet", "description": "Semoule, poulet, pomme de terre, sauce tomate.", "prix": "14 €" },
-    { "nom": "Plat sans 3D (exemple)", "description": "Un plat sans scan reste affiché comme sur une carte normale.", "prix": "12 €" }
+    {
+     "plat": "couscous-s9sf",
+     "nom": "Couscous poulet",
+     "description": "Semoule, poulet, pomme de terre, sauce tomate.",
+     "prix": "14 €"
+    },
+    {
+     "nom": "Plat sans 3D (exemple)",
+     "description": "Un plat sans scan reste affiché comme sur une carte normale.",
+     "prix": "12 €"
+    }
    ]
   },
   {
    "nom": "Desserts",
    "plats": [
-    { "nom": "Dessert (exemple)", "description": "Remplace ce texte par le vrai dessert.", "prix": "5 €" }
+    {
+     "nom": "Dessert (exemple)",
+     "description": "Remplace ce texte par le vrai dessert.",
+     "prix": "5 €"
+    }
    ]
   },
   {
    "nom": "Boissons",
    "plats": [
-    { "nom": "Thé à la menthe (exemple)", "prix": "2,50 €" }
+    {
+     "nom": "Thé à la menthe (exemple)",
+     "prix": "2,50 €"
+    }
    ]
   }
  ]
