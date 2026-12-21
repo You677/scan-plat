@@ -107,16 +107,31 @@ let plat3d, soleil, taille = 1, scene, camera, renderer, ancre, viseur, place = 
 const canvas = $('c');
 
 
-// Le moteur place la surface (table / sol) sur le plan y = 0.
+// Hauteur de la table : le moteur suppose un « sol » en y = 0, qui peut être le vrai sol (le plat
+// paraît alors minuscule et flotte). On mesure donc la vraie surface visée avec les points repérés
+// sur la table, et on pose le plat à cette hauteur-là.
 const rayon = new THREE.Raycaster(), plan = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), pt = new THREE.Vector3();
+let hTable = null;
+function mesurerTable(x, y) {
+  const ys = [];
+  try {
+    for (const dx of [-0.08, 0, 0.08]) for (const dy of [-0.08, 0, 0.08]) {
+      const hs = window.XR8.XrController.hitTest(x + dx, y + dy, ['DETECTED_SURFACE', 'FEATURE_POINT']) || [];
+      for (const h of hs) if (h.position && h.position.y < camera.position.y - 0.1) ys.push(h.position.y);
+    }
+  } catch {}
+  if (ys.length < 3) return;
+  ys.sort((p, q) => p - q);
+  const m = ys[Math.floor(ys.length / 2)];
+  hTable = hTable === null ? m : hTable + (m - hTable) * 0.2;  // lissé, pour ne pas sauter
+}
 function toucheSurface(x, y) {
-  let hits = [];
-  try { hits = window.XR8.XrController.hitTest(x, y, ['DETECTED_SURFACE', 'ESTIMATED_SURFACE']) || []; } catch {}
-  if (hits.length) return hits[0];
+  mesurerTable(x, y);
+  plan.constant = -(hTable === null ? 0 : hTable);
   camera.updateMatrixWorld();
   rayon.setFromCamera({ x: x * 2 - 1, y: 1 - y * 2 }, camera);
   if (!rayon.ray.intersectPlane(plan, pt)) return null;
-  if (pt.distanceTo(camera.position) > 4) return null;  // trop loin : on vise l'horizon
+  if (pt.distanceTo(camera.position) > 3) return null;  // trop loin : on vise l'horizon
   return { position: { x: pt.x, y: pt.y, z: pt.z } };
 }
 function poser(p) {
@@ -131,7 +146,7 @@ function poser(p) {
 }
 
 function regler(t) {
-  taille = THREE.MathUtils.clamp(t, 0.4, 2.5);
+  taille = THREE.MathUtils.clamp(t, 0.25, 5);
   if (Math.abs(taille - 1) < 0.06) taille = 1;  // « aimant » sur la taille réelle
   ancre.scale.setScalar(taille);
   $('tailleTxt').textContent = taille === 1 ? 'Taille réelle' : 'Taille ×' + taille.toFixed(1).replace('.', ',');
