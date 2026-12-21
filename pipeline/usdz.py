@@ -31,7 +31,7 @@ mesh.CreateSubdivisionSchemeAttr(UsdGeom.Tokens.none)
 mesh.CreateExtentAttr([Gf.Vec3f(*V.min(0)), Gf.Vec3f(*V.max(0))])
 mt = UsdShade.Material.Define(st, '/Plat/Mat')
 sh = UsdShade.Shader.Define(st, '/Plat/Mat/Surface'); sh.CreateIdAttr('UsdPreviewSurface')
-sh.CreateInput('roughness', Sdf.ValueTypeNames.Float).Set(1.0)
+sh.CreateInput('roughness', Sdf.ValueTypeNames.Float).Set(0.85)
 sh.CreateInput('metallic', Sdf.ValueTypeNames.Float).Set(0.0)
 if tex:
     pv = UsdGeom.PrimvarsAPI(mesh).CreatePrimvar('st', Sdf.ValueTypeNames.TexCoord2fArray, UsdGeom.Tokens.vertex)
