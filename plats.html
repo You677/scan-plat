@@ -13,7 +13,7 @@
   .plat{display:grid;grid-template-columns:92px 1fr;gap:4px 14px;padding:16px 0;border-top:1px solid var(--ligne)}
   .vue{grid-row:span 2;width:92px;height:92px;border-radius:10px;background:var(--surface) center/cover no-repeat;display:grid;place-items:center;overflow:hidden}
   .vue img{width:100%;height:100%;object-fit:contain}
-  .nom{font:800 17px/1.25 "Montserrat",system-ui,sans-serif;margin:2px 0 0}
+  .nom{font:700 17px/1.25 "Figtree",system-ui,sans-serif;margin:2px 0 0}
   .st{font-size:14px;color:var(--doux)}
   .st.ok{color:var(--ok)}.st.ko{color:var(--ko)}
   .boutons{grid-column:1/-1;display:flex;gap:8px;margin-top:10px}
@@ -35,7 +35,7 @@
   <a class="bouton principal" href="./"><svg class="ico" aria-hidden="true"><use href="#i-scan"/></svg>Scanner un plat</a>
   <a class="bouton" href="carte-modif.html?r=essai"><svg class="ico" aria-hidden="true"><use href="#i-carte"/></svg>Ma carte</a>
 </div>
-<p class="sous">« Ma carte » regroupe tous les plats derrière un seul QR code.</p>
+<p class="sous">« Ma carte » regroupe tous les plats derrière un seul QR code.</p>
 <div id="liste">Chargement…</div>
 
 <dialog id="qrBox" aria-labelledby="qrNom">
@@ -51,7 +51,7 @@
   const L=document.getElementById('liste');
   let plats=[];
   try{plats=await (await fetch('plats/plats.json?'+Date.now(),{cache:'no-store'})).json();}catch{}
-  if(!plats.length){L.innerHTML='<p class="sous">Pas encore de plat. Commence par « Scanner un plat ».</p>';return;}
+  if(!plats.length){L.innerHTML='<p class="sous">Pas encore de plat. Commence par « Scanner un plat ».</p>';return;}
   L.innerHTML='';
   for(const p of plats.slice().reverse()){
     const url=SITE+'voir.html?p='+encodeURIComponent(p.id);
@@ -61,7 +61,7 @@
       <div class="boutons"><a class="bouton" target="_blank">Voir</a><button type="button">QR code</button><a class="bouton">Flèches</a></div>`;
     el.querySelector('.nom').textContent=p.nom+(p.prix?'  '+p.prix:'');
     el.querySelector('.st').textContent=st[1];
-    // aperçu : le plat détouré s'il existe, sinon une image du tour filmé
+    // aperçu : le plat détouré s’il existe, sinon une image du tour filmé
     const vue=el.querySelector('.vue');
     if(p.modele){ const im=new Image(); im.alt=''; im.onerror=()=>{ im.remove(); tour(vue,p); }; im.src='plats/vignettes/'+encodeURIComponent(p.id)+'.webp'; vue.appendChild(im); }
     else tour(vue,p);

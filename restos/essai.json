@@ -1,26 +1,25 @@
 {
- "nom": "Carte d'essai",
+ "nom": "Carte d’essai",
  "infos": "",
- "exemple": "Carte d'essai : à part le couscous poulet scanné, les plats, les prix et les textes sont des exemples à remplacer.",
+ "exemple": "Carte d’essai : seul le couscous poulet est un vrai plat scanné. Les autres plats, les prix et les textes sont des exemples à remplacer.",
  "theme": {
   "style": "ardoise",
-  "fond": "#1e1f21",
-  "texte": "#f2f1ee",
-  "doux": "#b9b8b4",
-  "accent": "#f4cf57",
-  "police_titre": "Montserrat",
-  "police_texte": "Montserrat",
+  "fond": "#15161a",
+  "texte": "#ffffff",
+  "doux": "#b9bac0",
+  "accent": "#ffed00",
+  "police_titre": "Figtree",
+  "police_texte": "Figtree",
   "fond_image": ""
  },
  "categories": [
   {
    "nom": "Couscous",
-   "note": "Tous nos couscous sont servis avec bouillon de légumes à part.",
    "plats": [
     {
      "plat": "couscous-s9sf",
      "nom": "Couscous poulet",
-     "description": "Semoule, cuisse de poulet, pomme de terre, sauce tomate",
+     "description": "Semoule, poulet, pomme de terre, sauce tomate",
      "prix": "14,00"
     },
     {
@@ -29,11 +28,36 @@
      "prix": "14,50"
     },
     {
+     "nom": "Couscous boulettes",
+     "description": "Semoule, boulettes de bœuf, pois chiches",
+     "prix": "14,50"
+    },
+    {
      "nom": "Couscous royal (3 viandes)",
      "description": "Poulet, merguez, agneau",
      "prix": "18,90"
+    },
+    {
+     "nom": "Couscous légumes",
+     "prix": "12,50"
     }
-   ]
+   ],
+   "supplement": {
+    "texte": "Supplément viande",
+    "prix": "+4€"
+   },
+   "note": "*Nos couscous sont servis avec un bouillon de légumes à part et une sauce au choix.",
+   "listes": [
+    {
+     "titre": "Accompagnement",
+     "items": ["Pois chiches", "Raisins secs", "Oignons confits", "Légumes grillés"]
+    },
+    {
+     "titre": "Nos sauces",
+     "items": ["Harissa maison", "Sauce tomate", "Sauce citron", "Sauce yaourt"]
+    }
+   ],
+   "mention": "*Tout supplément sauce +1€   *Tout accompagnement +2€"
   },
   {
    "nom": "Desserts",
@@ -43,13 +67,19 @@
      "prix": "5,50"
     },
     {
-     "nom": "Salade d'oranges à la cannelle",
+     "nom": "Salade d’oranges",
+     "description": "Oranges, cannelle, fleur d’oranger",
      "prix": "5,00"
+    },
+    {
+     "nom": "Crème caramel",
+     "prix": "4,90"
     }
    ]
   },
   {
    "nom": "Boissons",
+   "nom_petit": "chaudes",
    "plats": [
     {
      "nom": "Thé à la menthe",
@@ -57,8 +87,30 @@
      "prix": "4,00"
     },
     {
+     "nom": "Expresso",
+     "prix": "2,00"
+    },
+    {
+     "nom": "Café au lait",
+     "prix": "2,90"
+    }
+   ]
+  },
+  {
+   "nom": "Boissons",
+   "nom_petit": "fraîches",
+   "plats": [
+    {
+     "nom": "Citronnade maison",
+     "prix": "3,90"
+    },
+    {
      "nom": "Eau plate (50 cl)",
      "prix": "3,00"
+    },
+    {
+     "nom": "Jus d’orange",
+     "prix": "3,50"
     }
    ]
   }
