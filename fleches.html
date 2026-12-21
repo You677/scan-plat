@@ -2,112 +2,172 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Flèches des ingrédients</title>
-<script type="module" src="lib/model-viewer.min.js"></script>
 <link rel="stylesheet" href="lib/fonts/fonts.css?v=5">
-<script src="lib/etiquettes.js?v=5"></script>
-<link rel="stylesheet" href="lib/admin.css?v=5">
+<link rel="stylesheet" href="lib/admin.css?v=6">
+<script type="module" src="lib/model-viewer.min.js"></script>
+<script src="lib/ingredients.js?v=7"></script>
 <style>
-  .stage{position:relative;height:58vh;min-height:320px;background:#f4f1ec;border-radius:12px;overflow:hidden}
-  model-viewer{width:100%;height:100%;background:transparent}
-  .consigne{position:absolute;left:10px;right:10px;top:10px;text-align:center;font-size:14px;color:#1d1b18;background:rgba(255,255,255,.85);border-radius:8px;padding:8px 10px;pointer-events:none}
-  .ajout{display:flex;gap:8px;margin:12px 0}
-  .ajout input{flex:1;min-width:0}
+  /* le plat reste sous les yeux pendant qu’on règle : il colle en haut, les boutons collent en bas */
+  .stage{position:sticky;top:0;z-index:4;height:44vh;height:44svh;min-height:280px;margin:0 -18px;background:#1a1b20 url(lib/ardoise/ardoise.webp) 50% 0/390px;overflow:hidden;touch-action:none}
+  .stage.client{height:66vh;height:66svh}
+  model-viewer{position:absolute;inset:0;width:100%;height:100%;background:transparent;--poster-color:transparent;--progress-bar-color:var(--accent);--progress-bar-height:2px}
+  .consigne{position:absolute;z-index:3;left:18px;right:18px;top:12px;text-align:center;font-weight:700;font-size:16px;pointer-events:none;text-shadow:0 1px 8px #000,0 0 2px #000}
+  .rond{position:absolute;z-index:2;width:14px;height:14px;margin:-7px;border-radius:50%;background:var(--accent);border:2px solid #161718;pointer-events:none;left:0;top:0}
+  .rond.non{background:var(--ko)}
+  .rond.vif{background:none;border-color:var(--accent);animation:vif .8s cubic-bezier(.16,1,.3,1) infinite}
+  @keyframes vif{from{scale:.4;opacity:1}to{scale:3.4;opacity:0}}
+  .reglage{padding:18px 0 4px}
+  .reglage label:first-child{margin-top:0}
+  .mots{display:flex;flex-wrap:wrap;gap:2px 18px;margin:4px 0 0}
+  .mots button{min-height:44px;padding:0;background:none;color:var(--accent);font-weight:500;text-decoration:underline;text-underline-offset:4px;text-decoration-color:rgba(255,237,0,.4)}
+  .outils{display:grid;grid-template-columns:1fr 1fr auto;gap:8px;margin-top:14px}
+  .outils button{padding:0 10px}
+  .outils button[aria-pressed="true"]{background:var(--accent);color:#161616}
+  .carre{width:48px}
+  input[type=range]{padding:0;border:0;background:none;height:44px;accent-color:var(--accent)}
+  .etale{display:flex;align-items:center;gap:12px;min-height:48px;margin:6px 0 0;color:var(--texte);font-size:16px}
+  .etale input{width:22px;height:22px;flex:none;accent-color:var(--accent)}
   ul{list-style:none;padding:0;margin:14px 0}
-  li{display:grid;grid-template-columns:1fr auto;gap:8px 10px;align-items:center;border-top:1px solid var(--ligne);padding:12px 0}
-  li span{font:400 28px/1 "Main du chef","Caveat",cursive}
-  li input{grid-column:1/-1}
-  .enreg{width:100%}
+  li button{width:100%;justify-content:space-between;background:none;border-top:1px solid var(--ligne);border-radius:0;padding:0;min-height:54px;font-weight:700;font-size:17px;text-align:left}
+  li:last-child button{border-bottom:1px solid var(--ligne)}
+  li small{font-weight:400;font-size:14px;color:var(--doux)}
+  li .vide{color:var(--accent)}
+  .bas{position:sticky;bottom:0;z-index:4;margin:0 -18px;padding:16px 18px calc(env(safe-area-inset-bottom) + 12px);background:linear-gradient(transparent,var(--fond) 14px)}
+  .bas div{display:flex;gap:8px}.bas div[hidden]{display:none}
+  .bas button{flex:1}.bas .danger{flex:none}
+  .bas .msg{margin:0 0 10px;min-height:0}.bas .msg:empty{display:none}
 </style>
 </head>
 <body>
-<svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="i-retour" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol></svg>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="i-retour" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol><symbol id="i-annuler" viewBox="0 0 24 24"><path d="M9 7 4.5 11.5 9 16"/><path d="M5 11.5h9.5a5 5 0 0 1 0 10H12"/></symbol></svg>
 <a class="retour" href="plats.html"><svg class="ico"><use href="#i-retour"/></svg>Mes plats</a>
 <h1 id="titre">Flèches des ingrédients</h1>
-<p class="sous">Touche un ingrédient sur le plat, écris son nom, puis « Ajouter ». Glisse le doigt pour tourner le plat. Le petit mot s’affiche quand le client touche l’ingrédient.</p>
-<div class="stage">
-  <model-viewer id="mv" camera-controls touch-action="pan-y" interaction-prompt="none" camera-orbit="25deg 38deg 122%" max-camera-orbit="auto auto 140%"
-    tone-mapping="neutral" environment-image="neutral" shadow-intensity="2" shadow-softness="1" alt="Plat en 3D"></model-viewer>
-  <div class="consigne" id="consigne">Touche un ingrédient</div>
+<p class="sous">Touche un ingrédient dans le plat. Le site trouve son contour tout seul, tu lui donnes son nom, et le client le verra sortir du plat.</p>
+<div id="ancre"></div>
+<div class="stage" id="stage">
+  <model-viewer id="mv" camera-controls disable-tap touch-action="none" interaction-prompt="none" camera-orbit="25deg 40deg 104%" min-camera-orbit="auto 5deg 35%" max-camera-orbit="auto 80deg 130%"
+    tone-mapping="neutral" environment-image="neutral" shadow-intensity="2" shadow-softness="1" alt="Le plat en 3D"></model-viewer>
+  <div class="consigne" id="consigne" role="status">Le plat arrive…</div>
 </div>
-<form class="ajout hide" id="ajout">
-  <input id="nomIngr" maxlength="24" placeholder="Nom de l’ingrédient (ex. Poulet)" autocomplete="off" aria-label="Nom de l’ingrédient">
-  <button class="principal" type="submit">Ajouter</button>
-</form>
+<section class="reglage" id="reglage" hidden>
+  <label for="nom">Nom de l’ingrédient</label>
+  <input id="nom" maxlength="24" placeholder="Poulet" autocomplete="off">
+  <div class="mots" id="mots"></div>
+  <label for="taille">Taille de ce qui sort du plat</label>
+  <input id="taille" type="range" min="10" max="60" step="1">
+  <div class="outils">
+    <button type="button" id="plus" aria-pressed="false">Ajouter un bout</button>
+    <button type="button" id="moins" aria-pressed="false">Enlever un bout</button>
+    <button type="button" id="annuler" class="carre" aria-label="Annuler le dernier changement" disabled><svg class="ico"><use href="#i-annuler"/></svg></button>
+  </div>
+  <label class="etale"><input type="checkbox" id="etale">C’est étalé dans le plat (semoule, riz, sauce)</label>
+  <label for="detail">Petit mot du chef, facultatif</label>
+  <input id="detail" maxlength="60" placeholder="Mariné toute la nuit" autocomplete="off">
+</section>
 <ul id="liste"></ul>
-<button class="principal enreg" id="enreg" disabled>Enregistrer les flèches</button>
-<p class="msg" id="msg"></p>
+<div class="bas"><p class="msg" id="msg" role="status"></p>
+  <div id="un" hidden><button type="button" class="danger" id="retirer">Retirer</button><button type="button" class="principal" id="ok">C’est bon</button></div>
+  <div id="tous" hidden><button type="button" id="voir">Voir le résultat</button><button type="button" class="principal" id="enreg" disabled>Enregistrer</button></div>
+</div>
 <script>
-const API='https://api.github.com/repos/You677/scan-plat';
-const id=new URLSearchParams(location.search).get('p')||'';
-const mv=document.getElementById('mv'), msg=document.getElementById('msg');
-let liste=[], choix=null, modif=false;
-const f3=(v)=>[v.x,v.y,v.z].map(n=>(+n).toFixed(4)).join(' ');
+const API='https://api.github.com/repos/You677/scan-plat', $=(i)=>document.getElementById(i), id=new URLSearchParams(location.search).get('p')||'', mv=$('mv');
+let V=null, plat=null, liste=[], actif=-1, mode='', passe=[], modif=false, client=false, minuterie=0;
+const net=(p)=>p.map((x)=>+x.toFixed(4)), copie=(e)=>JSON.parse(JSON.stringify(e));
+const dire=(t,c='')=>{ $('msg').textContent=t; $('msg').className='msg '+c; }, consigne=(t)=>{ $('consigne').textContent=t; };
+const change=()=>{ modif=true; $('enreg').disabled=false; dire(''); };
 
-function dire(t,c=''){ msg.textContent=t; msg.className='msg '+c; }
-function dessiner(){
-  // le point choisi (pas encore nommé) est montré avec « ? »
-  Etiquettes.afficher(mv, choix?liste.concat([{nom:'?',pos:choix.pos,normal:choix.normal}]):liste, {anim:false,focus:false,marges:{haut:50,bas:8,cote:8}});
-  const L=document.getElementById('liste'); L.innerHTML='';
-  liste.forEach((e,i)=>{ const li=document.createElement('li'); li.innerHTML='<span></span><button type="button" class="danger">Retirer</button><input maxlength="60" placeholder="Petit mot du chef (facultatif)" autocomplete="off">';
-    li.querySelector('span').textContent=e.nom;
-    const d=li.querySelector('input'); d.value=e.detail||''; d.setAttribute('aria-label','Petit mot sur '+e.nom);
-    d.oninput=()=>{ if(d.value.trim()) e.detail=d.value.trim(); else delete e.detail; modif=true; document.getElementById('enreg').disabled=false; };
-    li.querySelector('button').onclick=()=>{ liste.splice(i,1); modif=true; dessiner(); };
-    L.appendChild(li); });
-  document.getElementById('enreg').disabled=!modif;
+// ---- points touchés, affichés sur le plat ----
+const ronds=[];
+function reperes(){
+  const e=actif>=0&&!client?liste[actif]:null, P=e?[...e.pts.map((p)=>[p,0]),...(e.moins||[]).map((p)=>[p,1])]:[];
+  while(ronds.length<P.length){ const d=document.createElement('div'); d.className='rond'; $('stage').append(d); ronds.push(d); }
+  ronds.forEach((d,i)=>{ d.hidden=i>=P.length||P.length<2; if(d.hidden) return; const s=P[i][1]?V.vue&&V.ecran(P[i][0]):V.repere(actif,P[i][0]); d.classList.toggle('non',!!P[i][1]); if(s) d.style.transform=`translate(${s[0].toFixed(1)}px,${s[1].toFixed(1)}px)`; });
 }
+function cherche(x,y){ const b=$('stage').getBoundingClientRect(), d=document.createElement('div'); d.className='rond vif'; d.style.left=x-b.left+'px'; d.style.top=y-b.top+'px'; $('stage').append(d); return ()=>d.remove(); }
+
+// ---- affichage ----
+function afficher(){
+  const e=liste[actif]; $('reglage').hidden=$('un').hidden=!e; $('liste').hidden=!!e; $('tous').hidden=!V||!!e;
+  if(e){
+    if(document.activeElement!==$('nom')) $('nom').value=e.nom; $('taille').value=Math.round(e.r*1000); $('etale').checked=!!e.etale; if(document.activeElement!==$('detail')) $('detail').value=e.detail||'';
+    $('plus').disabled=$('moins').disabled=!!e.etale; $('annuler').disabled=!passe.length; $('plus').setAttribute('aria-pressed',mode==='plus'); $('moins').setAttribute('aria-pressed',mode==='moins');
+    // les mots de la description du plat, prêts à toucher
+    const pris=new Set(liste.map((x)=>x.nom.toLowerCase())), M=(plat.description||'').split(/,|;|\set\s|\savec\s/).map((x)=>x.trim().replace(/[.\s]+$/,'')).filter((x)=>x&&x.length<=24&&!pris.has(x.toLowerCase())).map((x)=>x[0].toLocaleUpperCase('fr')+x.slice(1));
+    $('mots').replaceChildren(...M.slice(0,8).map((m)=>{ const b=document.createElement('button'); b.type='button'; b.textContent=m; b.onclick=()=>{ e.nom=$('nom').value=m; change(); afficher(); }; return b; })); $('mots').hidden=!M.length;
+  }
+  $('liste').replaceChildren(...liste.map((x,i)=>{ const li=document.createElement('li'), b=document.createElement('button'), n=document.createElement('span'), s=document.createElement('small'); b.type='button'; n.textContent=x.nom||'Donne-lui un nom'; if(!x.nom) n.className='vide'; s.textContent='Modifier'; b.append(n,s); b.onclick=()=>choisir(i); li.append(b); return li; }));
+  if(V&&!client) consigne(mode==='plus'?'Touche l’autre bout de l’ingrédient':mode==='moins'?'Touche ce qui doit rester dans le plat':e?'Voilà ce qui va sortir du plat':liste.length?'Touche un autre ingrédient':'Touche un ingrédient dans le plat');
+}
+const cadrer=(az,phi,r)=>{ mv.cameraTarget='auto auto auto'; mv.cameraOrbit=`${az}rad ${phi}deg ${r}%`; };
+const montrer=()=>$('ancre').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});
+function choisir(i){ actif=i; mode=''; passe=[]; V.editer(i); afficher(); if(i>=0) montrer(); }
+
+// ---- découpe ----
+async function recouper(anim){ // renvoie faux si une demande plus récente est partie entre-temps
+  const ok=await V.remplacer(liste); if(ok&&!client) V.editer(actif,!anim); return ok;
+}
+async function trouver(e){ // la meilleure taille autour des points touchés
+  const r=await Ingredients.calculer({...V.donnees(),fait:'proposer',zone:Ingredients.zone(e)}); e.r=r.r; if(r.note<.3&&e.pts.length<2){ e.etale=true; e.r=.022; } return r;
+}
+const memo=()=>{ passe.push(copie(liste[actif])); if(passe.length>30) passe.shift(); };
+let occupe=false;
+async function toucher(x,y){
+  if(!V||occupe) return; const h=mv.positionAndNormalFromPoint(x,y); if(!h){ consigne('Touche bien sur le plat'); return; }
+  const p=net([h.position.x,h.position.y,h.position.z]), fini=cherche(x,y); occupe=true;
+  try{
+    if(mode&&actif>=0){
+      memo(); const e=liste[actif]; if(mode==='moins') (e.moins=e.moins||[]).push(p); else { e.pts.push(p); await trouver(e); } mode=''; change(); await recouper(); afficher(); return;
+    }
+    const i=V.region(p); if(i>=0&&i!==actif){ if(actif>=0&&!liste[actif].nom){ const g=liste[i]; liste.splice(actif,1); actif=-1; await V.remplacer(liste); choisir(liste.indexOf(g)); } else choisir(i); return; }
+    if(i>=0) return; // déjà celui qu’on règle
+    if(liste.length>=8&&(actif<0||liste[actif].nom)){ consigne('Huit ingrédients au maximum'); return; }
+    consigne('Je cherche le contour…'); const e={nom:'',pts:[p],r:.03}; await trouver(e);
+    if(actif>=0&&!liste[actif].nom) liste[actif]=e; else { liste.push(e); actif=liste.length-1; } passe=[]; change(); await recouper(true); afficher(); montrer(); if($('mots').hidden) $('nom').focus({preventScroll:true});
+  }catch(err){ console.error(err); consigne('Raté, touche encore une fois'); }
+  finally{ fini(); occupe=false; }
+}
+let d0=null;
+mv.addEventListener('pointerdown',(e)=>{ d0=d0?null:{x:e.clientX,y:e.clientY,t:performance.now()}; }); mv.addEventListener('pointercancel',()=>{ d0=null; });
+mv.addEventListener('pointerup',(e)=>{ const a=d0; d0=null; if(a&&!client&&Math.hypot(e.clientX-a.x,e.clientY-a.y)<9&&performance.now()-a.t<500) toucher(e.clientX,e.clientY); });
+
+// ---- réglages ----
+$('nom').oninput=()=>{ liste[actif].nom=$('nom').value.trim(); change(); }; $('nom').onkeydown=(e)=>{ if(e.key==='Enter') $('ok').click(); };
+$('detail').oninput=()=>{ const e=liste[actif], t=$('detail').value.trim(); if(t) e.detail=t; else delete e.detail; change(); };
+$('taille').oninput=()=>{ const e=liste[actif]; if(!e.bouge){ memo(); e.bouge=true; } e.r=+$('taille').value/1000; change(); clearTimeout(minuterie); minuterie=setTimeout(()=>recouper(),90); }; $('taille').onchange=()=>{ delete liste[actif].bouge; afficher(); };
+$('etale').onchange=()=>{ memo(); const e=liste[actif]; if($('etale').checked){ e.etale=true; e.r=Math.min(e.r,.026); } else delete e.etale; change(); recouper(); afficher(); };
+for(const m of ['plus','moins']) $(m).onclick=()=>{ mode=mode===m?'':m; afficher(); };
+$('annuler').onclick=()=>{ const e=passe.pop(); if(!e) return; delete e.bouge; liste[actif]=e; mode=''; change(); recouper(); afficher(); };
+$('retirer').onclick=async()=>{ liste.splice(actif,1); actif=-1; mode=''; change(); await recouper(); afficher(); };
+$('ok').onclick=()=>{ if(!liste[actif].nom){ $('nom').focus(); consigne('Il lui faut un nom'); return; } choisir(-1); };
+$('voir').onclick=()=>{ client=!client; V.o.tactile=client; $('stage').classList.toggle('client',client); $('voir').textContent=client?'Revenir au réglage':'Voir le résultat'; V.remettre(); const a=mv.getCameraOrbit().theta;
+  if(client){ const y=mv.turntableRotation||0; cadrer(V.meilleurAngle(a-y,1.1)+y,63,103); V.ouvrir(); consigne(''); montrer(); } else { mv.resetTurntableRotation(0); cadrer(a,40,104); V.editer(-1); afficher(); } reperes(); };
+
+// ---- enregistrement sur le site, avec la clé déjà réglée sur ce téléphone ----
+$('enreg').onclick=async()=>{
+  const vide=liste.findIndex((e)=>!e.nom); if(vide>=0){ if(client) $('voir').click(); choisir(vide); $('nom').focus(); consigne('Il lui faut un nom'); return; }
+  const tok=localStorage.getItem('ghToken'); if(!tok){ dire('Ce téléphone n’a pas la clé du site. Ouvre « Réglage » sur la page Scanner, puis reviens ici.','ko'); return; }
+  const b=$('enreg'); b.disabled=true; dire('Enregistrement…');
+  const H={Authorization:'Bearer '+tok,Accept:'application/vnd.github+json'}, chemin='/contents/plats/etiquettes/'+encodeURIComponent(id)+'.json';
+  const propre=liste.map(({nom,pts,moins,r,etale,detail})=>({nom,pts:pts.map(net),...(moins&&moins.length?{moins:moins.map(net)}:{}),r:+r.toFixed(3),...(etale?{etale}:{}),...(detail?{detail}:{})}));
+  try{
+    let sha; const r0=await fetch(API+chemin+'?ref=main',{headers:H,cache:'no-store'}); if(r0.ok) sha=(await r0.json()).sha; else if(r0.status!==404) throw r0.status;
+    const txt='[\n'+propre.map((e)=>' '+JSON.stringify(e)).join(',\n')+'\n]\n';
+    const r=await fetch(API+chemin,{method:'PUT',headers:{...H,'Content-Type':'application/json'},body:JSON.stringify({message:'Flèches : '+id,content:btoa(unescape(encodeURIComponent(txt))),sha})});
+    if(!r.ok) throw r.status; modif=false; dire('Enregistré. Les clients verront les ingrédients sortir du plat dans une minute environ.','ok');
+  }catch(s){ b.disabled=false; dire(s===401||s===403?'La clé du site ne marche plus. Refais le « Réglage » sur la page Scanner.':'Pas enregistré, sans doute à cause du réseau. Réessaie.','ko'); }
+};
+addEventListener('beforeunload',(e)=>{ if(modif){ e.preventDefault(); e.returnValue=''; } });
 
 (async()=>{
   try{
-    const plats=await (await fetch('plats/plats.json?'+Date.now(),{cache:'no-store'})).json();
-    const p=plats.find(x=>x.id===id); if(!p||!p.modele) throw 0;
-    document.getElementById('titre').textContent='Flèches : '+p.nom;
-    mv.src=p.modele;
-    liste=await Etiquettes.charger(id);
-    mv.addEventListener('load',dessiner,{once:true});
-  }catch{ document.querySelector('.stage').innerHTML='<p style="color:#1d1b18;padding:20px">Ce plat n’a pas encore sa 3D. Reviens quand elle est prête.</p>'; }
+    plat=(await (await fetch('plats/plats.json?'+Date.now(),{cache:'no-store'})).json()).find((x)=>x.id===id); if(!plat||!plat.modele) throw 0;
+    $('titre').textContent='Flèches : '+plat.nom; const l=Ingredients.charger(id), pret=new Promise((ok,ko)=>{ mv.addEventListener('load',ok,{once:true}); mv.addEventListener('error',ko,{once:true}); }); mv.src=plat.modele;
+    liste=(await l).map((e)=>({...Ingredients.zone(e),nom:e.nom,...(e.detail?{detail:e.detail}:{})})); await pret;
+    const v=Ingredients.surViewer(mv,liste,{reglage:true,tactile:false,marges:{haut:20,bas:10,cote:16},image:()=>{ if(V) reperes(); }}); await v.preparer(); V=v; V.editer(-1); afficher();
+  }catch(e){ if(e) console.error(e); $('stage').innerHTML='<p style="padding:20px">Ce plat n’a pas encore sa 3D. Reviens quand elle est prête.</p>'; }
 })();
-
-// Un toucher court = choisir un point ; un glissé = tourner le plat.
-let d0=null;
-mv.addEventListener('pointerdown',(e)=>{ d0={x:e.clientX,y:e.clientY,t:Date.now()}; });
-mv.addEventListener('pointerup',(e)=>{
-  if(!d0) return; const court=Math.hypot(e.clientX-d0.x,e.clientY-d0.y)<8 && Date.now()-d0.t<500; d0=null;
-  if(!court) return;
-  const h=mv.positionAndNormalFromPoint(e.clientX,e.clientY);
-  if(!h){ document.getElementById('consigne').textContent='Touche bien sur le plat'; return; }
-  choix={pos:f3(h.position), normal:f3(h.normal)};
-  document.getElementById('consigne').textContent='Écris le nom en dessous';
-  document.getElementById('ajout').classList.remove('hide');
-  dessiner(); document.getElementById('nomIngr').focus();
-});
-document.getElementById('ajout').onsubmit=(e)=>{
-  e.preventDefault(); const n=document.getElementById('nomIngr').value.trim(); if(!n||!choix) return;
-  liste.push({nom:n,pos:choix.pos,normal:choix.normal}); choix=null; modif=true;
-  document.getElementById('nomIngr').value=''; document.getElementById('ajout').classList.add('hide');
-  document.getElementById('consigne').textContent='Touche un autre ingrédient'; dessiner(); dire('');
-};
-
-// Enregistrement sur le site (avec la clé déjà réglée sur ce téléphone).
-document.getElementById('enreg').onclick=async()=>{
-  const tok=localStorage.getItem('ghToken');
-  if(!tok){ dire('Ce téléphone n’a pas la clé du site. Ouvre « Réglage » sur la page Scanner, puis reviens ici.','ko'); return; }
-  const b=document.getElementById('enreg'); b.disabled=true; dire('Enregistrement…');
-  const H={Authorization:'Bearer '+tok,Accept:'application/vnd.github+json'};
-  const chemin='/contents/plats/etiquettes/'+encodeURIComponent(id)+'.json';
-  try{
-    let sha; const r0=await fetch(API+chemin+'?ref=main',{headers:H,cache:'no-store'});
-    if(r0.ok) sha=(await r0.json()).sha; else if(r0.status!==404) throw r0.status;
-    const txt=JSON.stringify(liste,null,1)+'\n';
-    const r=await fetch(API+chemin,{method:'PUT',headers:{...H,'Content-Type':'application/json'},
-      body:JSON.stringify({message:'Flèches : '+id,content:btoa(unescape(encodeURIComponent(txt))),sha})});
-    if(!r.ok) throw r.status;
-    modif=false; dire('Enregistré. Les clients verront les flèches dans une minute environ.','ok');
-  }catch(s){ b.disabled=false; dire(s===401||s===403?'La clé du site ne marche plus : refais le « Réglage ».':'Pas enregistré (réseau ?). Réessaie.','ko'); }
-};
-addEventListener('beforeunload',(e)=>{ if(modif){ e.preventDefault(); e.returnValue=''; } });
 </script>
 </body>
 </html>
