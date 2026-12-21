@@ -35,10 +35,11 @@
     const q=qrcode(0,'M'); q.addData(url); q.make(); const src=q.createDataURL(10,4);
     const st=p.modele?['ok','Prêt : 3D et « Voir sur ma table »']:p.statut==='echec'?['ko','La 3D a échoué : refais un scan, plus lent et plus éclairé']:['','En cours : la 3D arrive (20 à 30 min)'];
     const el=document.createElement('div'); el.className='plat';
-    el.innerHTML=`<div class="qr"><img alt="QR code"></div><div><div class="nom"></div><div class="st ${st[0]}"></div><div class="liens"><a target="_blank">Voir</a><a>QR à imprimer</a></div></div>`;
+    el.innerHTML=`<div class="qr"><img alt="QR code"></div><div><div class="nom"></div><div class="st ${st[0]}"></div><div class="liens"><a target="_blank">Voir</a><a>QR à imprimer</a><a class="fl">Flèches</a></div></div>`;
     el.querySelector('img').src=src; el.querySelector('.nom').textContent=p.nom+(p.prix?' · '+p.prix:'');
     el.querySelector('.st').textContent=st[1];
     const [voir,dl]=el.querySelectorAll('.liens a'); voir.href=url; dl.href=src; dl.download='qr-'+p.id+'.png';
+    const fl=el.querySelector('.fl'); if(p.modele) fl.href='fleches.html?p='+encodeURIComponent(p.id); else fl.remove();
     L.appendChild(el);
   }
 })();
