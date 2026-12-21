@@ -7,6 +7,8 @@ Usage : rebake.py entree.glb [sortie.glb] [taille_texture]"""
 import io, sys
 import numpy as np
 import trimesh, xatlas
+import os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from brillance import texture_gltf
 from PIL import Image, ImageDraw
 from scipy import ndimage
 from scipy.spatial import ConvexHull
@@ -135,7 +137,7 @@ out[py - r:py + r + 1, px - r:px + r + 1] = coul_mur
 uv_mur = np.array([(px + 0.5) / S, 1 - (py + 0.5) / S])
 img = Image.fromarray(np.clip(out, 0, 255).astype(np.uint8))
 
-mat = trimesh.visual.material.PBRMaterial(baseColorTexture=img, metallicFactor=0.0, roughnessFactor=0.85, doubleSided=True)
+mat = trimesh.visual.material.PBRMaterial(baseColorTexture=img, metallicRoughnessTexture=texture_gltf(img), metallicFactor=0.0, roughnessFactor=1.0, doubleSided=True)
 mv_ = np.unique(Fm); mm = -np.ones(len(V), np.int64); mm[mv_] = np.arange(len(mv_)) + len(vmap)
 Vout = np.concatenate([V[vmap], V[mv_]]); Fout = np.concatenate([Fn, mm[Fm]])
 UVout = np.concatenate([uvn, np.tile(uv_mur, (len(mv_), 1))])
