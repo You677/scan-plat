@@ -5,6 +5,8 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Voir le plat</title>
 <script type="module" src="lib/model-viewer.min.js"></script>
+<link rel="stylesheet" href="lib/fonts/fonts.css">
+<script src="lib/etiquettes.js"></script>
 <style>
   html,body{margin:0;min-height:100%;background:#f4f1ec;font-family:system-ui,-apple-system,sans-serif;color:#1d1b18}
   header{padding:16px 18px 6px}
@@ -31,6 +33,8 @@
   .gyro{border:0;border-radius:22px;background:#fff;color:#1d1b18;font-size:15px;font-weight:600;padding:11px 18px;margin-top:10px;box-shadow:0 2px 10px #0002}
   .gyro.on{background:#1d1b18;color:#fff}
   .err{padding:30px 18px}
+  .ingr{position:absolute;top:10px;right:12px;border:0;border-radius:18px;background:#fff;color:#1d1b18;font:600 14px system-ui,sans-serif;padding:8px 14px;box-shadow:0 2px 10px #0002}
+  .ingr[aria-pressed="false"]{opacity:.7}
 </style>
 </head>
 <body>
@@ -41,6 +45,7 @@
     ar ar-modes="webxr scene-viewer quick-look" ar-placement="floor" ar-scale="auto" alt="Plat en 3D">
     <div slot="ar-button" style="display:none"></div>
   </model-viewer>
+  <button id="ingr" class="ingr hide" aria-pressed="true">Ingrédients</button>
   <button id="arBtn" class="ar hide">📱 Voir sur ma table</button>
   <canvas id="tour" class="hide"></canvas>
   <div id="bientot" class="bientot hide"><div id="pctTxt">3D en préparation…</div><div class="barre"><i id="pctBar"></i></div></div>
@@ -67,6 +72,10 @@
     if(p.modele){
       const mv=document.getElementById('mv'); if(p.usdz) mv.setAttribute('ios-src',p.usdz); mv.src=p.modele; mv.classList.remove('hide');
       document.getElementById('arBtn').classList.remove('hide'); document.getElementById('camSimple').classList.remove('hide');
+      // flèches sur les ingrédients, tracées une fois le plat affiché
+      Etiquettes.charger(p.id).then((l)=>{ if(!l.length) return; const go=()=>{ Etiquettes.afficher(mv,l); const b=document.getElementById('ingr'); b.classList.remove('hide');
+        b.onclick=()=>{ const on=b.getAttribute('aria-pressed')!=='true'; b.setAttribute('aria-pressed',on); Etiquettes.masquer(mv,!on); }; };
+        mv.loaded?go():mv.addEventListener('load',go,{once:true}); });
       document.getElementById('aide').textContent="Fais glisser avec le doigt pour tourner autour. « Voir sur ma table » pose le plat en vraie taille sur ta table : allume bien la pièce, vise la table et bouge doucement le téléphone quelques secondes.";
     } else if(p.tour){ tour(p.tour,p.tourN||24,p.tourCols||6); document.getElementById('bientot').classList.remove('hide'); suivi(p); }
   }catch(e){document.body.innerHTML='<div class="err">Ce plat est introuvable.</div>';}
