@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ma carte</title>
+<script src="lib/qrcode.js"></script>
+<style>
+  body{margin:0;background:#000;color:#fff;font:16px/1.4 system-ui,-apple-system,sans-serif;padding:16px 16px 60px;max-width:640px;margin:auto}
+  a{color:#34c759}
+  h1{font-size:26px;margin:8px 0 4px}
+  h2{font-size:19px;margin:26px 0 10px}
+  .sous{color:#aaa;font-size:14px;margin:0}
+  label{display:block;font-size:14px;color:#aaa;margin:10px 0 4px}
+  input,select,textarea{font:inherit;width:100%;box-sizing:border-box;padding:11px 12px;border-radius:10px;border:1px solid #444;background:#111;color:#fff}
+  textarea{min-height:44px;resize:vertical}
+  .couleurs{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px}
+  .couleurs label{display:flex;align-items:center;gap:10px;margin:0;color:#ddd;background:#111;border-radius:10px;padding:8px 10px}
+  .couleurs input{width:40px;height:32px;padding:0;border:0;background:none;flex:none}
+  .rub{background:#111;border-radius:16px;padding:12px;margin-bottom:14px}
+  .rub>.haut{display:flex;gap:8px}
+  .item{border-top:1px solid #222;padding-top:10px;margin-top:10px;display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .item .large{grid-column:1/-1}
+  button{font:600 15px system-ui,-apple-system,sans-serif;border:0;border-radius:10px;padding:11px 14px;cursor:pointer}
+  .vert{background:#34c759;color:#000}
+  .gris{background:#222;color:#fff}
+  .rouge{background:#2a1515;color:#ff8a80}
+  .barre{position:sticky;bottom:0;background:#000;padding:12px 0;display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+  .msg{font-size:14px;color:#aaa;min-height:1.4em}
+  .msg.ok{color:#34c759}.msg.ko{color:#ff8a80}
+  .qr{display:flex;gap:14px;align-items:center;background:#111;border-radius:16px;padding:12px}
+  .qr .img{background:#fff;border-radius:10px;padding:6px;line-height:0}
+  .qr img{width:120px;height:120px;image-rendering:pixelated}
+  button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid #34c759;outline-offset:2px}
+</style>
+</head>
+<body>
+<p><a href="plats.html">← Mes plats</a></p>
+<h1>Ma carte</h1>
+<p class="sous">Un seul QR pour tout le restaurant. Range tes plats par rubrique, choisis les couleurs, puis « Enregistrer ».</p>
+
+<h2>Le QR de la carte</h2>
+<div class="qr"><div class="img"><img id="qrImg" alt="QR code de la carte"></div>
+  <div><a id="voir" target="_blank">Voir la carte</a><br><a id="qrDl">Télécharger le QR à imprimer</a></div></div>
+
+<h2>Le restaurant</h2>
+<label for="nom">Nom</label><input id="nom" maxlength="40">
+<label for="accroche">Phrase d'accueil</label><textarea id="accroche" maxlength="140"></textarea>
+<label for="logo">Logo (adresse d'une image, facultatif)</label><input id="logo" placeholder="https://…">
+
+<h2>Couleurs</h2>
+<div class="couleurs" id="couleurs"></div>
+<label for="motif">Motif en haut de la carte</label>
+<select id="motif"><option value="zellige">Zellige (étoiles)</option><option value="">Aucun</option></select>
+<label for="fondImg">Image de fond (adresse, facultatif)</label><input id="fondImg" placeholder="https://…">
+
+<h2>Rubriques et plats</h2>
+<div id="rubs"></div>
+<button class="gris" id="addRub" type="button">+ Ajouter une rubrique</button>
+
+<div class="barre"><button class="vert" id="enreg" type="button">Enregistrer la carte</button><span class="msg" id="msg"></span></div>
+
+<script>
+const API='https://api.github.com/repos/You677/scan-plat', SITE='https://you677.github.io/scan-plat/';
+const R=new URLSearchParams(location.search).get('r')||'essai';
+const $=(i)=>document.getElementById(i);
+const COUL=[['fond','Fond'],['surface','Cartes'],['texte','Texte'],['doux','Texte doux'],['accent','Accent']];
+let resto={nom:'',accroche:'',theme:{},categories:[]}, plats=[], modif=false;
+const dire=(t,c='')=>{ $('msg').textContent=t; $('msg').className='msg '+c; };
+const touche=()=>{ modif=true; dire(''); };
+
+// QR de la carte
+const url=SITE+'carte.html?r='+encodeURIComponent(R);
+const q=qrcode(0,'M'); q.addData(url); q.make(); const src=q.createDataURL(10,4);
+$('qrImg').src=src; $('qrDl').href=src; $('qrDl').download='qr-carte-'+R+'.png'; $('voir').href=url;
+
+function champ(tag,val,ph,on){ const el=document.createElement(tag); el.value=val||''; if(ph) el.placeholder=ph; el.oninput=()=>{on(el.value);touche();}; return el; }
+function dessiner(){
+  const C=$('couleurs'); C.innerHTML='';
+  COUL.forEach(([k,lib])=>{ const l=document.createElement('label'); const i=document.createElement('input'); i.type='color'; i.value=resto.theme[k]||'#888888';
+    i.oninput=()=>{resto.theme[k]=i.value;touche();}; l.append(i,lib); C.appendChild(l); });
+  const W=$('rubs'); W.innerHTML='';
+  resto.categories.forEach((c,ci)=>{
+    const r=document.createElement('div'); r.className='rub';
+    const haut=document.createElement('div'); haut.className='haut';
+    const nom=champ('input',c.nom,'Nom de la rubrique',(v)=>c.nom=v); nom.setAttribute('aria-label','Nom de la rubrique');
+    const del=document.createElement('button'); del.type='button'; del.className='rouge'; del.textContent='Retirer';
+    del.onclick=()=>{ if(c.plats.length&&!confirm('Retirer la rubrique « '+c.nom+' » et ses plats ?')) return; resto.categories.splice(ci,1); touche(); dessiner(); };
+    haut.append(nom,del); r.appendChild(haut);
+    c.plats.forEach((e,ei)=>{
+      const it=document.createElement('div'); it.className='item';
+      const sel=document.createElement('select'); sel.className='large'; sel.setAttribute('aria-label','Plat scanné en 3D');
+      sel.innerHTML='<option value="">Sans 3D</option>'; plats.filter(p=>p.modele).forEach(p=>{ const o=document.createElement('option'); o.value=p.id; o.textContent='3D : '+p.nom; sel.appendChild(o); });
+      sel.value=e.plat||''; sel.onchange=()=>{ if(sel.value) e.plat=sel.value; else delete e.plat; touche(); };
+      const n=champ('input',e.nom,'Nom du plat',(v)=>e.nom=v); n.setAttribute('aria-label','Nom du plat');
+      const pr=champ('input',e.prix,'Prix (ex. 14 €)',(v)=>e.prix=v); pr.setAttribute('aria-label','Prix');
+      const d=champ('textarea',e.description,'Description (facultatif)',(v)=>e.description=v); d.className='large'; d.setAttribute('aria-label','Description');
+      const x=document.createElement('button'); x.type='button'; x.className='rouge large'; x.textContent='Retirer ce plat';
+      x.onclick=()=>{ c.plats.splice(ei,1); touche(); dessiner(); };
+      it.append(sel,n,pr,d,x); r.appendChild(it);
+    });
+    const add=document.createElement('button'); add.type='button'; add.className='gris'; add.style.marginTop='10px'; add.textContent='+ Ajouter un plat';
+    add.onclick=()=>{ c.plats.push({nom:'',prix:''}); touche(); dessiner(); }; r.appendChild(add);
+    W.appendChild(r);
+  });
+}
+$('addRub').onclick=()=>{ resto.categories.push({nom:'',plats:[]}); touche(); dessiner(); };
+[['nom','nom'],['accroche','accroche'],['logo','logo']].forEach(([i,k])=>$(i).oninput=()=>{resto[k]=$(i).value;touche();});
+$('motif').onchange=()=>{resto.theme.motif=$('motif').value;touche();};
+$('fondImg').oninput=()=>{resto.theme.fond_image=$('fondImg').value;touche();};
+
+(async()=>{
+  try{ resto=await (await fetch('restos/'+encodeURIComponent(R)+'.json?'+Date.now(),{cache:'no-store'})).json(); }catch{}
+  try{ plats=await (await fetch('plats/plats.json?'+Date.now(),{cache:'no-store'})).json(); }catch{}
+  resto.theme=resto.theme||{}; resto.categories=resto.categories||[];
+  $('nom').value=resto.nom||''; $('accroche').value=resto.accroche||''; $('logo').value=resto.logo||'';
+  $('motif').value=resto.theme.motif||''; $('fondImg').value=resto.theme.fond_image||'';
+  dessiner();
+})();
+
+$('enreg').onclick=async()=>{
+  const tok=localStorage.getItem('ghToken');
+  if(!tok){ dire('Ce téléphone n’a pas la clé du site. Ouvre « Réglage » sur la page Scanner, puis reviens.','ko'); return; }
+  const b=$('enreg'); b.disabled=true; dire('Enregistrement…');
+  const H={Authorization:'Bearer '+tok,Accept:'application/vnd.github+json'};
+  const chemin='/contents/restos/'+encodeURIComponent(R)+'.json';
+  // on n'enregistre pas les lignes vides
+  const propre=JSON.parse(JSON.stringify(resto)); propre.categories=propre.categories.filter(c=>c.nom||c.plats.length).map(c=>({...c,plats:c.plats.filter(e=>e.nom||e.plat)}));
+  try{
+    let sha; const r0=await fetch(API+chemin+'?ref=main',{headers:H,cache:'no-store'});
+    if(r0.ok) sha=(await r0.json()).sha; else if(r0.status!==404) throw r0.status;
+    const txt=JSON.stringify(propre,null,1)+'\n';
+    const r=await fetch(API+chemin,{method:'PUT',headers:{...H,'Content-Type':'application/json'},body:JSON.stringify({message:'Carte : '+R,content:btoa(unescape(encodeURIComponent(txt))),sha})});
+    if(!r.ok) throw r.status;
+    modif=false; dire('Enregistré. La carte est à jour dans une minute environ.','ok');
+  }catch(s){ dire(s===401||s===403?'La clé du site ne marche plus : refais le « Réglage ».':'Pas enregistré (réseau ?). Réessaie.','ko'); }
+  b.disabled=false;
+};
+addEventListener('beforeunload',(e)=>{ if(modif){ e.preventDefault(); e.returnValue=''; } });
+</script>
+</body>
+</html>
