@@ -1,5 +1,5 @@
 """Matières compatibles avec « Voir sur ma table » sur iPhone (Quick Look) :
-pas de KHR_materials_unlit, couleur de base 1, légèrement brillant, non métallique."""
+pas de KHR_materials_unlit, couleur de base 1, presque mat, non métallique."""
 import json, struct, sys
 src, dst = sys.argv[1], sys.argv[2] if len(sys.argv) > 2 else sys.argv[1]
 b = open(src, 'rb').read()
@@ -9,7 +9,7 @@ for m in j.get('materials', []):
     (m.get('extensions') or {}).pop('KHR_materials_unlit', None)
     if 'extensions' in m and not m['extensions']: del m['extensions']
     pbr = m.setdefault('pbrMetallicRoughness', {})
-    pbr['baseColorFactor'] = [1, 1, 1, 1]; pbr['metallicFactor'] = 0; pbr['roughnessFactor'] = 0.55  # léger brillant (sauce, céramique)
+    pbr['baseColorFactor'] = [1, 1, 1, 1]; pbr['metallicFactor'] = 0; pbr['roughnessFactor'] = 0.85  # mat comme un vrai plat (trop brillant = effet plastique)
     m['doubleSided'] = True
 for k in ('extensionsUsed', 'extensionsRequired'):
     if k in j:
