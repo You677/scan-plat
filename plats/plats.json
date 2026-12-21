@@ -23,8 +23,8 @@
  {
   "id": "couscous-s9sf",
   "nom": "Couscous",
-  "description": "C",
-  "prix": "A",
+  "description": "Semoule, poulet, pomme de terre, sauce tomate",
+  "prix": "",
   "taille": 25,
   "images": "scans/couscous-s9sf",
   "tour": "tours/couscous-s9sf.jpg",

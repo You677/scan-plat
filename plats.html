@@ -3,25 +3,47 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#161718">
 <title>Mes plats</title>
+<link rel="stylesheet" href="lib/fonts/fonts.css">
+<link rel="stylesheet" href="lib/admin.css">
 <style>
-  body{margin:0;background:#000;color:#fff;font:16px/1.4 system-ui,-apple-system,sans-serif;padding:20px 16px 40px}
-  h1{font-size:26px;margin:6px 0 16px}
-  a{color:#34c759}
-  .plat{display:flex;gap:14px;align-items:center;background:#111;border-radius:16px;padding:12px;margin-bottom:12px}
-  .qr{background:#fff;border-radius:10px;padding:6px;line-height:0;flex:none}
-  .qr img{width:96px;height:96px;image-rendering:pixelated}
-  .nom{font-weight:700;font-size:17px}
-  .st{font-size:13px;color:#aaa;margin:2px 0 6px}
-  .ok{color:#34c759}.ko{color:#ff8a80}
-  .liens a{margin-right:12px;font-size:14px}
+  .actions{display:flex;gap:10px;flex-wrap:wrap;margin:4px 0 8px}
+  .actions .bouton{flex:1 1 auto;white-space:nowrap}
+  .plat{display:grid;grid-template-columns:92px 1fr;gap:4px 14px;padding:16px 0;border-top:1px solid var(--ligne)}
+  .vue{grid-row:span 2;width:92px;height:92px;border-radius:10px;background:var(--surface) center/cover no-repeat;display:grid;place-items:center;overflow:hidden}
+  .vue img{width:100%;height:100%;object-fit:contain}
+  .nom{font:800 17px/1.25 "Montserrat",system-ui,sans-serif;margin:2px 0 0}
+  .st{font-size:14px;color:var(--doux)}
+  .st.ok{color:var(--ok)}.st.ko{color:var(--ko)}
+  .boutons{grid-column:1/-1;display:flex;gap:8px;margin-top:10px}
+  .boutons .bouton{flex:1;padding:0 10px;font-size:14px}
+  dialog{border:0;border-radius:14px;padding:22px;background:var(--surface);color:var(--texte);width:min(92vw,360px);text-align:center}
+  dialog::backdrop{background:rgba(0,0,0,.6)}
+  dialog .qr{background:#fff;border-radius:10px;padding:10px;line-height:0;margin:12px auto 16px;width:max-content}
+  dialog .qr img{width:220px;height:220px;image-rendering:pixelated}
+  dialog .boutons{margin:0}
 </style>
 </head>
 <body>
-<p><a href="./">← Scanner un plat</a></p>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-scan" viewBox="0 0 24 24"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3"/><circle cx="12" cy="12" r="3.5"/></symbol>
+  <symbol id="i-carte" viewBox="0 0 24 24"><path d="M6 3h12v18H6z"/><path d="M9 8h6M9 12h6M9 16h4"/></symbol>
+</svg>
 <h1>Mes plats</h1>
-<p><a href="carte-modif.html?r=essai">Ma carte : un seul QR pour tous les plats</a></p>
+<div class="actions">
+  <a class="bouton principal" href="./"><svg class="ico" aria-hidden="true"><use href="#i-scan"/></svg>Scanner un plat</a>
+  <a class="bouton" href="carte-modif.html?r=essai"><svg class="ico" aria-hidden="true"><use href="#i-carte"/></svg>Ma carte</a>
+</div>
+<p class="sous">« Ma carte » regroupe tous les plats derrière un seul QR code.</p>
 <div id="liste">Chargement…</div>
+
+<dialog id="qrBox" aria-labelledby="qrNom">
+  <div class="nom" id="qrNom"></div>
+  <div class="qr"><img id="qrImg" alt="QR code du plat"></div>
+  <div class="boutons"><a class="bouton principal" id="qrDl">Télécharger</a><button type="button" id="qrFermer">Fermer</button></div>
+</dialog>
+
 <script src="lib/qrcode.js"></script>
 <script>
 (async()=>{
@@ -29,21 +51,32 @@
   const L=document.getElementById('liste');
   let plats=[];
   try{plats=await (await fetch('plats/plats.json?'+Date.now(),{cache:'no-store'})).json();}catch{}
-  if(!plats.length){L.textContent="Aucun plat pour l'instant.";return;}
+  if(!plats.length){L.innerHTML='<p class="sous">Pas encore de plat. Commence par « Scanner un plat ».</p>';return;}
   L.innerHTML='';
   for(const p of plats.slice().reverse()){
     const url=SITE+'voir.html?p='+encodeURIComponent(p.id);
-    const q=qrcode(0,'M'); q.addData(url); q.make(); const src=q.createDataURL(10,4);
-    const st=p.modele?['ok','Prêt : 3D et « Voir sur ma table »']:p.statut==='echec'?['ko','La 3D a échoué : refais un scan, plus lent et plus éclairé']:['','En cours : la 3D arrive (20 à 30 min)'];
-    const el=document.createElement('div'); el.className='plat';
-    el.innerHTML=`<div class="qr"><img alt="QR code"></div><div><div class="nom"></div><div class="st ${st[0]}"></div><div class="liens"><a target="_blank">Voir</a><a>QR à imprimer</a><a class="fl">Flèches</a></div></div>`;
-    el.querySelector('img').src=src; el.querySelector('.nom').textContent=p.nom+(p.prix?' · '+p.prix:'');
+    const st=p.modele?['ok','3D prête']:p.statut==='echec'?['ko','La 3D a échoué. Refais le scan, plus lentement et avec plus de lumière.']:['','3D en calcul (environ 40 min)'];
+    const el=document.createElement('article'); el.className='plat';
+    el.innerHTML=`<div class="vue"></div><div class="nom"></div><div class="st ${st[0]}"></div>
+      <div class="boutons"><a class="bouton" target="_blank">Voir</a><button type="button">QR code</button><a class="bouton">Flèches</a></div>`;
+    el.querySelector('.nom').textContent=p.nom+(p.prix?'  '+p.prix:'');
     el.querySelector('.st').textContent=st[1];
-    const [voir,dl]=el.querySelectorAll('.liens a'); voir.href=url; dl.href=src; dl.download='qr-'+p.id+'.png';
-    const fl=el.querySelector('.fl'); if(p.modele) fl.href='fleches.html?p='+encodeURIComponent(p.id); else fl.remove();
+    // aperçu : le plat détouré s'il existe, sinon une image du tour filmé
+    const vue=el.querySelector('.vue');
+    if(p.modele){ const im=new Image(); im.alt=''; im.onerror=()=>{ im.remove(); tour(vue,p); }; im.src='plats/vignettes/'+encodeURIComponent(p.id)+'.webp'; vue.appendChild(im); }
+    else tour(vue,p);
+    const [voir,qr,fl]=el.querySelectorAll('.boutons > *');
+    voir.href=url;
+    qr.onclick=()=>{ const q=qrcode(0,'M'); q.addData(url); q.make(); const src=q.createDataURL(10,4);
+      document.getElementById('qrNom').textContent=p.nom; document.getElementById('qrImg').src=src;
+      const dl=document.getElementById('qrDl'); dl.href=src; dl.download='qr-'+p.id+'.png'; document.getElementById('qrBox').showModal(); };
+    if(p.modele) fl.href='fleches.html?p='+encodeURIComponent(p.id); else fl.remove();
     L.appendChild(el);
   }
 })();
+function tour(el,p){ if(!p.tour) return; const n=p.tourN||24, c=p.tourCols||6, r=Math.ceil(n/c);
+  el.style.backgroundImage=`url("${p.tour}")`; el.style.backgroundSize=`${c*100}% ${r*100}%`; el.style.backgroundPosition='0 0'; }
+document.getElementById('qrFermer').onclick=()=>document.getElementById('qrBox').close();
 </script>
 </body>
 </html>

@@ -6,38 +6,48 @@
 <title>Voir le plat</title>
 <script type="module" src="lib/model-viewer.min.js"></script>
 <link rel="stylesheet" href="lib/fonts/fonts.css">
+<meta name="theme-color" content="#f4f1ec">
 <script src="lib/etiquettes.js"></script>
 <style>
   html,body{margin:0;min-height:100%;background:#f4f1ec;font-family:system-ui,-apple-system,sans-serif;color:#1d1b18}
   header{padding:16px 18px 6px}
-  h1{margin:0;font-size:22px}
+  h1{margin:0;font:800 22px/1.2 "Montserrat",system-ui,sans-serif;letter-spacing:-.01em;display:flex;justify-content:space-between;gap:12px;align-items:baseline}
+  h1 .prix{font:600 17px system-ui,sans-serif;white-space:nowrap}
   p{margin:4px 0 0;color:#5c564d;font-size:15px}
   .prix{font-weight:700;color:#1d1b18}
   .stage{position:relative;width:100%;height:66vh}
   model-viewer{width:100%;height:100%;background:transparent}
   #tour{width:100%;height:100%;display:block;touch-action:pan-y;cursor:grab}
-  .ar{position:absolute;left:50%;bottom:18px;transform:translateX(-50%);border:0;border-radius:30px;
-      background:#1d1b18;color:#fff;font-size:17px;font-weight:600;padding:14px 24px;box-shadow:0 4px 14px #0003;white-space:nowrap}
+  .ar{position:absolute;left:50%;bottom:18px;transform:translateX(-50%);display:flex;align-items:center;gap:10px;border:0;border-radius:12px;min-height:52px;
+      background:#1d1b18;color:#fff;font-size:17px;font-weight:600;padding:0 24px;box-shadow:0 6px 18px rgba(0,0,0,.22);white-space:nowrap}
+  .ico{width:20px;height:20px;flex:none;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+  :focus-visible{outline:2px solid #1d1b18;outline-offset:3px}
+  ::selection{background:#1d1b18;color:#fff}
   .aide{text-align:center;font-size:14px;color:#5c564d;padding:6px 18px 24px}
   .bientot{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);background:#fff;border-radius:16px;padding:10px 16px;font-size:14px;color:#1d1b18;box-shadow:0 2px 10px #0002;white-space:nowrap;min-width:230px;text-align:center}
   .barre{height:8px;background:#e8e2d8;border-radius:4px;margin-top:7px;overflow:hidden}
   .barre i{display:block;height:100%;width:2%;background:#34a853;border-radius:4px;transition:width .8s}
   .hide{display:none!important}
   #arBtn{position:absolute}
-  .lien{border:0;background:none;color:#5c564d;text-decoration:underline;font-size:14px;margin-top:10px;padding:6px}
+  .lien{border:0;background:none;color:#5c564d;text-decoration:underline;text-underline-offset:3px;font-size:14px;margin-top:6px;min-height:44px;padding:0 8px}
   #camMode{position:fixed;inset:0;z-index:50;background:#000}
   #camVid{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
   #mv2{position:absolute;inset:0;width:100%;height:100%;background:transparent}
   .camTip{position:absolute;left:12px;right:12px;bottom:calc(env(safe-area-inset-bottom) + 20px);text-align:center;color:#fff;font-size:15px;text-shadow:0 1px 6px #000}
-  .camClose{position:absolute;top:calc(env(safe-area-inset-top) + 12px);right:14px;width:44px;height:44px;border-radius:50%;border:0;background:rgba(0,0,0,.55);color:#fff;font-size:22px}
-  .gyro{border:0;border-radius:22px;background:#fff;color:#1d1b18;font-size:15px;font-weight:600;padding:11px 18px;margin-top:10px;box-shadow:0 2px 10px #0002}
+  .camClose{position:absolute;top:calc(env(safe-area-inset-top) + 12px);right:14px;width:44px;height:44px;border-radius:50%;border:0;background:rgba(0,0,0,.55);color:#fff;display:grid;place-items:center}
+  .gyro{display:inline-flex;align-items:center;gap:8px;border:1px solid #d8d1c4;border-radius:12px;background:transparent;color:#1d1b18;font-size:15px;font-weight:600;min-height:46px;padding:0 16px;margin-top:6px}
   .gyro.on{background:#1d1b18;color:#fff}
   .err{padding:30px 18px}
-  .ingr{position:absolute;top:10px;right:12px;border:0;border-radius:18px;background:#fff;color:#1d1b18;font:600 14px system-ui,sans-serif;padding:8px 14px;box-shadow:0 2px 10px #0002}
+  .ingr{position:absolute;top:10px;right:12px;border:1px solid #d8d1c4;border-radius:12px;background:rgba(255,255,255,.7);color:#1d1b18;font:600 14px system-ui,sans-serif;min-height:44px;padding:0 14px}
   .ingr[aria-pressed="false"]{opacity:.7}
 </style>
 </head>
 <body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-table" viewBox="0 0 24 24"><path d="M12 4 5 8v7l7 4 7-4V8l-7-4Z"/><path d="M5 8l7 4 7-4M12 12v7"/><path d="M2.5 21h19"/></symbol>
+  <symbol id="i-tel" viewBox="0 0 24 24"><rect x="8" y="3" width="8" height="15" rx="1.6"/><path d="M4 17.5a10 4 0 0 0 16 0M17.5 19.8l2.5-2.3-3.2-.8"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+</svg>
 <header><h1 id="nom">Chargement…</h1><p id="desc"></p></header>
 <div class="stage">
   <model-viewer id="mv" class="hide" camera-controls touch-action="pan-y" auto-rotate
@@ -46,18 +56,18 @@
     <div slot="ar-button" style="display:none"></div>
   </model-viewer>
   <button id="ingr" class="ingr hide" aria-pressed="true">Ingrédients</button>
-  <button id="arBtn" class="ar hide">📱 Voir sur ma table</button>
+  <button id="arBtn" class="ar hide"><svg class="ico" aria-hidden="true"><use href="#i-table"/></svg>Voir sur ma table</button>
   <canvas id="tour" class="hide"></canvas>
   <div id="bientot" class="bientot hide"><div id="pctTxt">3D en préparation…</div><div class="barre"><i id="pctBar"></i></div></div>
 </div>
 <div style="text-align:center"><button id="camSimple" class="lien hide">Ça ne marche pas ? Essaie le mode caméra</button></div>
-<div style="text-align:center"><button id="gyro" class="gyro">🔄 Tourner en bougeant mon téléphone</button></div>
+<div style="text-align:center"><button id="gyro" class="gyro"><svg class="ico" aria-hidden="true"><use href="#i-tel"/></svg><span>Tourner en bougeant mon téléphone</span></button></div>
 <div id="camMode" class="hide">
   <video id="camVid" playsinline muted autoplay></video>
   <model-viewer id="mv2" camera-orbit="0deg 60deg 0.75m" camera-target="0m 0.14m 0m" min-camera-orbit="auto auto 0.3m" max-camera-orbit="auto auto 2.5m" camera-controls touch-action="none" shadow-intensity="1.2" shadow-softness="0.6"
     tone-mapping="neutral" environment-image="neutral" interaction-prompt="none" field-of-view="45deg" alt="Plat sur ta table"></model-viewer>
   <div class="camTip">Vise ta table et tourne autour : le plat bouge avec toi. Pince pour agrandir ou rétrécir.</div>
-  <button id="camClose" class="camClose">✕</button>
+  <button id="camClose" class="camClose" aria-label="Fermer"><svg class="ico"><use href="#i-x"/></svg></button>
 </div>
 <div class="aide" id="aide">Fais glisser avec le doigt pour tourner autour du plat.</div>
 <script>
@@ -68,7 +78,7 @@
     const p=plats.find(x=>x.id===id); if(!p) throw 0;
     document.title=p.nom; document.getElementById('nom').textContent=p.nom;
     const d=document.getElementById('desc'); d.textContent=p.description||'';
-    if(p.prix){const s=document.createElement('span');s.className='prix';s.textContent=(p.description?' · ':'')+p.prix;d.appendChild(s);}
+    if(p.prix){const s=document.createElement('span');s.className='prix';s.textContent=p.prix;document.getElementById('nom').appendChild(s);}
     if(p.modele){
       const mv=document.getElementById('mv'); if(p.usdz) mv.setAttribute('ios-src',p.usdz); mv.src=p.modele; mv.classList.remove('hide');
       document.getElementById('arBtn').classList.remove('hide'); document.getElementById('camSimple').classList.remove('hide');
@@ -76,7 +86,7 @@
       Etiquettes.charger(p.id).then((l)=>{ if(!l.length) return; const go=()=>{ Etiquettes.afficher(mv,l); const b=document.getElementById('ingr'); b.classList.remove('hide');
         b.onclick=()=>{ const on=b.getAttribute('aria-pressed')!=='true'; b.setAttribute('aria-pressed',on); Etiquettes.masquer(mv,!on); }; };
         mv.loaded?go():mv.addEventListener('load',go,{once:true}); });
-      document.getElementById('aide').textContent="Fais glisser avec le doigt pour tourner autour. « Voir sur ma table » pose le plat en vraie taille sur ta table : allume bien la pièce, vise la table et bouge doucement le téléphone quelques secondes.";
+      document.getElementById('aide').textContent="Glisse le doigt pour tourner autour du plat. Pour le poser sur ta table, allume bien la pièce, vise la table et bouge doucement le téléphone quelques secondes.";
     } else if(p.tour){ tour(p.tour,p.tourN||24,p.tourCols||6); document.getElementById('bientot').classList.remove('hide'); suivi(p); }
   }catch(e){document.body.innerHTML='<div class="err">Ce plat est introuvable.</div>';}
 })();
@@ -105,10 +115,11 @@ addEventListener('deviceorientation',(e)=>{
 let gyroOn=false, a0=null, heading=0; window.gyroPos=null;
 document.getElementById('gyro').onclick=async()=>{
   const b=document.getElementById('gyro');
-  if(gyroOn){gyroOn=false;b.classList.remove('on');b.textContent='🔄 Tourner en bougeant mon téléphone';return;}
+  const t=b.querySelector('span');
+  if(gyroOn){gyroOn=false;b.classList.remove('on');t.textContent='Tourner en bougeant mon téléphone';return;}
   try{ if(typeof DeviceOrientationEvent!=='undefined'&&DeviceOrientationEvent.requestPermission){ if(await DeviceOrientationEvent.requestPermission()!=='granted') throw 0; } }
-  catch{ b.textContent="Autorise les mouvements pour utiliser ce mode"; return; }
-  gyroOn=true; a0=null; b.classList.add('on'); b.textContent='✋ Arrêter : tourne autour de la table';
+  catch{ t.textContent="Autorise les mouvements pour utiliser ce mode"; return; }
+  gyroOn=true; a0=null; b.classList.add('on'); t.textContent='Arrêter : tourne autour de la table';
 };
 addEventListener('deviceorientation',(e)=>{
   if(!gyroOn) return;
