@@ -228,6 +228,8 @@ if final is not carved:
     except Exception as e: print('allègement ignoré :', e, flush=True)
 # matières compatibles iPhone/Android, puis fichier spécial iPhone (USDZ)
 here = os.path.dirname(os.path.abspath(__file__))
+try: run(sys.executable, os.path.join(here, 'base.py'), out_glb)  # dessous net et plat
+except Exception as e: print('base ignorée :', e, flush=True)
 run(sys.executable, os.path.join(here, 'fixmat.py'), out_glb)
 try: run(sys.executable, os.path.join(here, 'usdz.py'), out_glb, out_glb[:-4] + '.usdz')
 except Exception as e: print('usdz ignoré :', e, flush=True)
