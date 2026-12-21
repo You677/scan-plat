@@ -48,6 +48,11 @@
 <label for="accroche">Phrase d'accueil</label><textarea id="accroche" maxlength="140"></textarea>
 <label for="logo">Logo (adresse d'une image, facultatif)</label><input id="logo" placeholder="https://…">
 
+<h2>Style</h2>
+<label for="style">Présentation</label>
+<select id="style"><option value="ardoise">Ardoise : fond ardoise, cadres à la craie</option><option value="">Simple : fond uni</option></select>
+<label for="police">Police</label>
+<select id="police"><option value="Montserrat">Montserrat (sobre)</option><option value="Bricolage">Bricolage (plus ronde)</option></select>
 <h2>Couleurs</h2>
 <div class="couleurs" id="couleurs"></div>
 <label for="motif">Motif en haut de la carte</label>
@@ -106,6 +111,8 @@ function dessiner(){
 }
 $('addRub').onclick=()=>{ resto.categories.push({nom:'',plats:[]}); touche(); dessiner(); };
 [['nom','nom'],['accroche','accroche'],['logo','logo']].forEach(([i,k])=>$(i).oninput=()=>{resto[k]=$(i).value;touche();});
+$('style').onchange=()=>{resto.theme.style=$('style').value;touche();};
+$('police').onchange=()=>{resto.theme.police_titre=resto.theme.police_texte=$('police').value;touche();};
 $('motif').onchange=()=>{resto.theme.motif=$('motif').value;touche();};
 $('fondImg').oninput=()=>{resto.theme.fond_image=$('fondImg').value;touche();};
 
@@ -114,7 +121,7 @@ $('fondImg').oninput=()=>{resto.theme.fond_image=$('fondImg').value;touche();};
   try{ plats=await (await fetch('plats/plats.json?'+Date.now(),{cache:'no-store'})).json(); }catch{}
   resto.theme=resto.theme||{}; resto.categories=resto.categories||[];
   $('nom').value=resto.nom||''; $('accroche').value=resto.accroche||''; $('logo').value=resto.logo||'';
-  $('motif').value=resto.theme.motif||''; $('fondImg').value=resto.theme.fond_image||'';
+  $('motif').value=resto.theme.motif||''; $('style').value=resto.theme.style||''; $('police').value=resto.theme.police_titre||'Bricolage'; $('fondImg').value=resto.theme.fond_image||'';
   dessiner();
 })();
 
