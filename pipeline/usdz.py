@@ -3,6 +3,8 @@ Usage : python usdz.py plat.glb plat.usdz"""
 import sys, os, tempfile, io
 import numpy as np, trimesh
 from PIL import Image
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from brillance import rugosite
 from pxr import Usd, UsdGeom, UsdShade, Sdf, Gf, Vt, UsdUtils
 
 src, dst = sys.argv[1], sys.argv[2]
@@ -18,6 +20,7 @@ if uv is not None and img is not None:
     img = img.convert('RGB')
     if max(img.size) > 2048: img.thumbnail((2048, 2048))
     tex = 'texture.jpg'; img.save(os.path.join(tmp, tex), quality=88)
+    rugosite(img).save(os.path.join(tmp, 'rugosite.png'))
 usda = os.path.join(tmp, 'plat.usdc')
 st = Usd.Stage.CreateNew(usda)
 UsdGeom.SetStageUpAxis(st, UsdGeom.Tokens.y); UsdGeom.SetStageMetersPerUnit(st, 1.0)
@@ -45,6 +48,12 @@ if tex:
     tx.CreateInput('wrapS', Sdf.ValueTypeNames.Token).Set('repeat'); tx.CreateInput('wrapT', Sdf.ValueTypeNames.Token).Set('repeat')
     tx.CreateOutput('rgb', Sdf.ValueTypeNames.Float3)
     sh.CreateInput('diffuseColor', Sdf.ValueTypeNames.Color3f).ConnectToSource(tx.ConnectableAPI(), 'rgb')
+    tr = UsdShade.Shader.Define(st, '/Plat/Mat/Rug'); tr.CreateIdAttr('UsdUVTexture')
+    tr.CreateInput('file', Sdf.ValueTypeNames.Asset).Set('rugosite.png')
+    tr.CreateInput('st', Sdf.ValueTypeNames.Float2).ConnectToSource(rd.ConnectableAPI(), 'result')
+    tr.CreateInput('sourceColorSpace', Sdf.ValueTypeNames.Token).Set('raw')
+    tr.CreateOutput('r', Sdf.ValueTypeNames.Float)
+    sh.GetInput('roughness').ConnectToSource(tr.ConnectableAPI(), 'r')  # la sauce brille, le reste reste mat
 else:
     c = np.asarray(m.visual.to_color().vertex_colors)[:, :3].mean(0) / 255 if hasattr(m.visual, 'to_color') else np.array([.8, .8, .8])
     sh.CreateInput('diffuseColor', Sdf.ValueTypeNames.Color3f).Set(Gf.Vec3f(*map(float, c)))

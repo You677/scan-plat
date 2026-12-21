@@ -9,7 +9,7 @@ for m in j.get('materials', []):
     (m.get('extensions') or {}).pop('KHR_materials_unlit', None)
     if 'extensions' in m and not m['extensions']: del m['extensions']
     pbr = m.setdefault('pbrMetallicRoughness', {})
-    pbr['baseColorFactor'] = [1, 1, 1, 1]; pbr['metallicFactor'] = 0; pbr['roughnessFactor'] = 0.85  # mat comme un vrai plat (trop brillant = effet plastique)
+    pbr['baseColorFactor'] = [1, 1, 1, 1]; pbr['metallicFactor'] = 0; pbr['roughnessFactor'] = 1 if 'metallicRoughnessTexture' in pbr else 0.85  # mat comme un vrai plat ; la carte de brillance fait briller la sauce
     m['doubleSided'] = True
 for k in ('extensionsUsed', 'extensionsRequired'):
     if k in j:
