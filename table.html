@@ -6,46 +6,63 @@
 <title>Le plat sur ta table</title>
 <!-- Moteur de suivi 3D (SLAM) de 8th Wall, hébergé ici, sans compte ni clé. -->
 <script src="lib/8thwall/xr.js" async data-preload-chunks="slam"></script>
-<script src="lib/etiquettes.js?v=5"></script>
+<script src="lib/pinceau.js?v=6"></script>
+<script src="lib/ingredients.js?v=8"></script>
 <link rel="stylesheet" href="lib/fonts/fonts.css?v=5">
 <style>
   html,body{margin:0;height:100%;background:#000;color:#fff;font:16px/1.4 "Figtree",system-ui,sans-serif;overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none}
+  button{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0;-webkit-tap-highlight-color:transparent}
   #c{position:fixed;inset:0;width:100vw;height:100vh;display:block}
+  /* les noms des ingrédients, par-dessus l’image de la caméra */
+  #noms{position:fixed;inset:0;z-index:2;pointer-events:none;--ing-ombre:0 0 14px rgba(0,0,0,.6),0 1px 3px rgba(0,0,0,.55)}
+  #noms .ing-legende{bottom:calc(env(safe-area-inset-bottom) + 26px);pointer-events:auto;text-shadow:var(--ing-ombre)}
   .start{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:24px;text-align:center;background:#15161a url(lib/ardoise/ardoise.webp) 0 0/480px;z-index:5}
-  .start h1{font:700 26px/1.2 "Figtree",system-ui,sans-serif;letter-spacing:.13em;text-transform:uppercase;margin:0;text-wrap:balance}
+  .start img{width:min(78vw,330px);height:auto;margin:-10px 0 4px}
+  .start h1{font:800 26px/1.2 "Figtree",system-ui,sans-serif;letter-spacing:.12em;text-transform:uppercase;margin:0;text-wrap:balance}
   .start p{color:#d3d4d8;max-width:32ch;margin:0}
-  button{display:inline-flex;align-items:center;justify-content:center;gap:8px;font:700 17px "Figtree",system-ui,sans-serif;border:0;border-radius:5px;min-height:54px;padding:0 26px}
-  .ico{width:18px;height:18px;flex:none;stroke:currentColor;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+  .start p:empty{display:none}
+  .ico{width:20px;height:20px;flex:none;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
   :focus-visible{outline:2px solid #ffed00;outline-offset:3px}
-  .go{background:#ffed00;color:#131313}
+  .go{min-height:54px;padding:0 30px;margin-top:6px;border-radius:4px;background:#ffed00;color:#15161a;font-weight:700;font-size:17px}
   .go:disabled{opacity:.6}
-  .msg{position:fixed;left:16px;right:16px;bottom:calc(env(safe-area-inset-bottom) + 24px);text-align:center;z-index:2;pointer-events:none}
-  .msg span{display:inline-block;background:rgba(0,0,0,.6);padding:10px 16px;border-radius:14px;font-size:16px;max-width:34ch}
-  .top{position:fixed;top:calc(env(safe-area-inset-top) + 12px);left:12px;right:12px;display:flex;justify-content:space-between;gap:8px;z-index:2}
-  .rond{min-height:44px;height:44px;padding:0 15px;border-radius:22px;background:rgba(0,0,0,.55);color:#fff;font-size:15px;font-weight:500;white-space:nowrap}
-  .rond[aria-pressed="false"]{color:#b9bac0}
-  .credit{position:fixed;right:8px;bottom:calc(env(safe-area-inset-bottom) + 2px);font-size:10px;color:rgba(255,255,255,.6);z-index:2}
+  /* commandes posées sur l’image : du texte sur un voile sombre, comme sur la fiche du plat */
+  .haut,.pied{position:fixed;left:0;right:0;z-index:3;display:flex;justify-content:space-between;pointer-events:none}
+  .haut>*,.pied>*{pointer-events:auto}
+  .haut{top:0;padding:calc(env(safe-area-inset-top) + 8px) 12px 40px 18px;background:linear-gradient(rgba(0,0,0,.55),transparent)}
+  .pied{bottom:0;align-items:center;padding:52px 18px calc(env(safe-area-inset-bottom) + 20px);background:linear-gradient(transparent,rgba(0,0,0,.62))}
+  .pied button{display:flex;align-items:center;gap:8px;min-height:44px;font-weight:500;font-size:15px;text-shadow:0 0 8px rgba(0,0,0,.6)}
+  .x{display:grid;place-items:center;width:44px;height:44px;border-radius:50%;background:rgba(10,11,13,.5);margin-left:auto}
+  .ingr{position:relative;min-height:44px;font:700 12.5px/1 "Figtree",system-ui,sans-serif;letter-spacing:.13em;text-transform:uppercase}
+  .ingr::after{content:"";position:absolute;left:0;right:.13em;top:32px;height:6px;background:var(--souligne) 0 0/100% 6px no-repeat;transition:right .3s}
+  .ingr[aria-pressed="false"]::after{right:100%}
+  .taille{display:flex;align-items:center;gap:12px;min-height:44px;font-size:15px;text-shadow:0 0 8px rgba(0,0,0,.6)}
+  .taille button{text-decoration:underline;text-underline-offset:4px}
+  .msg{position:fixed;left:18px;right:18px;bottom:calc(env(safe-area-inset-bottom) + 84px);text-align:center;z-index:3;pointer-events:none;transition:opacity .25s}
+  .msg span{display:inline-block;background:rgba(16,17,19,.78);padding:12px 16px;border-radius:4px;max-width:32ch;text-wrap:balance}
+  .secours{position:fixed;left:0;right:0;bottom:calc(env(safe-area-inset-bottom) + 20px);z-index:4;text-align:center}
+  .secours button{min-height:44px;padding:0 12px;text-decoration:underline;text-underline-offset:4px;text-shadow:0 0 8px #000}
+  .credit{position:fixed;left:18px;bottom:calc(env(safe-area-inset-bottom) + 4px);font-size:10px;color:rgba(255,255,255,.62);z-index:4}
   .credit a{color:inherit}
-  .taille{position:fixed;top:calc(env(safe-area-inset-top) + 66px);left:0;right:0;display:flex;justify-content:center;align-items:center;gap:8px;z-index:2}
-  .taille span{background:rgba(0,0,0,.55);padding:6px 12px;border-radius:999px;font-size:14px}
   .hide{display:none!important}
-  .err{color:#ff8a80}
+  .err{color:#ff8a80!important}
   a.lien{color:#fff;text-underline-offset:4px}
+  @media (prefers-reduced-motion:reduce){.ingr::after,.msg{transition:none}}
 </style>
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
   <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
   <symbol id="i-viser" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></symbol>
-  <symbol id="i-reel" viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.4-5.7"/><path d="M4 4v4h4"/></symbol>
 </svg>
 <canvas id="c"></canvas>
-<div class="top hide" id="top"><button class="rond" id="retour"><svg class="ico" aria-hidden="true"><use href="#i-x"/></svg>Fermer</button><button class="rond hide" id="deplacer"><svg class="ico" aria-hidden="true"><use href="#i-viser"/></svg>Déplacer</button><button class="rond hide" id="ingr" aria-pressed="true">Ingrédients</button></div>
-<div class="taille hide" id="taille"><span id="tailleTxt">Taille réelle</span><button class="rond hide" id="reel"><svg class="ico" aria-hidden="true"><use href="#i-reel"/></svg>Taille réelle</button></div>
-<div class="msg hide" id="msg"><span id="msgTxt"></span></div>
-<div class="top hide" id="secours" style="top:auto;bottom:calc(env(safe-area-inset-bottom) + 90px);justify-content:center"><button class="rond" id="secoursBtn">Ça n’accroche pas ? Essayer autrement</button></div>
+<div id="noms"></div>
+<div class="haut hide" id="haut"><button class="ingr hide" id="ingr" aria-pressed="false">Ingrédients</button><button class="x" id="retour" aria-label="Fermer la caméra"><svg class="ico" aria-hidden="true"><use href="#i-x"/></svg></button></div>
+<div class="msg hide" id="msg" role="status"><span id="msgTxt"></span></div>
+<div class="pied hide" id="pied"><button id="deplacer"><svg class="ico" aria-hidden="true"><use href="#i-viser"/></svg>Déplacer</button><div class="taille"><span id="tailleTxt">Taille réelle</span><button class="hide" id="reel">Taille réelle</button></div></div>
+<div class="secours hide" id="secours"><button id="secoursBtn">Ça n’accroche pas ? Essayer autrement</button></div>
 <div class="credit">Suivi 3D : 8th Wall (Niantic Spatial), <a href="lib/8thwall/LICENSE" target="_blank">licence</a></div>
 <div class="start" id="start">
+  <img id="photo" class="hide" alt="" width="960" height="851">
   <h1 id="nom">Le plat sur ta table</h1>
   <p>Pointe ton téléphone vers ta table. Le plat s’y pose en taille réelle, et tu peux tourner autour.</p>
   <button class="go" id="go" disabled>Chargement…</button>
@@ -59,7 +76,8 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 window.THREE = THREE;  // le moteur 8th Wall se sert de three.js via window.THREE
 
-const $ = (id) => document.getElementById(id);
+const $ = (id) => document.getElementById(id), calme = matchMedia('(prefers-reduced-motion: reduce)').matches;
+document.documentElement.style.setProperty('--souligne', Pinceau.image(110, 6));
 const qs = new URLSearchParams(location.search);
 const id = qs.get('p') || '';
 // 'absolu' = vraie taille mesurée par le téléphone ; 'souple' = secours si la mesure n’aboutit pas
@@ -68,9 +86,10 @@ const lienSimple = 'table-simple.html?p=' + encodeURIComponent(id);
 $('simple').href = lienSimple;
 // on revient d’où l’on vient (la carte ou la page du plat)
 $('retour').onclick = () => { if (document.referrer.startsWith(location.origin) && history.length > 1) history.back(); else location.href = 'voir.html?p=' + encodeURIComponent(id); };
-const dire = (t) => { if (!t) { $('msg').classList.add('hide'); return; } $('msgTxt').textContent = t; $('msg').classList.remove('hide'); };
+let effacer = 0;
+const dire = (t, duree) => { clearTimeout(effacer); $('msg').classList.toggle('hide', !t); if (t) $('msgTxt').textContent = t; if (t && duree) effacer = setTimeout(() => $('msg').classList.add('hide'), duree); };
 const echec = (t) => {
-  $('start').classList.remove('hide'); $('top').classList.add('hide'); dire('');
+  $('start').classList.remove('hide'); $('haut').classList.add('hide'); $('pied').classList.add('hide'); dire('');
   $('err').textContent = t; $('simple').classList.remove('hide');
   $('go').disabled = false; $('go').textContent = 'Réessayer';
 };
@@ -81,9 +100,10 @@ try {
   const plats = await (await fetch('plats/plats.json?' + Date.now(), { cache: 'no-store' })).json();
   plat = plats.find((x) => x.id === id);
   if (plat) $('nom').textContent = plat.nom;
+  if (plat && plat.vue) { $('photo').onload = () => $('photo').classList.remove('hide'); $('photo').src = 'plats/vignettes/' + encodeURIComponent(id) + '.webp'; }
 } catch {}
 if (!plat || !plat.modele) {
-  $('err').textContent = "Ce plat n’a pas encore sa 3D.";
+  $('err').textContent = 'Ce plat n’a pas encore sa 3D.';
   $('go').classList.add('hide');
 } else {
   modele = new GLTFLoader().loadAsync(plat.modele).catch(() => null);
@@ -104,17 +124,38 @@ function ombre(r) {
   const m = new THREE.Mesh(new THREE.PlaneGeometry(r * 2.4, r * 2.4), new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false }));
   m.rotation.x = -Math.PI / 2; m.position.y = 0.002; return m;
 }
-// cercle qui montre où le plat va se poser
-function cible(r) {
-  const g = new THREE.Group();
-  const anneau = new THREE.Mesh(new THREE.RingGeometry(r * 0.92, r, 64), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.9, depthWrite: false }));
-  const fond = new THREE.Mesh(new THREE.CircleGeometry(r * 0.92, 64), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.18, depthWrite: false }));
-  anneau.rotation.x = fond.rotation.x = -Math.PI / 2; anneau.position.y = fond.position.y = 0.003;
-  g.add(anneau, fond); return g;
+// Le cercle où le plat va se poser : un tour de pinceau sur la table, et déjà un peu de l’ombre du plat.
+function cible() {
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(2.3, 2.3), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { uTrace: { value: 0 }, uFin: { value: 0 } },
+    vertexShader: 'varying vec2 vP; void main(){ vP=position.xy; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
+    fragmentShader: `varying vec2 vP; uniform float uTrace; uniform float uFin;
+      float hz(vec2 p){ p=fract(p*vec2(123.34,456.21)); p+=dot(p,p+45.32); return fract(p.x*p.y); }
+      float bz(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f); return mix(mix(hz(i),hz(i+vec2(1.,0.)),f.x),mix(hz(i+vec2(0.,1.)),hz(i+vec2(1.,1.)),f.x),f.y); }
+      void main(){
+        float r=length(vP), a=fract(atan(vP.y,vP.x)/6.28318+.86), aa=max(fwidth(r),.002), trait=0.;
+        for(int i=0;i<2;i++){                                   // le geste fait un peu plus d'un tour et se chevauche
+          float s=a+float(i); if(s>1.1) break;
+          float R=.975+.05*(s-.55)+.008*sin(s*11.), w=.034*mix(.45,1.,smoothstep(0.,.16,s))*mix(1.,.5,smoothstep(.85,1.1,s)), y=(r-R)/w;
+          float poil=bz(vec2(s*30.,y*6.+9.)), fin=bz(vec2(s*110.,y*14.)), sec=.05+.5*smoothstep(.5,1.1,s);
+          float m=smoothstep(0.,aa/w*1.6,1.-abs(y)-.24*bz(vec2(s*55.,y>0.?3.:7.)));
+          m*=smoothstep(sec-.12,sec+.1,poil*.68+fin*.42)*(1.-smoothstep(uTrace*1.12-.01,uTrace*1.12,s))*smoothstep(uFin*1.12-.02,uFin*1.12+.001,s+.001);
+          trait=max(trait,m); }
+        float ombre=(1.-smoothstep(.55,1.12,r))*.3*uTrace*(1.-uFin), al=trait+(1.-trait)*ombre;
+        gl_FragColor=vec4(vec3(trait/max(al,.001)),al);
+      }` }));
+  m.rotation.x = -Math.PI / 2; m.position.y = 0.003; m.renderOrder = 1; const g = new THREE.Group(); g.add(m); g.u = m.material.uniforms; return g;
+}
+// La pièce s’assombrit autour du plat ouvert : ce voile multiplie l’image de la caméra avant que le plat soit dessiné.
+function voile() {
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ blending: THREE.MultiplyBlending, premultipliedAlpha: true, depthTest: false, depthWrite: false, uniforms: { uK: { value: 1 } },
+    vertexShader: 'varying vec2 vP; void main(){ vP=position.xy; gl_Position=vec4(position.xy,0.,1.); }', fragmentShader: 'varying vec2 vP; uniform float uK; void main(){ gl_FragColor=vec4(vec3(mix(1.,uK,.86+.14*dot(vP,vP))),1.); }' }));
+  m.frustumCulled = false; m.renderOrder = -1000; m.visible = false; return m;
 }
 
 // 3. La scène AR
-let plat3d, soleil, taille = 1, scene, camera, renderer, ancre, viseur, place = false, suivi = 'LIMITED', raison = 'INITIALIZING', vu = false;
+let plat3d, soleil, taille = 1, scene, camera, renderer, ancre, viseur, nuit, place = false, suivi = 'LIMITED', raison = 'INITIALIZING', vu = false;
+let vitrine = null, arrivee = 0, trouve = 0, ouvreA = 0, ferme = false;   // le plat ouvert, et les moments : posé, table trouvée, ouverture prévue
+let loin = false, loinA = -1e9, cote = '';   // le plat est sorti du champ, depuis quand, de quel côté
 const canvas = $('c');
 
 
@@ -150,43 +191,39 @@ function poser(p) {
   // le plat regarde vers la personne
   const dx = camera.position.x - p.x, dz = camera.position.z - p.z;
   ancre.rotation.y = Math.atan2(dx, dz);
-  ancre.visible = true; viseur.visible = false; place = true;
-  $('deplacer').classList.remove('hide'); $('taille').classList.remove('hide'); annoter();
-  dire('Tourne autour de la table. Un doigt pour faire tourner le plat, deux doigts pour la taille.');
-  setTimeout(() => { if (place) dire(''); }, 7000);
+  viseur.position.set(p.x, p.y, p.z); ancre.visible = true; place = true; arrivee = performance.now();
+  if (navigator.vibrate) try { navigator.vibrate(14); } catch {}
+  $('pied').classList.remove('hide'); $('ingr').classList.toggle('hide', !vitrine);
+  ouvreA = ferme ? 0 : arrivee + 2600;   // le temps de voir le plat entier sur la table, puis il s’ouvre
+  dire('Tourne autour de la table. Un doigt fait tourner le plat, deux doigts changent la taille.', 6500);
 }
 
 function regler(t) {
   taille = THREE.MathUtils.clamp(t, 0.25, 5);
   if (Math.abs(taille - 1) < 0.06) taille = 1;  // « aimant » sur la taille réelle
   ancre.scale.setScalar(taille);
-  $('tailleTxt').textContent = taille === 1 ? 'Taille réelle' : 'Taille ×' + taille.toFixed(1).replace('.', ',');
+  $('tailleTxt').textContent = taille === 1 ? 'Taille réelle' : '× ' + taille.toFixed(1).replace('.', ',');
   $('reel').classList.toggle('hide', taille === 1);
 }
 $('reel').onclick = () => regler(1);
 
-// Les annotations du chef, accrochées au plat posé sur la table : le nom de chaque ingrédient et sa flèche suivent le plat.
-const notes = Etiquettes.charger(id), pv = new THREE.Vector3(); let calque = null, points = [], coins = [];
-function preparerNotes(objet, box) {
-  const repere = (parent, x, y, z) => { const o = new THREE.Object3D(); o.position.set(x, y, z); parent.add(o); return o; };
-  notes.then((l) => {
-    if (!l.length) return;
-    points = l.map((e) => repere(objet, ...e.pos.split(/\s+/).map(Number)));
-    for (let k = 0; k < 8; k++) coins.push(repere(objet, k & 1 ? box.max.x : box.min.x, k & 2 ? box.max.y : box.min.y, k & 4 ? box.max.z : box.min.z));
-    if (place) annoter();
-  });
+// Les ingrédients sortent du plat posé sur la table, et leurs noms le suivent quand on tourne autour.
+const liste = Ingredients.charger(id);
+async function preparer(objet) {
+  const l = await liste; if (!l.length) return;
+  const v = Ingredients.dansScene(THREE, { objet, camera, boite: $('noms') }, l, { marges: { haut: 64, bas: 92, cote: 14 }, change: etat });
+  if (!v) return; if (vitrine) vitrine.detruire(); await v.preparer(); vitrine = v; if (place) $('ingr').classList.remove('hide');
 }
-const ecran = (o) => { o.getWorldPosition(pv).project(camera); return { x: (pv.x + 1) / 2 * canvas.clientWidth, y: (1 - pv.y) / 2 * canvas.clientHeight, visible: pv.z > -1 && pv.z < 1 }; };
-async function annoter() {
-  const l = await notes; if (!points.length || !place) return;
-  $('ingr').classList.remove('hide');
-  if (calque) { if ($('ingr').getAttribute('aria-pressed') === 'true') calque.montrer(true, true); return; }
-  calque = Etiquettes.calque(document.body, l, {
-    ancres() { camera.updateMatrixWorld(); return points.map(ecran); },
-    boite() { const p = coins.map(ecran); if (p.some((q) => !q.visible)) return null; const xs = p.map((q) => q.x), ys = p.map((q) => q.y); return { l: Math.min(...xs), r: Math.max(...xs), t: Math.min(...ys), b: Math.max(...ys) }; },
-  }, { style: 'blanc', focus: false, delai: 500, marges: { haut: 118, bas: 96, cote: 10 } });
+function etat(v) { const g = v.choix >= 0; $('ingr').textContent = g ? 'Tout le plat' : 'Ingrédients'; $('ingr').setAttribute('aria-pressed', v.ouvert); $('pied').classList.toggle('hide', g || !place); if (g) dire(''); }
+function ouvrir() { ouvreA = 0; ferme = false; vitrine.ouvrir(); dire('Touche un ingrédient pour le voir de près.', 5000); }
+$('ingr').onclick = () => { const v = vitrine; if (!v) return; if (v.choix >= 0) v.choisir(v.choix); else if (v.ouvert) { ferme = true; dire(''); v.fermer(); } else ouvrir(); };
+// un toucher sur le plat l’ouvre, un toucher sur un ingrédient le fait venir devant toi
+const doigt = new THREE.Raycaster();
+function toucher(x, y) {
+  const v = vitrine; if (!v) return; if (v.choix >= 0) return v.choisir(v.choix);
+  if (v.ouvert) { const i = v.sous(x, y); if (i >= 0) v.choisir(i); return; }
+  doigt.setFromCamera(new THREE.Vector2(x / innerWidth * 2 - 1, 1 - y / innerHeight * 2), camera); if (doigt.intersectObject(plat3d, true).length) ouvrir();
 }
-$('ingr').onclick = () => { const on = $('ingr').getAttribute('aria-pressed') !== 'true'; $('ingr').setAttribute('aria-pressed', on); if (calque) calque.montrer(on, true); };
 
 const module3D = {
   name: 'plat-sur-table',
@@ -208,9 +245,10 @@ const module3D = {
     Object.assign(soleil.shadow.camera, { left: -0.4, right: 0.4, top: 0.4, bottom: -0.4, near: 0.05, far: 2 });
     soleil.shadow.camera.updateProjectionMatrix();
     ancre.add(soleil, soleil.target);
-    const sol = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 1.2), new THREE.ShadowMaterial({ opacity: 0.45 }));
+    const sol = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 1.2), new THREE.ShadowMaterial({ opacity: 0.45, depthWrite: false }));
     sol.rotation.x = -Math.PI / 2; sol.position.y = 0.001; sol.receiveShadow = true; ancre.add(sol);
-    viseur = cible(0.12); viseur.visible = false; scene.add(viseur);
+    viseur = cible(); viseur.visible = false; scene.add(viseur);
+    nuit = voile(); scene.add(nuit);
     camera.position.set(0, SOUPLE ? 0.45 : 1.4, 0);
     window.XR8.XrController.updateCameraProjectionMatrix({ origin: camera.position, facing: camera.quaternion });
     modele.then((g) => {
@@ -219,8 +257,8 @@ const module3D = {
       g.scene.position.set(-c.x, -box.min.y, -c.z);  // le dessous de l’assiette sur la table
       g.scene.traverse((o) => { if (o.isMesh) o.castShadow = true; });
       plat3d.add(g.scene); plat3d.add(ombre(Math.max(sz.x, sz.z) / 2 * 0.8));
-      viseur.scale.setScalar(Math.max(sz.x, sz.z) / 2 / 0.12);
-      preparerNotes(g.scene, box);
+      viseur.scale.setScalar(Math.max(sz.x, sz.z) / 2 * 1.04);
+      preparer(g.scene).catch((e) => console.error(e));
     });
     // Gestes : un doigt = tourner le plat (dans les deux sens, en douceur) ;
     // deux doigts = écarter pour la taille, tourner les doigts pour tourner le plat.
@@ -250,13 +288,25 @@ const module3D = {
       }
     }, { passive: false });
     canvas.addEventListener('click', (e) => {
-      if (place || suivi !== 'NORMAL') return;
+      if (place) return toucher(e.clientX, e.clientY);
+      if (suivi !== 'NORMAL') return;
       const h = toucheSurface(e.clientX / innerWidth, e.clientY / innerHeight) || (viseur.visible ? { position: viseur.position } : null);
       if (h) poser(h.position);
     });
   },
   onUpdate: ({ processCpuResult }) => {
-    if (calque && place) calque.image();
+    const t = performance.now(), v = vitrine;
+    if (place && plat3d) {   // le plat descend sur la table, le cercle s’efface sous lui
+      const k = calme ? 1 : Math.min(1, (t - arrivee) / 520), e = 1 - Math.pow(1 - k, 3);
+      plat3d.position.y = 0.05 * (1 - e); plat3d.scale.setScalar(0.94 + 0.06 * e); viseur.u.uFin.value = k; if (k === 1) viseur.visible = false;
+      if (v && ouvreA && t > ouvreA && !v.ouvert) ouvrir();
+      if (v && (v.ouvert || v.bouge)) { camera.updateMatrixWorld(); ancre.updateMatrixWorld(true); v.image(); }
+    }
+    if (nuit) { // la pièce s’éteint quand le plat s’ouvre, et se rallume si on regarde ailleurs
+      const ailleurs = !!v && place && v.ouvert && v.choix < 0 && !!v.hors; if (ailleurs !== loin) { loin = ailleurs; loinA = t; cote = ''; if (!loin) dire(''); }
+      const m = Math.min(1, (t - loinA) / 500), k = v && place ? Math.max(0.14, 1 - 1.16 * v.nuit.x) : 1; nuit.material.uniforms.uK.value = k + (1 - k) * (loin ? m : 1 - m); nuit.visible = k < 0.998;
+      if (loin && t - loinA > 1200) { const c = ancre.getWorldPosition(new THREE.Vector3()).applyMatrix4(camera.matrixWorldInverse).x < 0 ? 'gauche' : 'droite'; if (c !== cote) { cote = c; dire(`Le plat est resté sur la table, vers la ${c}.`); } }
+    }
     const l = processCpuResult && processCpuResult.reality && processCpuResult.reality.lighting;
     if (l && typeof l.exposure === 'number' && soleil) {  // pièce sombre = plat moins éclairé
       const k = THREE.MathUtils.clamp(1 + l.exposure, 0.35, 1.3);
@@ -267,7 +317,8 @@ const module3D = {
     if (suivi !== 'NORMAL') { viseur.visible = false; return; }
     const h = toucheSurface(0.5, 0.55);
     if (h) {
-      viseur.position.set(h.position.x, h.position.y, h.position.z); viseur.visible = true;
+      viseur.position.set(h.position.x, h.position.y, h.position.z); if (!viseur.visible) { viseur.visible = true; trouve = t; }
+      viseur.u.uTrace.value = calme ? 1 : 1 - Math.pow(1 - Math.min(1, (t - trouve) / 800), 2.2); viseur.u.uFin.value = 0;
       if (!vu) { vu = true; $('secours').classList.add('hide'); dire('Touche l’écran pour poser le plat sur le cercle.'); }
     }
   },
@@ -290,13 +341,13 @@ const module3D = {
 };
 
 $('secoursBtn').onclick = () => { location.href = 'table.html?p=' + encodeURIComponent(id) + '&echelle=souple'; };
-$('deplacer').onclick = () => { if (calque) calque.montrer(false); $('ingr').classList.add('hide'); place = false; vu = false; ancre.visible = false; $('deplacer').classList.add('hide'); dire('Vise l’endroit où poser le plat, puis touche l’écran.'); };
+$('deplacer').onclick = () => { if (vitrine) vitrine.remettre(); $('ingr').classList.add('hide'); $('pied').classList.add('hide'); place = false; vu = false; ouvreA = 0; ancre.visible = false; viseur.visible = false; dire('Vise l’endroit où poser le plat, puis touche l’écran.'); };
 
 let lance = false;
 $('go').onclick = async () => {
   const XR8 = window.XR8; if (!XR8) return;
   $('err').textContent = ''; $('simple').classList.add('hide');
-  $('start').classList.add('hide'); $('top').classList.remove('hide');
+  $('start').classList.add('hide'); $('haut').classList.remove('hide');
   dire('Ouverture de la caméra…');
   if (lance) { XR8.stop(); }
   try {

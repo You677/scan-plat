@@ -9,7 +9,7 @@
 <script type="module" src="lib/model-viewer.min.js"></script>
 <script src="lib/pinceau.js?v=6"></script>
 <script src="lib/plat-vivant.js?v=6"></script>
-<script src="lib/ingredients.js?v=7"></script>
+<script src="lib/ingredients.js?v=8"></script>
 <style>
   /* même ardoise et même écriture que la carte */
   html{background:#1a1b20}
@@ -81,7 +81,8 @@ document.documentElement.style.setProperty('--souligne',Pinceau.image(110,6));
       for(const i of ['mv','arBtn','camSimple']) $(i).classList.remove('hide'); if(matchMedia('(pointer:coarse)').matches) $('gyro').classList.remove('hide');
       // la photo tout de suite, puis la 3D sous le même angle, puis le plat s’ouvre
       if(C){ aff.onload=()=>{ aff.style.width=C.large*2*Ingredients.echelle(mv,p.vue)+'px'; aff.classList.remove('hide'); }; aff.src='plats/vignettes/'+encodeURIComponent(id)+'.webp'; }
-      scene=Ingredients.fiche(mv,{id,description:p.description,desc:$('desc'),bouton:$('ingr'),tourne:true,marges:{haut:62,bas:10,cote:16}});
+      const liste=Ingredients.charger(id); liste.then((l)=>{ if(l.length) $('camSimple').firstChild.textContent='Mode caméra : le plat s’ouvre sur ta table'; });
+      scene=Ingredients.fiche(mv,{id,liste,description:p.description,desc:$('desc'),bouton:$('ingr'),tourne:true,marges:{haut:62,bas:10,cote:16}});
       mv.addEventListener('load',()=>{ requestAnimationFrame(()=>requestAnimationFrame(()=>{ mv.classList.add('pret'); aff.classList.add('fini'); })); scene.jouer(C&&[PlatVivant.BASE,PlatVivant.PHI,C.d]); },{once:true});
       mv.src=p.modele;
     } else if(p.tour){ $('gyro').classList.remove('hide'); tour(p.tour,p.tourN||24,p.tourCols||6); $('bientot').classList.remove('hide'); suivi(p); }
