@@ -9,9 +9,11 @@
 <link rel="preload" href="lib/fonts/figtree-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="lib/fonts/figtree-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="lib/fonts/fonts.css?v=5">
+<script>self.ModelViewerElement={meshoptDecoderLocation:'data:text/javascript,'}</script>
 <script type="module" src="lib/model-viewer.min.js"></script>
-<script src="lib/pinceau.js?v=5"></script>
-<script src="lib/etiquettes.js?v=5"></script>
+<script src="lib/pinceau.js?v=6"></script>
+<script src="lib/ingredients.js?v=6"></script>
+<script src="lib/plat-vivant.js?v=6"></script>
 <style>
   /* Couleurs et polices : restos/<id>.json (thème du restaurant).
      Les tailles viennent de la carte imprimée : titre 26, plat 16-17, description, parenthèses, prix alignés à droite, jaune pour les suppléments. */
@@ -22,7 +24,7 @@
   html{background:var(--fond);color-scheme:var(--mode,dark);scrollbar-color:#4c4d52 var(--fond);-webkit-text-size-adjust:100%}
   body{margin:0;background:var(--fond);color:var(--texte);font:400 17px/1.2 var(--corps);-webkit-font-smoothing:antialiased}
   /* les photos débordent du bord droit : c’est la page qui les coupe, pas l’écran (sinon la fiche s’élargit) */
-  .page{position:relative;overflow:hidden;padding-bottom:calc(env(safe-area-inset-bottom) + 96px)}
+  .page{position:relative;overflow:hidden;overflow:clip;padding-bottom:calc(env(safe-area-inset-bottom) + 96px)}
   .st-ardoise,.st-ardoise dialog{background-image:var(--grain);background-size:480px 480px}
   /* la lumière tombe au milieu de l’ardoise, les bords restent dans l’ombre */
   .st-ardoise::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
@@ -48,10 +50,13 @@
   .rub:first-child{margin-top:8px}
 
   /* le plat scanné déborde du bord de la page, comme les photos de la carte imprimée */
-  .tablee{position:relative;height:calc(var(--lp)*var(--rp,.69) - 8px)}
-  .rub:first-child .tablee{margin-top:-74px}
-  .photo{position:absolute;right:calc(var(--bord)*-1 - 62px);top:0;width:var(--lp);touch-action:pan-y;filter:drop-shadow(0 16px 18px rgba(0,0,0,.55))}
-  .tablee{--lp:318px}
+  .tablee{position:relative;height:calc(var(--lp)*(var(--rp,.69) - var(--vide,0)) - 8px)}
+  .rub:first-child .tablee{margin-top:-80px}
+  .photo{position:absolute;right:calc(var(--bord)*-1 - 76px);top:calc(var(--lp)*var(--vide,0)*-1);width:var(--lp);touch-action:pan-y;cursor:grab}
+  .photo:active{cursor:grabbing}
+  .photo model-viewer{position:absolute;inset:0;width:100%;height:100%;background:transparent;pointer-events:none;opacity:0;--poster-color:transparent;--progress-bar-height:0px}
+  .photo.en-vie model-viewer{opacity:1}.photo.en-vie img{visibility:hidden}
+  .tablee{--lp:344px}
   /* photos reprises de la carte imprimée : même côté, mêmes proportions que sur le papier (cotes prises sur un écran de 390) */
   .bande{position:relative;z-index:1;pointer-events:none;margin:0 calc(var(--bord)*-1);height:calc(var(--h)*var(--u))}
   .bande.haut{margin-bottom:4px;z-index:0}.bande.bas{margin-top:14px}.bande.dessus{margin-top:-14px}
@@ -60,8 +65,9 @@
   .flotte img{display:block;width:100%;height:auto;filter:drop-shadow(0 10px 12px rgba(0,0,0,.42))}
   .clair .flotte img{filter:none}
   .photo img,.photo canvas{display:block;width:100%;height:auto;-webkit-user-drag:none;user-select:none}
-  .touche{position:absolute;left:0;bottom:44px;margin:0;font:400 26px/1 "Main du chef","Caveat",cursive;transform:rotate(-4deg);transform-origin:0 100%;pointer-events:none}
-  .touche svg{position:absolute;left:52px;top:-44px;width:74px;height:40px;overflow:visible;fill:currentColor;transform:rotate(4deg)}
+  .touche{position:absolute;left:0;bottom:26px;width:112px;margin:0;font:400 14px/1.4 var(--corps);text-wrap:balance;pointer-events:none;transition:opacity .4s}
+  .geste-tour{position:absolute;right:calc(var(--bord)*-1 + 8px);bottom:-2px;width:232px;height:auto;overflow:visible;pointer-events:none;transition:opacity .4s;--l:1.5s}
+  .compris .touche,.compris .geste-tour{opacity:0}
 
   /* le cadre au pinceau, ouvert par le titre */
   .cadre{position:relative;z-index:1;padding:0 21px 20px 25px}
@@ -143,15 +149,16 @@
   dialog[open].monte{animation:monte .34s cubic-bezier(.16,1,.3,1)}
   @keyframes monte{from{transform:translateY(24%);opacity:.3}}
   .fiche{display:flex;flex-direction:column;height:100%}
-  .scene{position:relative;flex:1;min-height:0}
+  .scene{position:relative;flex:1;min-height:0;--ing-encre:var(--texte);--ing-police:var(--titre);--ing-police-texte:var(--corps);--ing-gras:var(--g-titre);--ing-espace:var(--e-titre);--ing-casse:var(--casse)}
   .scene model-viewer{width:100%;height:100%;background:transparent;--poster-color:transparent;--progress-bar-color:var(--accent);--progress-bar-height:2px;opacity:0;transition:opacity .3s;
     -webkit-mask-image:linear-gradient(#000 calc(100% - 44px),transparent);mask-image:linear-gradient(#000 calc(100% - 44px),transparent)}
   .scene model-viewer.pret{opacity:1}
-  .affiche{position:absolute;left:6%;width:88%;top:50%;transform:translateY(-50%);pointer-events:none;transition:opacity .35s .05s}
+  .affiche{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);pointer-events:none;transition:opacity .3s .12s}
   .affiche.fini{opacity:0}
   .barre{position:absolute;top:calc(env(safe-area-inset-top) + 8px);left:18px;right:12px;z-index:2;display:flex;justify-content:space-between;align-items:center;pointer-events:none}
   .barre button{pointer-events:auto}
   .ingr{min-height:44px;font:700 12.5px/1 var(--titre);letter-spacing:.13em;text-transform:uppercase;background:var(--souligne) 0 32px/calc(100% - .13em) 6px no-repeat;transition:background-size .3s,color .2s}
+  .ingr[hidden]{display:none}
   .ingr[aria-pressed="false"]{color:var(--doux);background-size:0 6px}
   .fermer{width:44px;height:44px;border-radius:50%;background:rgba(0,0,0,.5);color:#fff;display:grid;place-items:center}
   .bas-fiche{padding:12px 24px calc(env(safe-area-inset-bottom) + 14px)}
@@ -164,6 +171,7 @@
   .err{padding:48px 24px;text-align:center}
   ::view-transition-group(plat){animation-duration:.42s;animation-timing-function:cubic-bezier(.3,.9,.3,1);z-index:2}
   ::view-transition-old(root),::view-transition-new(root){animation-duration:.24s}
+  .retour::view-transition-old(plat){width:100%;height:100%;object-fit:cover}.retour::view-transition-new(plat){width:100%;height:100%;object-fit:contain}
   @media (prefers-reduced-motion:reduce){dialog[open].monte{animation:none}.cadre-pdf.trace{animation:none;-webkit-mask-image:none;mask-image:none}nav a,.ingr{transition:none}::view-transition-group(*),::view-transition-old(*),::view-transition-new(*){animation:none!important}}
 </style>
 </head>
@@ -181,14 +189,14 @@
 <dialog id="fiche" aria-labelledby="fNom">
   <div class="fiche">
     <div class="scene" id="scene">
-      <img class="affiche hide" id="affiche" alt="">
-      <model-viewer id="mv" camera-controls touch-action="pan-y" auto-rotate rotation-per-second="12deg" interaction-prompt="none"
-        camera-orbit="25deg 55deg auto" tone-mapping="neutral" environment-image="neutral" shadow-intensity="2" shadow-softness="1"
+      <canvas class="affiche hide" id="affiche" aria-hidden="true"></canvas>
+      <model-viewer id="mv" camera-controls touch-action="none" rotation-per-second="12deg" interaction-prompt="none"
+        camera-orbit="25deg 55deg auto" min-camera-orbit="auto 8deg 70%" max-camera-orbit="auto 88deg 150%" tone-mapping="neutral" environment-image="neutral" shadow-intensity="2" shadow-softness="1"
         ar ar-modes="webxr scene-viewer quick-look" ar-placement="floor" ar-scale="auto" alt="Le plat en 3D">
         <div slot="ar-button" style="display:none"></div>
       </model-viewer>
       <div class="barre">
-        <button class="ingr hide" id="ingr" aria-pressed="true">Ingrédients</button><span></span>
+        <button class="ingr" id="ingr" aria-pressed="false" hidden>Ingrédients</button><span></span>
         <button class="fermer" id="fermer" aria-label="Fermer"><svg class="ico"><use href="#i-x"/></svg></button>
       </div>
     </div>
@@ -258,7 +266,7 @@ function rubrique(c,ci,plats,premiere){
   let photo=null;
   (c.plats||[]).forEach((e)=>{
     const p=e.plat?plats.find((x)=>x.id===e.plat):null;
-    const f={id:p&&p.id,nom:e.nom||(p&&p.nom)||'',description:e.description??((p&&p.description)||''),prix:e.prix??((p&&p.prix)||''),modele:p&&p.modele,usdz:p&&p.usdz};
+    const f={id:p&&p.id,nom:e.nom||(p&&p.nom)||'',description:e.description??((p&&p.description)||''),prix:e.prix??((p&&p.prix)||''),modele:p&&p.modele,usdz:p&&p.usdz,vue:p&&p.vue};
     const b=el(f.modele?'button':'div','plat'), li=el('li'), l=el('span','ligne'), n=el('span','nom');
     if(e.photo&&e.photo.src){ const v=el('span','vue'+(e.photo.rect?' droite':'')), i=new Image(); i.alt=''; i.loading='lazy'; i.decoding='async'; i.src=e.photo.src; v.append(i); b.append(v); if(!ul.className) b.classList.add('avec'); }
     nomPlat(n,f.nom,!!f.modele); l.append(n,prix(f.prix)); b.append(l); if(f.description) b.append(el('span','desc',f.description));
@@ -322,51 +330,25 @@ function peindre(sec,ci){
     const fin=h2.lastElementChild.getBoundingClientRect().right-cadre.getBoundingClientRect().left, fs=parseFloat(getComputedStyle(h2).fontSize);
     Pinceau.encadrer(svg,{x0:1.5,x1:w-1.5,y0:h2.offsetTop+fs*.57,y1:h-1.5,depart:Math.min(w-30,Math.max(w*.41,fin+14))},{graine:ci+3,peindre:anim});
   };
-  new IntersectionObserver((e,io)=>{ if(!e[0].isIntersecting) return; io.disconnect(); vu=true; tracer(true); },{threshold:0,rootMargin:'0px 0px -12% 0px'}).observe(cadre);
+  new IntersectionObserver((e,io)=>{ if(!e.some((x)=>x.isIntersecting)) return; io.disconnect(); vu=true; tracer(true); },{threshold:0,rootMargin:'0px 0px -12% 0px'}).observe(cadre);
   let w0=cadre.clientWidth, h0=cadre.clientHeight;
   new ResizeObserver(()=>{ if(Math.abs(cadre.clientWidth-w0)<1&&Math.abs(cadre.clientHeight-h0)<1) return; w0=cadre.clientWidth; h0=cadre.clientHeight; if(vu) tracer(false); }).observe(cadre);
 }
 
 // ---- Le plat posé au coin de la page : c’est le scan 3D. Il tourne quand on fait défiler, ou sous le doigt. ----
-const ANGLE=40, NB=25, COL=5, BASE=25;   // mêmes réglages que pipeline/vignette.js
 function tablee(f,sec,premiere){
   const d=el('div','tablee'), b=el('button','photo'), im=new Image(); b.type='button'; b.setAttribute('aria-label',f.nom+', voir en 3D');
-  im.alt=''; im.decoding='async'; im.src='plats/vignettes/'+encodeURIComponent(f.id)+'.webp';
-  im.onload=()=>d.style.setProperty('--rp',(im.naturalHeight/im.naturalWidth).toFixed(4)); im.onerror=()=>d.remove();
-  b.append(im); d.append(b); f.photo=b; f.image=im.src; f.angle=()=>0;
+  im.alt=''; im.decoding='async'; im.src='plats/vignettes/'+encodeURIComponent(f.id)+'.webp'; im.onerror=()=>d.remove();
+  b.append(im); d.append(b); f.photo=b;
+  if(f.vue){
+    const c=PlatVivant.cadre(...f.vue); d.style.setProperty('--rp',c.rp.toFixed(4)); d.style.setProperty('--vide',c.vide.toFixed(4));
+    f.vif=PlatVivant.creer(b,{modele:'plats/vignettes/'+encodeURIComponent(f.id)+'.glb',rayon:f.vue[0],haut:f.vue[1],premier:premiere,toucher:()=>ouvrir(f),tourne:()=>d.classList.add('compris')});
+  } else { im.onload=()=>d.style.setProperty('--rp',(im.naturalHeight/im.naturalWidth).toFixed(4)); b.onclick=()=>ouvrir(f); }
   if(premiere){
-    const p=el('p','touche'); p.innerHTML='Touche le plat,<br>il est en 3D<svg viewBox="0 0 74 40" aria-hidden="true"></svg>';
-    const E=Etiquettes.trace, pts=[], P=[[0,38],[6,12],[34,0],[70,9]];
-    for(let i=0;i<=26;i++){ const t=i/26,k=1-t; pts.push([0,1].map((j)=>k*k*k*P[0][j]+3*k*k*t*P[1][j]+3*k*t*t*P[2][j]+t*t*t*P[3][j])); }
-    const tete=[[59,0],[63,2.6],[67,5.8],[70,9],[66,11.4],[61,13.6],[56.5,15]];
-    p.querySelector('svg').innerHTML=`<path d="${E.plume(pts,E.LARG.fleche,1)}"/><path d="${E.plume(tete,E.LARG.pointe,1)}"/>`; d.append(p);
+    const p=el('p','touche','Fais-le tourner, touche-le pour l’ouvrir'), s=document.createElementNS('http://www.w3.org/2000/svg','svg');
+    s.setAttribute('viewBox','0 0 300 56'); s.setAttribute('aria-hidden','true'); s.setAttribute('class','geste-tour'); d.append(p,s);
+    Pinceau.fleche(s,[[20,14],[66,52],[190,62],[262,22]],{e:4.6,graine:5,pointe:21});
   }
-  const tour=new Image(); tour.decoding='async';
-  tour.onload=()=>{
-    const cw=tour.naturalWidth/COL, ch=tour.naturalHeight/Math.ceil(NB/COL), c=el('canvas'), g=c.getContext('2d'); c.width=Math.round(cw); c.height=Math.round(ch);
-    let a=0, vise=0, i0=-1, main=0, raf=0, t0=0;
-    const dessiner=()=>{ const i=Math.round((a+1)/2*(NB-1)); if(i===i0) return; i0=i; g.clearRect(0,0,c.width,c.height); g.drawImage(tour,(i%COL)*cw,Math.floor(i/COL)*ch,cw,ch,0,0,c.width,c.height); };
-    const borne=(v)=>Math.max(-1,Math.min(1,v));
-    const defile=()=>{ const r=d.getBoundingClientRect(); return premiere?scrollY/240:(innerHeight*.42-(r.top+r.height/2))/260; };
-    const boucle=(t)=>{ raf=0;
-      if(t0){ const u=Math.min(1,(t-t0)/1500), k=1-Math.pow(1-u,3); a=.95*(1-k)+vise*k; if(u===1) t0=0; }
-      else a+=(vise-a)*.16;
-      dessiner(); if(t0||Math.abs(vise-a)>.004) raf=requestAnimationFrame(boucle); };
-    const va=()=>{ vise=borne(defile()+main); if(!raf) raf=requestAnimationFrame(boucle); };
-    f.angle=()=>a; dessiner(); im.replaceWith(c);
-    if(calme) return;
-    const vu=new IntersectionObserver((e)=>{ if(e[0].isIntersecting){ addEventListener('scroll',va,{passive:true}); va(); } else removeEventListener('scroll',va); }); vu.observe(d);
-    if(premiere&&performance.now()<6000&&scrollY<40){ t0=performance.now(); a=.95; va(); }
-    // sous le doigt : glisser fait tourner, toucher ouvre la fiche
-    let x0=null, m0=0, glisse=false;
-    b.onpointerdown=(e)=>{ x0=e.clientX; m0=main; glisse=false; };
-    b.onpointermove=(e)=>{ if(x0==null) return; const dx=e.clientX-x0; if(!glisse&&Math.abs(dx)<8) return; if(!glisse){ glisse=true; t0=0; try{ b.setPointerCapture(e.pointerId); }catch{} } main=m0-dx/110; vise=borne(defile()+main); main=vise-defile(); if(!raf) raf=requestAnimationFrame(boucle); };
-    b.onpointerup=b.onpointercancel=()=>{ x0=null; setTimeout(()=>{ glisse=false; },0); };
-    b.addEventListener('click',(e)=>{ if(glisse){ e.stopImmediatePropagation(); e.preventDefault(); } },true);
-  };
-  const charge=()=>{ tour.src='plats/vignettes/'+encodeURIComponent(f.id)+'-tour.webp'; };
-  premiere?charge():new IntersectionObserver((e,io)=>{ if(e[0].isIntersecting){ io.disconnect(); charge(); } },{rootMargin:'600px'}).observe(d);
-  b.addEventListener('click',()=>ouvrir(f));
   return d;
 }
 
@@ -410,34 +392,46 @@ function tablee(f,sec,premiere){
 // La photo de la carte vient se poser dans la fiche, puis laisse la place au modèle 3D, sous le même angle.
 function ouvrir(f,direct){
   if(platActif===f&&$('fiche').open) return;
-  platActif=f; const mv=$('mv'), aff=$('affiche'), th=BASE+f.angle()*ANGLE;
+  platActif=f; const mv=$('mv'), aff=$('affiche'), th=PlatVivant.BASE+(f.vif?f.vif.angle()%360:0), C=f.vif&&f.vif.cadre, copie=f.vif&&f.vif.copier(aff);
   const remplir=()=>{
     $('fNom').textContent=f.nom; $('fPrix').textContent=f.prix; $('fDesc').textContent=f.description; $('fDesc').classList.toggle('hide',!f.description);
-    Etiquettes.retirer(mv); $('ingr').classList.add('hide'); $('ingr').setAttribute('aria-pressed','true');
+    $('ingr').hidden=true;
     if(f.usdz) mv.setAttribute('ios-src',f.usdz); else mv.removeAttribute('ios-src');
     aff.classList.remove('fini','hide'); mv.classList.remove('pret');
-    const c=f.photo&&f.photo.querySelector('canvas'); aff.src=c?c.toDataURL('image/webp',.8):(f.image||''); if(!aff.getAttribute('src')) aff.classList.add('hide');
     if(!$('fiche').open) $('fiche').showModal();
+    if(copie) aff.style.width=C.large*2*Ingredients.echelle(mv,f.vue,f.vif.forme)+'px'; else aff.classList.add('hide');
   };
-  const visible=f.photo&&(()=>{ const r=f.photo.getBoundingClientRect(); return r.bottom>30&&r.top<innerHeight-60; })();
+  const visible=f.photo&&f.photo.isConnected&&(()=>{ const r=f.photo.getBoundingClientRect(); return r.bottom>30&&r.top<innerHeight-60; })();
   if(visible&&document.startViewTransition&&!calme){
     $('fiche').classList.remove('monte'); f.photo.style.viewTransitionName='plat';
     const vt=document.startViewTransition(()=>{ f.photo.style.viewTransitionName=''; aff.style.viewTransitionName='plat'; remplir(); });
     vt.finished.finally(()=>{ aff.style.viewTransitionName=''; });
   } else { $('fiche').classList.add('monte'); remplir(); }
+  fiches.forEach((x)=>x.vif&&x.vif.pause(true));   // la carte se repose pendant qu’on regarde un plat
   if(!direct) history.pushState({plat:f.id},'','#plat-'+encodeURIComponent(f.id));
-  const pret=async()=>{
+  const pret=()=>{
     if(platActif!==f) return;
-    const etiq=Etiquettes.charger(f.id), entree=Etiquettes.entree(mv,{depart:[th,52]});
     requestAnimationFrame(()=>requestAnimationFrame(()=>{ mv.classList.add('pret'); aff.classList.add('fini'); }));
-    const l=await etiq; await entree; if(platActif!==f||!l.length) return;
-    Etiquettes.lier($('fDesc'),f.description,l,(i)=>{ if($('ingr').getAttribute('aria-pressed')!=='true') $('ingr').click(); Etiquettes.focaliser(mv,i); });
-    Etiquettes.afficher(mv,l,{style:clair?'encre':'blanc',marges:{haut:60,bas:10,cote:10},retourBas:16}); $('ingr').classList.remove('hide');
+    // le plat arrive sous le même angle que sur la carte, puis il s'ouvre
+    if(!f.scene) f.scene=Ingredients.fiche(mv,{id:f.id,description:f.description,desc:$('fDesc'),bouton:$('ingr'),...styleIngredients()});
+    f.scene.reprendre([th,PlatVivant.PHI,C&&C.d]);
   };
-  if(mv.getAttribute('src')===f.modele&&mv.loaded) pret(); else { mv.addEventListener('load',pret,{once:true}); mv.src=f.modele; }
+  if(mv.src===f.modele&&mv.loaded) pret(); else { fiches.forEach((x)=>{ if(x!==f&&x.scene){ x.scene.finir(); x.scene=null; } }); mv.addEventListener('load',pret,{once:true}); mv.src=f.modele; }
 }
-function fermer(){ if($('fiche').open) $('fiche').close(); Etiquettes.retirer($('mv')); platActif=null; }
-$('ingr').onclick=()=>{ const b=$('ingr'), on=b.getAttribute('aria-pressed')!=='true'; b.setAttribute('aria-pressed',on); Etiquettes.masquer($('mv'),!on); };
+// les noms et les flèches prennent l'écriture et les couleurs de la carte
+function styleIngredients(){
+  const t=resto.theme||{}, v=(n)=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+  return {encre:t.texte||'#ffffff',police:v('--titre'),gras:t.titre_gras===false?400:800,espace:Math.min(.06,t.espace_titre??.02),capitales:t.capitales!==false,marges:{haut:62,bas:10,cote:16}};
+}
+// en fermant, le plat retourne à sa place sur la carte, tourné comme on l’a laissé
+function fermer(){
+  const f=platActif, mv=$('mv'), ouverte=$('fiche').open; platActif=null; if(!ouverte) return;
+  const fin=()=>{ $('fiche').close(); if(f&&f.scene&&f.scene.v) f.scene.v.remettre(); fiches.forEach((x)=>x.vif&&x.vif.pause(false)); };
+  const r=f&&f.vif&&f.vif.vivant&&mv.loaded&&f.photo.isConnected&&f.photo.getBoundingClientRect();
+  if(!r||calme||!document.startViewTransition||r.bottom<30||r.top>innerHeight-60) return fin();
+  f.vif.regarder(mv.getCameraOrbit().theta*180/Math.PI); mv.style.viewTransitionName='plat'; document.documentElement.classList.add('retour');
+  document.startViewTransition(()=>{ mv.style.viewTransitionName=''; f.photo.style.viewTransitionName='plat'; fin(); }).finished.finally(()=>{ f.photo.style.viewTransitionName=''; document.documentElement.classList.remove('retour'); });
+}
 // le bouton « retour » du téléphone ferme la fiche au lieu de quitter la carte
 const quitter=()=>{ if(history.state&&history.state.plat) history.back(); else { fermer(); history.replaceState(null,'',location.pathname+location.search); } };
 $('fermer').onclick=quitter; $('fiche').addEventListener('cancel',(e)=>{ e.preventDefault(); quitter(); });

@@ -5,7 +5,11 @@
   "description": "Premier essai, fait à partir de la vidéo du scan guidé.",
   "prix": "",
   "modele": "plats/manette.glb",
-  "statut": "pret"
+  "statut": "pret",
+  "vue": [
+   0.0966,
+   0.0474
+  ]
  },
  {
   "id": "manette-scan",
@@ -18,7 +22,11 @@
   "modele": "plats/manette-scan.glb",
   "statut": "pret",
   "cree": "2026-12-18T17:50:00Z",
-  "usdz": "plats/manette-scan.usdz"
+  "usdz": "plats/manette-scan.usdz",
+  "vue": [
+   0.0951,
+   0.0479
+  ]
  },
  {
   "id": "couscous-s9sf",
@@ -33,6 +41,10 @@
   "modele": "plats/couscous-s9sf.glb",
   "statut": "pret",
   "cree": "2026-12-19T18:48:29.142Z",
-  "usdz": "plats/couscous-s9sf.usdz"
+  "usdz": "plats/couscous-s9sf.usdz",
+  "vue": [
+   0.1352,
+   0.0497
+  ]
  }
 ]

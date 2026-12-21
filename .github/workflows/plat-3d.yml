@@ -60,13 +60,20 @@ jobs:
         env:
           OPENMVS_BIN: /opt/openmvs/bin/OpenMVS
         run: /tmp/v/bin/python pipeline/run_pending.py
-      - name: Image détourée du plat (pour la carte)
+      - name: Petite 3D et image détourée du plat (pour la carte)
         if: steps.check.outputs.n != '0'
         continue-on-error: true
         run: |
+          ids=$(python3 -c "import json;print(' '.join(k for k,v in json.load(open('/tmp/resultats.json')).items() if v))")
+          mkdir -p plats/vignettes
+          for id in $ids; do   # petite 3D légère, qui tourne en direct sur la carte
+            VUES=/tmp/vues.json /tmp/v/bin/python pipeline/mini.py "plats/$id.glb" "/tmp/$id-mini.glb"
+            npx --yes @gltf-transform/cli@4 webp "/tmp/$id-mini.glb" "/tmp/$id-mini.glb" --quality 80
+            npx --yes @gltf-transform/cli@4 meshopt "/tmp/$id-mini.glb" "plats/vignettes/$id.glb" --level medium
+          done
           npm i --no-save --silent playwright@1.49.1
           npx playwright install --with-deps chromium
-          node pipeline/vignette.js . $(python3 -c "import json;print(' '.join(k for k,v in json.load(open('/tmp/resultats.json')).items() if v))")
+          node pipeline/vignette.js . $ids
       - name: Garder le maillage brut (pour vérifier)
         if: always() && steps.check.outputs.n != '0'
         continue-on-error: true
