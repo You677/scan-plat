@@ -12,8 +12,8 @@
 <script>self.ModelViewerElement={meshoptDecoderLocation:'data:text/javascript,'}</script>
 <script type="module" src="lib/model-viewer.min.js"></script>
 <script src="lib/pinceau.js?v=6"></script>
-<script src="lib/lettrage.js?v=2"></script>
-<script src="lib/ingredients.js?v=13"></script>
+<script src="lib/lettrage.js?v=3"></script>
+<script src="lib/ingredients.js?v=14"></script>
 <script src="lib/plat-vivant.js?v=6"></script>
 <style>
   /* Couleurs et polices : restos/<id>.json (thème du restaurant).
@@ -52,7 +52,7 @@
 
   /* le plat scanné déborde du bord de la page, comme les photos de la carte imprimée */
   .tablee{position:relative;height:calc(var(--lp)*(var(--rp,.69) - var(--vide,0)) - 8px)}
-  .rub:first-child .tablee{margin-top:-80px}
+  .vedette+.rub{margin-top:26px}
   .photo{position:absolute;right:calc(var(--bord)*-1 - var(--lp)*.221);top:calc(var(--lp)*var(--vide,0)*-1);width:var(--lp);touch-action:pan-y;cursor:grab}
   .photo:active{cursor:grabbing}
   .photo model-viewer{position:absolute;inset:0;width:100%;height:100%;background:transparent;pointer-events:none;opacity:0;--poster-color:transparent;--progress-bar-height:0px}
@@ -66,6 +66,13 @@
   .flotte img{display:block;width:100%;height:auto;filter:drop-shadow(0 10px 12px rgba(0,0,0,.42))}
   .clair .flotte img{filter:none}
   .photo img,.photo canvas{display:block;width:100%;height:auto;-webkit-user-drag:none;user-select:none}
+  /* avant la 3D : la photo du plat sort de l'ombre, sans bord net */
+  .enphotos{--rp:.9}.enphotos .photo{height:calc(var(--lp)*var(--rp))}
+  .enphotos .photo canvas{-webkit-mask-image:radial-gradient(closest-side,#000 74%,transparent);mask-image:radial-gradient(closest-side,#000 74%,transparent)}
+  .photos,.photos.tour{position:absolute;inset:0;transition:opacity .6s;--tour-encre:#fff}.photos.fini{opacity:0}
+  .bientot{margin:0;min-height:54px;color:var(--doux);font-size:15px;line-height:1.4;text-wrap:balance}
+  .arrive{position:fixed;left:50%;top:44%;width:min(62vw,240px);margin-left:calc(min(62vw,240px)/-2);z-index:9;transition:opacity .35s;overflow:visible}.arrive.fini{opacity:0}
+  .arrive path{clip-path:inset(-8px calc(100% - var(--k,0)*100%) -8px -8px);transition:clip-path .3s}
   .touche{position:absolute;left:0;bottom:26px;width:112px;margin:0;font:400 clamp(12px,3.6vw,14px)/1.4 var(--corps);text-wrap:balance;pointer-events:none;transition:opacity .4s}
   .geste-tour{position:absolute;right:calc(var(--bord)*-1 + 8px);bottom:-2px;width:calc(var(--lp)*.674);height:auto;overflow:visible;pointer-events:none;transition:opacity .4s;--l:1.5s}
   .compris .touche,.compris .geste-tour{opacity:0}
@@ -131,7 +138,7 @@
   .mention{position:absolute;right:-17px;bottom:2px;max-height:calc(100% - 4px);margin:0;font-size:11px;line-height:13px;writing-mode:vertical-rl;transform:rotate(180deg)}
   .mention span{white-space:nowrap;display:inline-block;margin-top:10px}
   @media(min-width:520px){.page main{-webkit-mask-image:linear-gradient(90deg,transparent,#000 30px,#000 calc(100% - 30px),transparent);mask-image:linear-gradient(90deg,transparent,#000 30px,#000 calc(100% - 30px),transparent)}}
-  .exemple{margin-top:64px;color:var(--doux);font-size:13px;line-height:1.4;text-wrap:pretty}
+  .exemple{margin-top:64px;color:var(--doux);font-size:13px;line-height:1.4;text-wrap:pretty}.exemple a{color:inherit;text-underline-offset:3px}
 
   /* rubriques au bas de l’écran, sous le pouce */
   nav{position:fixed;left:0;right:0;bottom:0;z-index:5;display:flex;gap:26px;overflow-x:auto;scrollbar-width:none;padding:0 var(--bord) env(safe-area-inset-bottom);background-color:var(--fond);
@@ -205,15 +212,18 @@
       <div class="ligne"><span class="nom lt-pose" id="fNom"></span><span class="prix" id="fPrix"></span></div>
       <p class="desc" id="fDesc"></p>
       <button class="table" id="surTable"><svg class="ico" aria-hidden="true"><use href="#i-table"/></svg>Voir sur ma table</button>
-      <button class="camera" id="camera">Ça ne marche pas&nbsp;? Essaie le mode caméra</button>
+      <p class="bientot hide" id="bientot" aria-live="polite"></p>
+      <button class="camera" id="camera">Mode caméra</button>
     </div>
   </div>
 </dialog>
 
 <script>
-const R=new URLSearchParams(location.search).get('r')||'essai';
+const Q=new URLSearchParams(location.search), R=Q.get('r')||'essai';
+// une démo : carte.html?d=<id>#<clé>. La carte arrive d'un coffre (lib/demo.js), le plat est montré en photos tant que sa 3D se calcule.
+const DEMO=Q.get('d')?{id:Q.get('d'),cle:location.hash.slice(1)}:null;
 // aperçu depuis « Ma carte » : la page affiche la carte en cours de réglage, avant l'enregistrement
-let apercu=null; try{ if(parent!==window&&new URLSearchParams(location.search).has('apercu')) apercu=parent.carteEnCours(); }catch{}
+let apercu=null; try{ if(parent!==window&&Q.has('apercu')) apercu=parent.carteEnCours(); }catch{}
 const $=(i)=>document.getElementById(i);
 const calme=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const el=(tag,cls,txt)=>{ const x=document.createElement(tag); if(cls) x.className=cls; if(txt!=null) x.textContent=txt; return x; };
@@ -251,7 +261,7 @@ function theme(t={}){
 // « Plat (2 broches) » : ce qui est entre parenthèses s’écrit en petit, comme sur la carte imprimée.
 function nomPlat(x,nom,en3d){
   const m=/^(.*?)\s*(\([^)]*\))\s*$/.exec(nom||'');
-  x.textContent=m?m[1]:(nom||''); if(m) x.append(' ',el('small','',m[2])); if(en3d) x.append(' ',el('small','en3d','(en 3D)'));
+  x.textContent=m?m[1]:(nom||''); if(m) x.append(' ',el('small','',m[2])); if(en3d) x.append(' ',el('small','en3d',en3d));
 }
 
 // ---- Construction de la carte ----
@@ -268,18 +278,18 @@ function rubrique(c,ci,plats,premiere){
   let photo=null;
   (c.plats||[]).forEach((e)=>{
     const p=e.plat?plats.find((x)=>x.id===e.plat):null;
-    const f={id:p&&p.id,nom:e.nom||(p&&p.nom)||'',description:e.description??((p&&p.description)||''),prix:e.prix??((p&&p.prix)||''),modele:p&&p.modele,usdz:p&&p.usdz,vue:p&&p.vue};
-    const b=el(f.modele?'button':'div','plat'), li=el('li'), l=el('span','ligne'), n=el('span','nom');
+    const A=p&&p.modele?null:(resto.attente||{})[e.plat], f={id:p?p.id:e.plat,attente:A,nom:e.nom||(p&&p.nom)||'',description:e.description??((p&&p.description)||''),prix:e.prix??((p&&p.prix)||''),modele:p&&p.modele,usdz:p&&p.usdz,vue:p&&p.vue};
+    const b=el(f.modele||A?'button':'div','plat'), li=el('li'), l=el('span','ligne'), n=el('span','nom');
     if(e.photo&&e.photo.src){ const v=el('span','vue'+(e.photo.rect?' droite':'')), i=new Image(); i.alt=''; i.loading='lazy'; i.decoding='async'; i.src=e.photo.src; v.append(i); b.append(v); if(!ul.className) b.classList.add('avec'); }
-    nomPlat(n,f.nom,!!f.modele); l.append(n,prix(f.prix)); b.append(l); if(f.description) b.append(el('span','desc',f.description));
-    if(f.modele){ b.type='button'; b.setAttribute('aria-label',[f.nom,f.prix,'voir en 3D'].filter(Boolean).join(', ')); b.onclick=()=>ouvrir(f); if(!fiches.has(f.id)) fiches.set(f.id,f); if(!photo) photo=f; }
+    nomPlat(n,f.nom,f.modele?'(en 3D)':A?'(bientôt en 3D)':''); l.append(n,prix(f.prix)); b.append(l); if(f.description) b.append(el('span','desc',f.description));
+    if(f.modele||A){ b.type='button'; b.setAttribute('aria-label',[f.nom,f.prix,f.modele?'voir en 3D':'voir en photos'].filter(Boolean).join(', ')); b.onclick=()=>ouvrir(f); f.ligne=n; if(!fiches.has(f.id)) fiches.set(f.id,f); if(!photo&&f.id!==resto.vedette) photo=f; }
     li.append(b); ul.append(li);
   });
   cadre.append(ul);
   (c.supplements||[c.supplement]).forEach((s)=>{ if(!s||!(s.texte||s.prix)) return; const p=el('p','supp','*'+(s.texte||'').replace(/^\*/,'')); if(s.prix) p.append(' ',el('b','',s.prix)); if(s.detail) p.append(el('small','',s.detail)); cadre.append(p); });
   const P=(c.photos||[]).filter((x)=>x&&x.src), haut=P.filter((x)=>x.place==='haut');
-  if(photo) sec.append(tablee(photo,sec,premiere));   // le plat scanné prend la place de la photo du haut
-  else if(haut.length){ const b=bande(haut,'haut',!ci); if(ci) sec.append(b); else { document.querySelector('.page').prepend(b); document.querySelector('.tete').style.minHeight=`calc(${b.style.getPropertyValue('--h')}*var(--u) + 26px)`; } }
+  if(photo) sec.append(tuile(photo,premiere));   // le plat scanné prend la place de la photo du haut
+  else if(haut.length&&(ci||!resto.vedette)){ const b=bande(haut,'haut',!ci); if(ci) sec.append(b); else { document.querySelector('.page').prepend(b); document.querySelector('.tete').style.minHeight=`calc(${b.style.getPropertyValue('--h')}*var(--u) + 26px)`; } }
   sec.append(cadre);
   // sous le cadre : note, listes, petits blocs dessinés, mention le long du bord
   const bloc=el('div','bloc'), L=(c.listes||[]).filter((x)=>x.titre||(x.items||[]).length).map((x)=>{ const g=el('div'); if(x.titre) g.append(el('h3','',x.titre.replace(/\s*:?\s*$/,'\u00a0:'))); const u=el('ul'); (x.items||[]).forEach((i)=>u.append(el('li','',i))); g.append(u); return g; });
@@ -339,28 +349,68 @@ function peindre(sec,ci){
 }
 
 // ---- Le plat posé au coin de la page : c’est le scan 3D. Il tourne quand on fait défiler, ou sous le doigt. ----
-function tablee(f,sec,premiere){
-  const d=el('div','tablee'), b=el('button','photo'), im=new Image(); b.type='button'; b.setAttribute('aria-label',f.nom+', voir en 3D');
-  im.alt=''; im.decoding='async'; im.src='plats/vignettes/'+encodeURIComponent(f.id)+'.webp'; im.onerror=()=>d.remove();
+function tuile(f,premiere){ f.premiere=premiere; return f.tuile=f.modele?tablee(f,premiere):enPhotos(f,premiere); }
+function tablee(f,premiere){
+  const d=el('div','tablee'), b=el('button','photo'), im=new Image(), v=(f.base||'')+'plats/vignettes/'+encodeURIComponent(f.id); b.type='button'; b.setAttribute('aria-label',f.nom+', voir en 3D');
+  im.alt=''; im.decoding='async'; im.src=v+'.webp'; im.onerror=()=>{ if(!f.vue) d.remove(); };
   b.append(im); d.append(b); f.photo=b;
   if(f.vue){
     const c=PlatVivant.cadre(...f.vue); d.style.setProperty('--rp',c.rp.toFixed(4)); d.style.setProperty('--vide',c.vide.toFixed(4));
-    f.vif=PlatVivant.creer(b,{modele:'plats/vignettes/'+encodeURIComponent(f.id)+'.glb',rayon:f.vue[0],haut:f.vue[1],premier:premiere,toucher:()=>ouvrir(f),tourne:()=>d.classList.add('compris')});
-  } else { im.onload=()=>d.style.setProperty('--rp',(im.naturalHeight/im.naturalWidth).toFixed(4)); b.onclick=()=>ouvrir(f); }
-  if(premiere){
-    const p=el('p','touche','Fais-le tourner, touche-le pour l’ouvrir'), s=document.createElementNS('http://www.w3.org/2000/svg','svg');
-    s.setAttribute('viewBox','0 0 300 56'); s.setAttribute('aria-hidden','true'); s.setAttribute('class','geste-tour'); d.append(p,s);
-    Pinceau.fleche(s,[[20,14],[66,52],[190,62],[262,22]],{e:4.6,graine:5,pointe:21});
-  }
+    f.vif=PlatVivant.creer(b,{modele:v+'.glb',rayon:f.vue[0],haut:f.vue[1],premier:premiere,toucher:()=>ouvrir(f),tourne:()=>d.classList.add('compris')});
+  } else { im.onload=()=>{ d.style.setProperty('--rp',(im.naturalHeight/im.naturalWidth).toFixed(4)); remonter(); }; b.onclick=()=>ouvrir(f); }
+  if(premiere) invite(d);
   return d;
+}
+// Pas encore de 3D : les photos du film, qu'on fait tourner de la même façon
+function enPhotos(f,premiere){
+  const d=el('div','tablee enphotos'), b=el('div','photo'), A=f.attente; b.tabIndex=0; b.setAttribute('role','button'); b.setAttribute('aria-label',f.nom+', voir en photos'); d.append(b); f.photo=b;
+  b.onkeydown=(e)=>{ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); ouvrir(f); } };
+  f.images=f.images||(A.local?Promise.resolve(A.local):Demo.photos(DEMO,f.id));   // local : aperçu, avant l'envoi
+  f.images.then((x)=>{ if(f.attente&&d.isConnected) f.petitTour=Tour.creer(b,{src:x.tour,nette:x.nette&&{vue:A.vue,src:x.nette},n:A.n,colonnes:A.colonnes,depart:A.vue,balance:premiere?5:0,repos:A.vue,ouvrir:()=>ouvrir(f),tourne:()=>d.classList.add('compris')}); }).catch(()=>d.remove());
+  if(premiere) invite(d);
+  return d;
+}
+// Le plat remonte à côté du nom du resto sans jamais passer dessus : juste assez pour que son ovale évite chaque ligne de texte.
+function remonter(){
+  const d=document.querySelector('.vedette .tablee,.rub:first-child .tablee'), p=d&&d.querySelector('.photo'); if(!p) return; d.style.marginTop='0px';
+  const r=p.getBoundingClientRect(), css=getComputedStyle(d), nu=d.classList.contains('enphotos'), h=r.width*(+css.getPropertyValue('--rp')||.69), sommet=r.top+h*(nu?.05:+css.getPropertyValue('--vide')||0), a=r.width/2*(nu?.9:.97), b=(r.top+h-sommet)/2, cx=r.left+r.width/2, R=document.createRange(); let m=80;   // l'image n'est pas forcément arrivée : on se fie à ses proportions
+  for(const x of document.querySelectorAll('.tete>:not(.hide)')){ R.selectNodeContents(x); for(const l of x.id==='logo'?[x.getBoundingClientRect()]:R.getClientRects()){ const e=(Math.max(l.left,Math.min(l.right,cx))-cx)/a; if(Math.abs(e)<1) m=Math.min(m,sommet+b-b*Math.sqrt(1-e*e)-l.bottom-6); } }
+  d.style.marginTop=-Math.round(m)+'px';
+}
+function invite(d){
+  const p=el('p','touche',Lettrage.dit('Fais-\u2060le tourner, touche-\u2060le pour l’ouvrir','Faites-\u2060le tourner, touchez-\u2060le pour l’ouvrir')), s=document.createElementNS('http://www.w3.org/2000/svg','svg');
+  s.setAttribute('viewBox','0 0 300 56'); s.setAttribute('aria-hidden','true'); s.setAttribute('class','geste-tour'); d.append(p,s);
+  Pinceau.fleche(s,[[20,14],[66,52],[190,62],[262,22]],{e:4.6,graine:5,pointe:21});
+}
+
+// ---- Une démo ----
+const script=(src)=>new Promise((ok,ko)=>{ const x=document.createElement('script'); x.src=src; x.onload=ok; x.onerror=ko; document.head.append(x); });
+const outils=()=>Promise.all(['depot','coffre','tour','demo'].map((n)=>script(`lib/${n}.js?v=1`)));
+async function lireDemo(){
+  const m=el('meta'); m.name='robots'; m.content='noindex'; document.head.append(m);
+  await outils();
+  // un trait de pinceau avance pendant que la carte arrive
+  const s=document.createElementNS('http://www.w3.org/2000/svg','svg'); s.setAttribute('viewBox','0 0 300 20'); s.setAttribute('class','arrive'); s.setAttribute('role','img'); s.setAttribute('aria-label','La carte arrive'); document.body.append(s);
+  s.innerHTML=`<path fill="currentColor" d="${Pinceau.courbe([[6,11],[96,5],[204,16],[294,9]],{e:7,graine:8})}"/>`; const voile=(k)=>s.style.setProperty('--k',k); voile(.04);
+  try{ const {carte,fichiers}=await Demo.ouvrir(DEMO,voile); voile(1); return Coffre.relier(carte,fichiers); } finally { s.classList.add('fini'); setTimeout(()=>s.remove(),400); }
+}
+// La 3D vient d'arriver : elle prend la place des photos, sur la carte et dans la fiche si elle est ouverte.
+async function arrivee(f,p){
+  if(!p||p.statut!=='pret'){ f.attente.rate=true; if(platActif===f) enAttente(f); return; }
+  f.base=await Depot.base(p.modele); f.vue=p.vue; f.modele=f.base+p.modele; f.attente=null; f.liste=Ingredients.charger(f.id,f.base); f.surPlace=!f.base;
+  const m=f.ligne.querySelector('.en3d'); if(m) m.textContent='(en 3D)';
+  const avant=f.tuile; if(f.petitTour) f.petitTour.finir(); if(avant){ avant.replaceWith(tuile(f,f.premiere)); remonter(); if(!calme) f.tuile.animate([{opacity:0,transform:'scale(.92)'},{opacity:1,transform:'none'}],{duration:700,easing:'cubic-bezier(.16,1,.3,1)'}); }
+  if(platActif===f&&$('fiche').open){ clearInterval(attente); remplirBas(f); montrer3D(f); }
+  // la réalité augmentée du téléphone attend que le fichier soit sur le site
+  Demo.attendreSite(p.usdz||p.modele).then((ok)=>{ f.surPlace=ok; f.usdz=ok?p.usdz:''; if(platActif===f){ if(f.usdz) $('mv').setAttribute('ios-src',f.usdz); remplirBas(f); } });
 }
 
 (async()=>{
   try{
     const [r,plats]=await Promise.all([
-      apercu||fetch('restos/'+encodeURIComponent(R)+'.json?'+Date.now(),{cache:'no-store'}).then((x)=>{ if(!x.ok) throw 0; return x.json(); }),
+      apercu||(DEMO?lireDemo():fetch('restos/'+encodeURIComponent(R)+'.json?'+Date.now(),{cache:'no-store'}).then((x)=>{ if(!x.ok) throw 0; return x.json(); })),
       fetch('plats/plats.json?'+Date.now(),{cache:'no-store'}).then((x)=>x.json()).catch(()=>[])]);
-    resto=r; theme(r.theme);
+    resto=r; theme(r.theme); if(r.attente&&!DEMO) await outils();
     document.title=r.nom; $('nomResto').textContent=r.nom;
     if(r.infos){ $('infos').textContent=r.infos; $('infos').classList.remove('hide'); }
     if(r.logo){ $('logo').src=r.logo; $('logo').alt=r.nom; $('logo').classList.remove('hide'); $('nomResto').classList.add('hide'); }
@@ -371,8 +421,15 @@ function tablee(f,sec,premiere){
       main.append(sec);
     });
     if(C.length<2) nav.classList.add('hide');
+    if(fiches.has(r.vedette)){ const v=el('section','vedette'); v.append(tuile(fiches.get(r.vedette),true)); main.prepend(v); }   // le plat filmé ouvre la carte
     if(r.exemple) main.after(el('p','exemple',r.exemple));
-    await Promise.race([document.fonts.ready,new Promise((ok)=>setTimeout(ok,1200))]);
+    if(DEMO){
+      const p=el('p','exemple',`Démo préparée pour ${r.nom}, visible seulement avec ce lien.`); main.after(p);
+      if(localStorage.getItem('ghToken')){ const a=el('a','','Modifier cette démo'); a.href=Demo.adresse(DEMO,'demo.html'); p.append(' ',a); }   // l'appareil de celui qui prépare les démos
+      fiches.forEach((f)=>{ if(f.attente) Demo.suivre(f.id,f.attente.cree,(x)=>arrivee(f,x)); });
+    }
+    remonter(); $('logo').onload=remonter; addEventListener('resize',remonter);
+    await Promise.race([document.fonts.ready,new Promise((ok)=>setTimeout(ok,1200))]); remonter();
     main.querySelectorAll('.rub').forEach(peindre);
     // la rubrique lue est soulignée dans la barre du bas
     const liens=[...nav.querySelectorAll('a')];
@@ -388,7 +445,7 @@ function tablee(f,sec,premiere){
     nav.onclick=(e)=>{ const l=e.target.closest('a'); if(!l) return; e.preventDefault(); choisi=l; actif(l); document.querySelector(l.hash).scrollIntoView({behavior:calme?'auto':'smooth'}); };
     // lien direct vers un plat : carte.html?r=…#plat-<id>
     const id=decodeURIComponent(location.hash.replace(/^#plat-/,'')); if(location.hash.startsWith('#plat-')&&fiches.has(id)) ouvrir(fiches.get(id),true);
-  }catch(e){ console.error(e); document.body.innerHTML='<p class="err">Cette carte est introuvable. Vérifie le lien ou le QR code.</p>'; }
+  }catch(e){ console.error(e); document.body.innerHTML=`<p class="err">${DEMO?'Cette démo s’ouvre avec le lien complet du QR code. Scannez-le à nouveau.':'Cette carte est introuvable. Vérifiez le lien ou le QR code.'}</p>`; }
 })();
 
 // ---- Fiche du plat ----
@@ -398,11 +455,12 @@ function ouvrir(f,direct){
   platActif=f; const mv=$('mv'), aff=$('affiche'), th=PlatVivant.BASE+(f.vif?f.vif.angle()%360:0), C=f.vif&&f.vif.cadre, copie=f.vif&&f.vif.copier(aff);
   const remplir=()=>{
     Lettrage.ecrire($('fNom'),f.nom); $('fPrix').textContent=f.prix; $('fDesc').textContent=f.description; $('fDesc').classList.toggle('hide',!f.description);
-    $('ingr').hidden=true; f.liste=f.liste||Ingredients.charger(f.id); f.liste.then((l)=>{ if(platActif===f) $('camera').textContent=l.length?'Mode caméra : le plat s’ouvre sur ta table':'Ça ne marche pas ? Essaie le mode caméra'; });
+    $('ingr').hidden=true; if(f.modele){ f.liste=f.liste||Ingredients.charger(f.id,f.base); f.liste.then((l)=>{ if(platActif===f) $('camera').textContent=l.length?Lettrage.dit('Mode caméra : le plat s’ouvre sur ta table','Mode caméra : le plat s’ouvre sur votre table'):Lettrage.dit('Ça ne marche pas ? Essaie le mode caméra','Ça ne marche pas ? Essayez le mode caméra'); }); }
     if(f.usdz) mv.setAttribute('ios-src',f.usdz); else mv.removeAttribute('ios-src');
-    aff.classList.remove('fini','hide'); mv.classList.remove('pret');
+    aff.classList.remove('fini','hide'); mv.classList.remove('pret'); remplirBas(f);
     if(!$('fiche').open) $('fiche').showModal();
     if(copie) aff.style.width=C.large*2*Ingredients.echelle(mv,f.vue,f.vif.forme)+'px'; else aff.classList.add('hide');
+    if(f.attente) enAttente(f);
   };
   const visible=f.photo&&f.photo.isConnected&&(()=>{ const r=f.photo.getBoundingClientRect(); return r.bottom>30&&r.top<innerHeight-60; })();
   if(visible&&document.startViewTransition&&!calme){
@@ -411,16 +469,31 @@ function ouvrir(f,direct){
     vt.finished.finally(()=>{ aff.style.viewTransitionName=''; });
   } else { $('fiche').classList.add('monte'); remplir(); }
   fiches.forEach((x)=>x.vif&&x.vif.pause(true));   // la carte se repose pendant qu’on regarde un plat
-  if(!direct) history.pushState({plat:f.id},'','#plat-'+encodeURIComponent(f.id));
+  if(!direct) history.pushState({plat:f.id},'',DEMO?undefined:'#plat-'+encodeURIComponent(f.id));   // le # d'une démo garde sa clé
+  if(!f.attente) montrer3D(f,[th,PlatVivant.PHI,C&&C.d]);
+}
+function montrer3D(f,vue=[PlatVivant.BASE,PlatVivant.PHI,f.vue&&PlatVivant.cadre(...f.vue).d]){
+  const mv=$('mv'), aff=$('affiche');
   const pret=()=>{
     if(platActif!==f) return;
-    requestAnimationFrame(()=>requestAnimationFrame(()=>{ mv.classList.add('pret'); aff.classList.add('fini'); }));
+    requestAnimationFrame(()=>requestAnimationFrame(()=>{ mv.classList.add('pret'); aff.classList.add('fini'); finirPhotos(); }));
     // le plat arrive sous le même angle que sur la carte, puis il s'ouvre
     if(!f.scene) f.scene=Ingredients.fiche(mv,{id:f.id,liste:f.liste,description:f.description,desc:$('fDesc'),bouton:$('ingr'),...styleIngredients()});
-    f.scene.reprendre([th,PlatVivant.PHI,C&&C.d]);
+    f.scene.reprendre(vue);
   };
   if(mv.src===f.modele&&mv.loaded) pret(); else { fiches.forEach((x)=>{ if(x!==f&&x.scene){ x.scene.finir(); x.scene=null; } }); mv.addEventListener('load',pret,{once:true}); mv.src=f.modele; }
 }
+// ---- Tant que la 3D se calcule : le plat en photos, avec ses flèches peintes ----
+let grandTour=null, attente=0;
+function enAttente(f){
+  if(!grandTour){
+    const d=el('div','photos'), A=f.attente; $('scene').prepend(d);
+    grandTour={d,t:null}; const moi=grandTour; f.images.then((x)=>{ if(grandTour===moi) moi.t=Tour.creer(d,{src:x.tour,nette:x.nette&&{vue:A.vue,src:x.nette},n:A.n,colonnes:A.colonnes,touches:A.annotes||[],repos:A.vue,auto:true}); });
+  }
+  clearInterval(attente); const dire=()=>{ $('bientot').textContent=f.attente&&f.attente.cree&&!f.attente.rate?`La 3D arrive ${Demo.dans(f.attente.cree)}. ${Lettrage.dit('En attendant, fais tourner les photos.','En attendant, faites tourner les photos.')}`:Lettrage.dit('Fais tourner les photos du doigt.','Faites tourner les photos du doigt.'); }; dire(); attente=setInterval(dire,5000);
+}
+function finirPhotos(){ clearInterval(attente); const g=grandTour; grandTour=null; if(!g) return; g.d.classList.add('fini'); setTimeout(()=>{ if(g.t) g.t.finir(); g.d.remove(); },700); }
+function remplirBas(f){ const ar=!!f.modele&&f.surPlace!==false; $('surTable').classList.toggle('hide',!ar); $('camera').classList.toggle('hide',!ar); $('bientot').classList.toggle('hide',ar); if(!ar&&f.modele) $('bientot').textContent=Lettrage.dit('Dans un instant, tu pourras aussi le voir sur ta table.','Dans un instant, vous pourrez aussi le voir sur votre table.'); }
 // les noms et les flèches prennent l'écriture et les couleurs de la carte
 function styleIngredients(){
   const t=resto.theme||{}, v=(n)=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
@@ -429,18 +502,22 @@ function styleIngredients(){
 // en fermant, le plat retourne à sa place sur la carte, tourné comme on l’a laissé
 function fermer(){
   const f=platActif, mv=$('mv'), ouverte=$('fiche').open; platActif=null; if(!ouverte) return;
-  const fin=()=>{ $('fiche').close(); if(f&&f.scene&&f.scene.v) f.scene.v.remettre(); fiches.forEach((x)=>x.vif&&x.vif.pause(false)); };
+  const fin=()=>{ $('fiche').close(); finirPhotos(); if(f&&f.scene&&f.scene.v) f.scene.v.remettre(); fiches.forEach((x)=>x.vif&&x.vif.pause(false)); };
   const r=f&&f.vif&&f.vif.vivant&&mv.loaded&&f.photo.isConnected&&f.photo.getBoundingClientRect();
   if(!r||calme||!document.startViewTransition||r.bottom<30||r.top>innerHeight-60) return fin();
   f.vif.regarder(mv.getCameraOrbit().theta*180/Math.PI); mv.style.viewTransitionName='plat'; document.documentElement.classList.add('retour');
   document.startViewTransition(()=>{ mv.style.viewTransitionName=''; f.photo.style.viewTransitionName='plat'; fin(); }).finished.finally(()=>{ f.photo.style.viewTransitionName=''; document.documentElement.classList.remove('retour'); });
 }
 // le bouton « retour » du téléphone ferme la fiche au lieu de quitter la carte
-const quitter=()=>{ if(history.state&&history.state.plat) history.back(); else { fermer(); history.replaceState(null,'',location.pathname+location.search); } };
+const quitter=()=>{ if(history.state&&history.state.plat) history.back(); else { fermer(); history.replaceState(null,'',location.pathname+location.search+(DEMO?location.hash:'')); } };
 $('fermer').onclick=quitter; $('fiche').addEventListener('cancel',(e)=>{ e.preventDefault(); quitter(); });
 addEventListener('popstate',()=>{ const p=history.state&&history.state.plat; if(p&&fiches.has(p)) ouvrir(fiches.get(p),true); else fermer(); });
 // AR du téléphone (Apple Quick Look / Google Scene Viewer) ; sinon notre mode caméra
-const camera=()=>{ location.href='table.html?p='+encodeURIComponent(platActif.id)+Lettrage.suite; };
+// elle garde les couleurs de la carte et le nom du plat ; ce qui suit le # ne quitte pas le téléphone
+const camera=()=>{
+  const t=resto.theme||{}, teintes=t.style==='ardoise'?'':['fond','texte'].filter((k)=>/^#[0-9a-f]{6}$/i.test(t[k]||'')).map((k)=>`&${k}=${t[k].slice(1)}`).join('');
+  location.href='table.html?p='+encodeURIComponent(platActif.id)+Lettrage.suite+teintes+'#'+encodeURIComponent(platActif.nom);
+};
 $('surTable').onclick=async()=>{ const mv=$('mv'); if(mv.canActivateAR){ try{ await mv.activateAR(); return; }catch(e){} } camera(); };
 $('mv').addEventListener('ar-status',(e)=>{ if(e.detail.status==='failed') camera(); });
 $('camera').onclick=camera;

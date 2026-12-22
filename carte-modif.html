@@ -5,7 +5,8 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Ma carte</title>
 <script src="lib/qrcode.js"></script>
-<script src="lib/lettrage.js?v=2"></script>
+<script src="lib/lettrage.js?v=3"></script>
+<script src="lib/ambiance.js?v=1"></script>
 <link rel="stylesheet" href="lib/fonts/fonts.css?v=7">
 <link rel="stylesheet" href="lib/admin.css?v=5">
 <style>
@@ -245,12 +246,14 @@ async function importer(fichier){
     const dossier=`restos/${R}/${Date.now().toString(36)}/`; o.fichiers.forEach((b,n)=>neufs.set(dossier+n,{blob:b,url:URL.createObjectURL(b)}));
     const anciens=resto.categories.flatMap((c)=>c.plats).filter((e)=>e.plat), nouveau=images(o.resto,(s)=>dossier+s);
     resto={...nouveau,nom:nouveau.nom||(resto.exemple?'':resto.nom)||'',...(resto.logo?{logo:resto.logo}:{})};
+    resto.theme.style_noms=Ambiance.choisir(resto).style;   // l’ambiance du plat en 3D suit la nouvelle carte
     // les plats déjà scannés gardent leur 3D : on les retrouve par leur nom
     const tous=resto.categories.flatMap((c)=>c.plats.map((e)=>({c,e}))), aRelier=[], relies=[];
     plats.filter((p)=>p.modele&&anciens.some((e)=>e.plat===p.id)).forEach((p)=>{ const noms=[p.nom,...anciens.filter((e)=>e.plat===p.id).map((e)=>e.nom)], m=tous.map((x)=>({x,n:Math.max(...noms.map((n)=>proche(n,x.e.nom)))})).sort((a,b)=>b.n-a.n)[0]; if(m&&m.n>.7){ m.x.e.plat=p.id; relies.push([p,m.x.e]); } else aRelier.push(p); });
     const nPhotos=[...o.fichiers.keys()].filter((n)=>n.startsWith('photo-')).length;
     const s=(n,x)=>n+' '+x+(n>1?'s':'');
     E.replaceChildren(el('b',{},`${s(o.nPlats,'plat')}, ${s(resto.categories.length,'rubrique')}${nPhotos?', '+s(nPhotos,'photo'):''}.`),' Vérifie avec l’aperçu, corrige si besoin, puis enregistre.');
+    E.append(el('div',{style:'margin-top:8px'},`Pour le plat en 3D, j’ai pris l’ambiance « ${Lettrage.STYLES[resto.theme.style_noms].nom} » d’après la carte. Tu peux la changer plus bas.`));
     relies.forEach(([p,e])=>E.append(el('div',{style:'margin-top:8px'},`Ton plat 3D « ${p.nom} » est relié à « ${e.nom} ».`)));
     aRelier.forEach((p)=>{ const sel=el('select',{},el('option',{value:''},'Ne pas le mettre sur la carte')); resto.categories.forEach((c)=>{ const g=el('optgroup',{label:c.nom}); c.plats.forEach((e)=>{ const op=el('option',{},e.nom); op.plat=e; g.append(op); }); sel.append(g); });
       sel.onchange=()=>{ tous.forEach((x)=>{ if(x.e.plat===p.id) delete x.e.plat; }); const op=sel.selectedOptions[0]; if(op.plat) op.plat.plat=p.id; touche(); dessiner(); }; E.append(el('label',{},`À quel plat relier ton scan 3D « ${p.nom} » ?`),sel); });

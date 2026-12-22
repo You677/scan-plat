@@ -9,9 +9,9 @@
 <script type="module" src="lib/model-viewer.min.js"></script>
 <script src="lib/pinceau.js?v=6"></script>
 <script src="lib/plat-vivant.js?v=6"></script>
-<script src="lib/lettrage.js?v=2"></script>
+<script src="lib/lettrage.js?v=3"></script>
 <script>Lettrage.regler();</script>
-<script src="lib/ingredients.js?v=13"></script>
+<script src="lib/ingredients.js?v=14"></script>
 <style>
   /* même ardoise et même écriture que la carte */
   html{background:#1a1b20}
@@ -114,7 +114,7 @@ addEventListener('deviceorientation',(e)=>{
 // Avancement du calcul 3D : on lit l’état du calcul sur GitHub (public) et on estime le temps restant.
 async function suivi(p){
   const T=$('pctTxt'), B=$('pctBar');
-  const cree=Date.parse(p.cree||'')||Date.now(); const DUREE=40*60e3;
+  const cree=Date.parse(p.cree||'')||Date.now(); const DUREE=3.5*60e3;   // calcul, puis mise à jour du site
   const maj=async()=>{
     try{
       const plats=await (await fetch('plats/plats.json?'+Date.now(),{cache:'no-store'})).json();
@@ -132,10 +132,10 @@ async function suivi(p){
     else{
       const f=Math.min(0.97,(Date.now()-debut)/DUREE), pct=Math.max(3,Math.round(f*100));
       const reste=Math.max(1,Math.round((DUREE-(Date.now()-debut))/60e3));
-      T.textContent=pct>=97?'3D en préparation : 97 %, presque fini…':`3D en préparation : ${pct} % (encore ~${reste} min)`;
+      T.textContent=pct>=97?'3D en préparation : 97 %, presque fini…':`3D en préparation : ${pct} %, encore ${reste} minute${reste>1?'s':''} environ`;
       B.style.width=pct+'%';
     }
-    setTimeout(maj,20000);
+    setTimeout(maj,10000);
   };
   maj();
 }

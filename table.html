@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
-<title>Le plat sur ta table</title>
+<title>Le plat sur la table</title>
 <!-- Moteur de suivi 3D (SLAM) de 8th Wall, hébergé ici, sans compte ni clé. -->
 <script src="lib/8thwall/xr.js" async data-preload-chunks="slam"></script>
 <script src="lib/pinceau.js?v=6"></script>
-<script src="lib/lettrage.js?v=2"></script>
+<script src="lib/lettrage.js?v=3"></script>
 <script>Lettrage.regler();</script>
-<script src="lib/ingredients.js?v=13"></script>
+<script src="lib/ingredients.js?v=14"></script>
 <link rel="stylesheet" href="lib/fonts/fonts.css?v=7">
 <style>
   html,body{margin:0;height:100%;background:#000;color:#fff;font:16px/1.4 "Figtree",system-ui,sans-serif;overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none}
@@ -21,7 +21,9 @@
   .start{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:24px;text-align:center;background:#15161a url(lib/ardoise/ardoise.webp) 0 0/480px;z-index:5}
   .start img{width:min(78vw,330px);height:auto;margin:-10px 0 4px}
   .start h1{font:var(--g-nom,800) calc(26px*var(--k-nom,1))/1.2 var(--noms,"Figtree",system-ui,sans-serif);letter-spacing:var(--e-nom,.12em);text-transform:var(--casse-nom,uppercase);margin:0;text-wrap:balance}
-  .start p{color:#d3d4d8;max-width:32ch;margin:0}
+  .start{color-scheme:dark}
+  .start p:not(.err){opacity:.84}
+  .start p{max-width:32ch;margin:0}
   .start p:empty{display:none}
   .ico{width:20px;height:20px;flex:none;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
   :focus-visible{outline:2px solid #ffed00;outline-offset:3px}
@@ -46,8 +48,8 @@
   .credit{position:fixed;left:18px;bottom:calc(env(safe-area-inset-bottom) + 4px);font-size:10px;color:rgba(255,255,255,.62);z-index:4}
   .credit a{color:inherit}
   .hide{display:none!important}
-  .err{color:#ff8a80!important}
-  a.lien{color:#fff;text-underline-offset:4px}
+  .err{color:#ff8a80;color:light-dark(#b3261e,#ff8a80)}
+  a.lien{color:inherit;text-underline-offset:4px}
   @media (prefers-reduced-motion:reduce){.ingr::after,.msg{transition:none}}
 </style>
 </head>
@@ -65,8 +67,8 @@
 <div class="credit">Suivi 3D : 8th Wall (Niantic Spatial), <a href="lib/8thwall/LICENSE" target="_blank">licence</a></div>
 <div class="start" id="start">
   <img id="photo" class="hide" alt="" width="960" height="851">
-  <h1 id="nom">Le plat sur ta table</h1>
-  <p>Pointe ton téléphone vers ta table. Le plat s’y pose en taille réelle, et tu peux tourner autour.</p>
+  <h1 id="nom">Le plat sur la table</h1>
+  <p id="mode"></p>
   <button class="go" id="go" disabled>Chargement…</button>
   <p class="err" id="err"></p>
   <p><a class="lien hide" id="simple" href="#">Ça ne marche pas ? Mode caméra simple</a></p>
@@ -80,7 +82,13 @@ window.THREE = THREE;  // le moteur 8th Wall se sert de three.js via window.THRE
 
 const $ = (id) => document.getElementById(id), calme = matchMedia('(prefers-reduced-motion: reduce)').matches;
 document.documentElement.style.setProperty('--souligne', Pinceau.image(110, 6));
+const { dit } = Lettrage;   // on tutoie ou on vouvoie, selon le restaurant
+$('mode').textContent = dit('Pointe ton téléphone vers ta table. Le plat s’y pose en taille réelle, et tu peux tourner autour.', 'Pointez votre téléphone vers la table. Le plat s’y pose en taille réelle, et vous pouvez tourner autour.');
 const qs = new URLSearchParams(location.search);
+// ouverte depuis une carte, la page en garde les couleurs
+const couleur = (n) => (/^[0-9a-f]{6}$/i.test(qs.get(n) || '') ? '#' + qs.get(n) : '');
+if (couleur('fond') && couleur('texte')) Object.assign($('start').style, { background: couleur('fond'), color: couleur('texte'), colorScheme: Lettrage.clarte(couleur('fond')) > 0.5 ? 'light' : 'dark' });
+if (couleur('accent')) Object.assign($('go').style, { background: couleur('accent'), color: Lettrage.clarte(couleur('accent')) > 0.55 ? '#131313' : '#fff' });
 const id = qs.get('p') || '';
 // 'absolu' = vraie taille mesurée par le téléphone ; 'souple' = secours si la mesure n’aboutit pas
 const SOUPLE = qs.get('echelle') === 'souple';
@@ -98,10 +106,11 @@ const echec = (t) => {
 
 // 1. La fiche du plat et son modèle 3D
 let plat = null, modele = null;
+const nomCarte = () => { try { return decodeURIComponent(location.hash.slice(1)); } catch { return ''; } };   // le nom tel qu’il est écrit sur la carte
 try {
   const plats = await (await fetch('plats/plats.json?' + Date.now(), { cache: 'no-store' })).json();
   plat = plats.find((x) => x.id === id);
-  if (plat) Lettrage.ecrire($('nom'), plat.nom);
+  if (plat) Lettrage.ecrire($('nom'), nomCarte() || plat.nom);
   if (plat && plat.vue) { $('photo').onload = () => $('photo').classList.remove('hide'); $('photo').src = 'plats/vignettes/' + encodeURIComponent(id) + '.webp'; }
 } catch {}
 if (!plat || !plat.modele) {
@@ -217,7 +226,7 @@ async function preparer(objet) {
   if (!v) return; if (vitrine) vitrine.detruire(); await v.preparer(); vitrine = v; if (place) $('ingr').classList.remove('hide');
 }
 function etat(v) { const g = v.choix >= 0; $('ingr').textContent = g ? 'Tout le plat' : 'Ingrédients'; $('ingr').setAttribute('aria-pressed', v.ouvert); $('pied').classList.toggle('hide', g || !place); if (g) dire(''); }
-function ouvrir() { ouvreA = 0; ferme = false; vitrine.ouvrir(); dire('Touche un ingrédient pour le voir de près.', 5000); }
+function ouvrir() { ouvreA = 0; ferme = false; vitrine.ouvrir(); dire(dit('Touche un ingrédient pour le voir de près.', 'Touchez un ingrédient pour le voir de près.'), 5000); }
 $('ingr').onclick = () => { const v = vitrine; if (!v) return; if (v.choix >= 0) v.choisir(v.choix); else if (v.ouvert) { ferme = true; dire(''); v.fermer(); } else ouvrir(); };
 // un toucher sur le plat l’ouvre, un toucher sur un ingrédient le fait venir devant toi
 const doigt = new THREE.Raycaster();
@@ -324,7 +333,7 @@ const module3D = {
     if (h) {
       viseur.position.set(h.position.x, h.position.y, h.position.z); if (!viseur.visible) { viseur.visible = true; trouve = t; }
       viseur.u.uTrace.value = calme ? 1 : 1 - Math.pow(1 - Math.min(1, (t - trouve) / 800), 2.2); viseur.u.uFin.value = 0;
-      if (!vu) { vu = true; $('secours').classList.add('hide'); dire('Touche l’écran pour poser le plat sur le cercle.'); }
+      if (!vu) { vu = true; $('secours').classList.add('hide'); dire(dit('Touche l’écran pour poser le plat sur le cercle.', 'Touchez l’écran pour poser le plat sur le cercle.')); }
     }
   },
   listeners: [{
@@ -332,21 +341,21 @@ const module3D = {
     process: ({ detail }) => {
       suivi = detail.status; raison = detail.reason;
       if (place) return;
-      if (suivi === 'NORMAL') { if (!vu) dire('Vise ta table…'); }
-      else if (raison === 'INITIALIZING') dire('Bouge doucement le téléphone de gauche à droite en visant la table…');
+      if (suivi === 'NORMAL') { if (!vu) dire(dit('Vise ta table…', 'Visez la table…')); }
+      else if (raison === 'INITIALIZING') dire(dit('Bouge doucement le téléphone de gauche à droite en visant la table…', 'Bougez doucement le téléphone de gauche à droite en visant la table…'));
       else if (raison === 'TOO_MUCH_MOTION') dire('Moins vite');
-      else if (raison === 'NOT_ENOUGH_TEXTURE') dire('Vise une zone avec plus de détails (un set de table, un objet).');
-      else dire('Bouge doucement le téléphone…');
+      else if (raison === 'NOT_ENOUGH_TEXTURE') dire(dit('Vise une zone avec plus de détails (un set de table, un objet).', 'Visez une zone avec plus de détails (un set de table, un objet).'));
+      else dire(dit('Bouge doucement le téléphone…', 'Bougez doucement le téléphone…'));
     },
   }],
-  onException: (e) => { console.error(e); echec("Ton téléphone n’a pas pu lancer le suivi 3D."); },
+  onException: (e) => { console.error(e); echec('Le suivi 3D n’a pas pu démarrer sur ce téléphone.'); },
   onCameraStatusChange: ({ status }) => {
-    if (status === 'failed') echec('Autorise la caméra (et les mouvements) pour voir le plat sur ta table.');
+    if (status === 'failed') echec(dit('Autorise la caméra (et les mouvements) pour voir le plat sur ta table.', 'Autorisez la caméra (et les mouvements) pour voir le plat sur la table.'));
   },
 };
 
 $('secoursBtn').onclick = () => { location.href = 'table.html?p=' + encodeURIComponent(id) + '&echelle=souple' + Lettrage.suite; };
-$('deplacer').onclick = () => { if (vitrine) vitrine.remettre(); $('ingr').classList.add('hide'); $('pied').classList.add('hide'); place = false; vu = false; ouvreA = 0; ancre.visible = false; viseur.visible = false; dire('Vise l’endroit où poser le plat, puis touche l’écran.'); };
+$('deplacer').onclick = () => { if (vitrine) vitrine.remettre(); $('ingr').classList.add('hide'); $('pied').classList.add('hide'); place = false; vu = false; ouvreA = 0; ancre.visible = false; viseur.visible = false; dire(dit('Vise l’endroit où poser le plat, puis touche l’écran.', 'Visez l’endroit où poser le plat, puis touchez l’écran.')); };
 
 let lance = false;
 $('go').onclick = async () => {
@@ -369,7 +378,7 @@ $('go').onclick = async () => {
     lance = true;
     if (!SOUPLE) setTimeout(() => { if (!vu && !place) $('secours').classList.remove('hide'); }, 20000);
     XR8.run({ canvas });
-  } catch (e) { console.error(e); echec("Ton téléphone n’a pas pu lancer le suivi 3D."); }
+  } catch (e) { console.error(e); echec('Le suivi 3D n’a pas pu démarrer sur ce téléphone.'); }
 };
 </script>
 </body>

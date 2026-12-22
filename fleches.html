@@ -7,9 +7,10 @@
 <link rel="stylesheet" href="lib/fonts/fonts.css?v=7">
 <link rel="stylesheet" href="lib/admin.css?v=6">
 <script type="module" src="lib/model-viewer.min.js"></script>
-<script src="lib/lettrage.js?v=2"></script>
+<script src="lib/lettrage.js?v=3"></script>
 <script>Lettrage.regler();</script>
-<script src="lib/ingredients.js?v=13"></script>
+<script src="lib/depot.js?v=1"></script>
+<script src="lib/ingredients.js?v=14"></script>
 <style>
   /* le plat reste sous les yeux pendant qu’on règle : il colle en haut, les boutons collent en bas */
   .stage{position:sticky;top:0;z-index:4;height:44vh;height:44svh;min-height:280px;margin:0 -18px;background:#1a1b20 url(lib/ardoise/ardoise.webp) 50% 0/390px;overflow:hidden;touch-action:none}
@@ -44,7 +45,7 @@
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="i-retour" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol><symbol id="i-annuler" viewBox="0 0 24 24"><path d="M9 7 4.5 11.5 9 16"/><path d="M5 11.5h9.5a5 5 0 0 1 0 10H12"/></symbol></svg>
-<a class="retour" href="plats.html"><svg class="ico"><use href="#i-retour"/></svg>Mes plats</a>
+<a class="retour" id="retour" href="plats.html"><svg class="ico"><use href="#i-retour"/></svg><span>Mes plats</span></a>
 <h1 id="titre">Flèches des ingrédients</h1>
 <p class="sous">Touche un ingrédient dans le plat. Le site trouve son contour tout seul, tu lui donnes son nom, et le client le verra sortir du plat.</p>
 <div id="ancre"></div>
@@ -164,8 +165,10 @@ addEventListener('beforeunload',(e)=>{ if(modif){ e.preventDefault(); e.returnVa
 
 (async()=>{
   try{
-    plat=(await (await fetch('plats/plats.json?'+Date.now(),{cache:'no-store'})).json()).find((x)=>x.id===id); if(!plat||!plat.modele) throw 0;
-    $('titre').textContent='Flèches : '+plat.nom; const l=Ingredients.charger(id), pret=new Promise((ok,ko)=>{ mv.addEventListener('load',ok,{once:true}); mv.addEventListener('error',ko,{once:true}); }); mv.src=plat.modele;
+    // venu d'une démo, on y retourne ; son plat vient souvent d'être calculé, et n'est pas encore arrivé sur le site
+    const demo=new URLSearchParams(location.search).get('d'), chercher=async(r)=>{ plat=(await (await r).json()).find((x)=>x.id===id); }; if(demo){ $('retour').href='demo.html?d='+encodeURIComponent(demo)+location.hash; $('retour').lastElementChild.textContent='La démo'; }
+    await chercher(Depot.lire('plats/plats.json')); if(!plat||!plat.modele) await chercher(Depot.frais('plats/plats.json')); if(!plat||!plat.modele) throw 0; const base=await Depot.base(plat.modele);
+    $('titre').textContent=plat.demo?'Ajuster les flèches':'Flèches : '+plat.nom; const l=Ingredients.charger(id,base), pret=new Promise((ok,ko)=>{ mv.addEventListener('load',ok,{once:true}); mv.addEventListener('error',ko,{once:true}); }); mv.src=base+plat.modele;
     liste=(await l).map((e)=>({...Ingredients.zone(e),nom:e.nom,...(e.detail?{detail:e.detail}:{})})); await pret;
     const v=Ingredients.surViewer(mv,liste,{reglage:true,tactile:false,marges:{haut:20,bas:10,cote:16},image:()=>{ if(V) reperes(); }}); await v.preparer(); V=v; V.editer(-1); afficher();
   }catch(e){ if(e) console.error(e); $('stage').innerHTML='<p style="padding:20px">Ce plat n’a pas encore sa 3D. Reviens quand elle est prête.</p>'; }

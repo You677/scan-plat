@@ -8,8 +8,8 @@
 <link rel="stylesheet" href="lib/fonts/fonts.css?v=7">
 <link rel="stylesheet" href="lib/admin.css?v=5">
 <style>
-  .actions{display:flex;gap:10px;flex-wrap:wrap;margin:4px 0 8px}
-  .actions .bouton{flex:1 1 auto;white-space:nowrap}
+  .actions{display:flex;gap:10px;flex-wrap:wrap;margin:14px 0 12px}
+  .actions .bouton{flex:1 1 auto;white-space:nowrap}.actions .large{flex-basis:100%}
   .plat{display:grid;grid-template-columns:92px 1fr;gap:4px 14px;padding:16px 0;border-top:1px solid var(--ligne)}
   .vue{grid-row:span 2;width:92px;height:92px;border-radius:10px;background:var(--surface) center/cover no-repeat;display:grid;place-items:center;overflow:hidden}
   .vue img{width:100%;height:100%;object-fit:contain}
@@ -28,11 +28,13 @@
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
   <symbol id="i-scan" viewBox="0 0 24 24"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3"/><circle cx="12" cy="12" r="3.5"/></symbol>
+  <symbol id="i-qr" viewBox="0 0 24 24"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2.5v2.5M20 14v2M14 20h2M19 19h1v1"/></symbol>
   <symbol id="i-carte" viewBox="0 0 24 24"><path d="M6 3h12v18H6z"/><path d="M9 8h6M9 12h6M9 16h4"/></symbol>
 </svg>
 <h1>Mes plats</h1>
 <div class="actions">
-  <a class="bouton principal" href="./"><svg class="ico" aria-hidden="true"><use href="#i-scan"/></svg>Scanner un plat</a>
+  <a class="bouton principal large" href="demo.html"><svg class="ico" aria-hidden="true"><use href="#i-qr"/></svg>Préparer une démo pour un resto</a>
+  <a class="bouton" href="./"><svg class="ico" aria-hidden="true"><use href="#i-scan"/></svg>Scanner un plat</a>
   <a class="bouton" href="carte-modif.html?r=essai"><svg class="ico" aria-hidden="true"><use href="#i-carte"/></svg>Ma carte</a>
 </div>
 <p class="sous">« Ma carte » regroupe tous les plats derrière un seul QR code.</p>
@@ -50,12 +52,12 @@
   const SITE='https://you677.github.io/scan-plat/';
   const L=document.getElementById('liste');
   let plats=[];
-  try{plats=await (await fetch('plats/plats.json?'+Date.now(),{cache:'no-store'})).json();}catch{}
+  try{plats=(await (await fetch('plats/plats.json?'+Date.now(),{cache:'no-store'})).json()).filter((p)=>!p.demo);}catch{}   // les plats des démos sont dans « Préparer une démo »
   if(!plats.length){L.innerHTML='<p class="sous">Pas encore de plat. Commence par « Scanner un plat ».</p>';return;}
   L.innerHTML='';
   for(const p of plats.slice().reverse()){
     const url=SITE+'voir.html?p='+encodeURIComponent(p.id);
-    const st=p.modele?['ok','3D prête']:p.statut==='echec'?['ko','La 3D a échoué. Refais le scan, plus lentement et avec plus de lumière.']:['','3D en calcul (environ 40 min)'];
+    const st=p.modele?['ok','3D prête']:p.statut==='echec'?['ko','La 3D a échoué. Refais le scan, plus lentement et avec plus de lumière.']:['','La 3D se calcule, environ 3 minutes'];
     const el=document.createElement('article'); el.className='plat';
     el.innerHTML=`<div class="vue"></div><div class="nom"></div><div class="st ${st[0]}"></div>
       <div class="boutons"><a class="bouton" target="_blank">Voir</a><button type="button">QR code</button><a class="bouton">Flèches</a></div>`;
