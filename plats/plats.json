@@ -39,51 +39,12 @@
   "tourN": 36,
   "tourCols": 6,
   "modele": "plats/couscous-s9sf.glb",
-  "statut": "calcul",
+  "statut": "pret",
   "cree": "2026-12-19T18:48:29.142Z",
   "usdz": "plats/couscous-s9sf.usdz",
   "vue": [
-   0.1533,
+   0.1532,
    0.0765
-  ],
-  "essai": 2,
-  "touches": [
-   {
-    "nom": "Poulet",
-    "img": "f_091.jpg",
-    "x": 0.4667,
-    "y": 0.5667
-   },
-   {
-    "nom": "Poulet",
-    "img": "f_091.jpg",
-    "x": 0.4944,
-    "y": 0.4917
-   },
-   {
-    "nom": "Poulet",
-    "img": "f_091.jpg",
-    "x": 0.5311,
-    "y": 0.55
-   },
-   {
-    "nom": "Pomme de terre",
-    "img": "f_091.jpg",
-    "x": 0.3889,
-    "y": 0.4333
-   },
-   {
-    "nom": "Pomme de terre",
-    "img": "f_091.jpg",
-    "x": 0.4278,
-    "y": 0.4458
-   },
-   {
-    "nom": "Couscous",
-    "img": "f_091.jpg",
-    "x": 0.6222,
-    "y": 0.575
-   }
   ]
  }
 ]
