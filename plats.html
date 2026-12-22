@@ -52,7 +52,7 @@
   const SITE='https://you677.github.io/scan-plat/';
   const L=document.getElementById('liste');
   let plats=[];
-  try{plats=(await (await fetch('plats/plats.json?'+Date.now(),{cache:'no-store'})).json()).filter((p)=>!p.demo);}catch{}   // les plats des démos sont dans « Préparer une démo »
+  try{plats=(await (await fetch('plats/plats.json?'+Date.now(),{cache:'no-store'})).json()).filter((p)=>!p.demo);}catch{}   // les plats des démos sont dans « Préparer une démo »
   if(!plats.length){L.innerHTML='<p class="sous">Pas encore de plat. Commence par « Scanner un plat ».</p>';return;}
   L.innerHTML='';
   for(const p of plats.slice().reverse()){

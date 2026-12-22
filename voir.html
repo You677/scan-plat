@@ -95,7 +95,7 @@ const camera=()=>{ location.href='table.html?p='+encodeURIComponent(id)+Lettrage
 $('arBtn').onclick=async()=>{ const mv=$('mv'); if(mv.canActivateAR){ try{ await mv.activateAR(); return; }catch(e){} } camera(); };
 $('mv').addEventListener('ar-status',(e)=>{ if(e.detail.status==='failed') camera(); });
 $('camSimple').onclick=camera;
-// Mode « je bouge mon téléphone » : la boussole du téléphone fait tourner le plat.
+// Mode « je bouge mon téléphone » : la boussole du téléphone fait tourner le plat.
 let gyroOn=false, a0=null, heading=0;
 $('gyro').onclick=async()=>{
   const b=$('gyro'), t=b.querySelector('span');

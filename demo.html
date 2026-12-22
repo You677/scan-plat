@@ -102,7 +102,7 @@
 
 <section class="part" id="pPlat">
   <h2>Le plat filmé <svg viewBox="0 0 30 26" aria-hidden="true"></svg></h2>
-  <div id="quelPlat" class="hide"><label for="plat">Quel plat de sa carte ?</label><select id="plat"></select></div>
+  <div id="quelPlat" class="hide"><label for="plat">Quel plat de sa carte ?</label><select id="plat"></select></div>
   <div id="autrePlat">
     <label for="pNom">Nom du plat</label><input id="pNom" maxlength="70" autocomplete="off">
     <label for="pDesc">Ce qu’il y a dedans</label><input id="pDesc" maxlength="200" autocomplete="off" placeholder="Semoule, poulet, pois chiches">
@@ -141,14 +141,15 @@
   <div class="c"><h2 id="afNom"></h2><div class="q"><img id="afQr" alt="QR code de la carte"></div><p>Scannez avec votre téléphone : votre carte s’ouvre, avec votre plat en 3D.</p>
   <div class="deux"><a class="bouton" id="afDl">Télécharger</a><button type="button" id="afLien">Envoyer le lien</button></div></div></dialog>
 <dialog id="reglage" aria-labelledby="cleT"><button type="button" class="croix" aria-label="Fermer"><svg class="ico"><use href="#i-x"/></svg></button>
-  <form method="dialog" style="max-width:420px;margin:0 auto;padding:90px 22px" id="cleForm"><h2 id="cleT" style="font-size:22px;margin:0 0 6px">Ta clé GitHub</h2><p class="sous">Une seule fois par appareil. Elle reste ici et sert à enregistrer tes démos sur ton site.</p>
+  <form method="dialog" style="max-width:420px;margin:0 auto;padding:90px 22px" id="cleForm"><h2 id="cleT" style="font-size:22px;margin:0 0 6px">Ta clé GitHub</h2><p class="sous" id="cleTexte">Une seule fois par appareil. Elle reste ici et sert à enregistrer tes démos sur ton site.</p>
+  <p class="sous">Pas de clé ? <a id="cleFaire" target="_blank" rel="noopener">Fais-en une sur GitHub</a> : choisis « Only select repositories », puis scan-plat, et touche « Generate token ».</p>
   <label for="cle">Clé</label><input id="cle" type="password" autocomplete="off" placeholder="github_pat_…"><button class="principal seul" style="margin-top:14px">Enregistrer la clé</button><p class="msg ko" id="cleMsg" aria-live="polite"></p></form></dialog>
 
 <script src="lib/qrcode.js"></script>
 <script src="lib/pinceau.js?v=6"></script>
 <script src="lib/lettrage.js?v=3"></script>
 <script src="lib/ambiance.js?v=1"></script>
-<script src="lib/depot.js?v=1"></script>
+<script src="lib/depot.js?v=2"></script>
 <script src="lib/coffre.js?v=1"></script>
 <script src="lib/demo.js?v=1"></script>
 <script src="lib/mes-demos.js?v=1"></script>
@@ -156,6 +157,6 @@
 <script src="lib/scan.js?v=1"></script>
 <script src="lib/film.js?v=1"></script>
 <script src="lib/montrer.js?v=1"></script>
-<script src="demo-page.js?v=1"></script>
+<script src="demo-page.js?v=3"></script>
 </body>
 </html>

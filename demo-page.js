@@ -28,8 +28,8 @@ $('pdf').onchange = async () => {
     dire(''); ambiance(); modifie(); dessiner(); $('pCarte').scrollIntoView({ behavior: 'smooth', block: 'start' });
   } catch (e) {
     console.error(e);
-    dire(e.code === 'photo' ? 'Cette carte est une photo rangée dans un PDF : je ne peux pas lire son texte. Demande au resto le PDF envoyé à l’imprimeur, ou continue avec « Pas de PDF ».'
-      : e.code === 'vide' ? 'Je n’ai pas trouvé de plats dans ce PDF. Essaie avec un autre fichier, ou continue avec « Pas de PDF ».' : 'Ce PDF ne s’ouvre pas. Essaie avec un autre fichier.', 'ko');
+    dire(e.code === 'photo' ? 'Cette carte est une photo rangée dans un PDF : je ne peux pas lire son texte. Demande au resto le PDF envoyé à l’imprimeur, ou continue avec « Pas de PDF ».'
+      : e.code === 'vide' ? 'Je n’ai pas trouvé de plats dans ce PDF. Essaie avec un autre fichier, ou continue avec « Pas de PDF ».' : 'Ce PDF ne s’ouvre pas. Essaie avec un autre fichier.', 'ko');
   } finally { montre('filCarte', false); }
 };
 $('sansPdf').onclick = async () => {
@@ -64,7 +64,7 @@ function tenir() {
 document.fonts.addEventListener('loadingdone', tenir);
 function dessinerStyle() {
   if (!D.carte) return; const S = Lettrage.STYLES, A = D.avis || {}, ouvert = D.question || D.liste;
-  $('pourquoi').textContent = D.question ? 'Deux ambiances peuvent lui aller. Laquelle ressemble le plus au resto ?'
+  $('pourquoi').textContent = D.question ? 'Deux ambiances peuvent lui aller. Laquelle ressemble le plus au resto ?'
     : D.liste ? 'Choisis celle qui ressemble au resto.' : `${S[D.style].nom}${D.sur ? '.' : `, choisie d’après sa carte${A.indices && A.indices.length ? ' (' + guillemets(A.indices.slice(0, 3)) + ')' : ''}.`}`;
   montre('retenue', !ouvert); montre('styles', ouvert); echantillon($('retenue').firstElementChild, D.style); $('pStyle').classList.toggle('fait', !ouvert);
   $('styles').replaceChildren(...(ouvert ? (D.liste ? Object.keys(S) : [A.style, A.doute]) : []).map((id) => {
@@ -97,14 +97,18 @@ $('filmer').onclick = async () => {
 $('video').onclick = (e) => { if (!Depot.cle()) { e.preventDefault(); demanderCle(); } };
 $('video').onchange = () => { const f = $('video').files[0]; $('video').value = ''; if (f) traiter(f); };
 
+// Un paquet de photos part vers le site. On garde la main : un raté se voit dans envoyerPhotos.
+function partir(P, k, photos) {
+  const envoi = Depot.deposer(Depot.paquet(photos.map((p) => [p.nom, p.blob])), (x) => { P.parts[k] = x; direEtat(); }); envoi.catch(() => {}); return envoi;
+}
 async function traiter(video, duree, couvert = 1) {
   if (D.plat) D.vieux.push(D.plat.id); if (T) { T.finir(); T = null; }
-  const P = { id: 'd-' + Demo.nouvelId(), cree: '', etat: 'photos', part: 0, paquets: [] }; Object.assign(D, { plat: P, film: null, faits: [], passes: [], attente: null, montre: false, refaire: false }); modifie(); dessiner();
+  const P = { id: 'd-' + Demo.nouvelId(), cree: '', etat: 'photos', parts: {}, paquets: [] }; Object.assign(D, { plat: P, film: null, faits: [], passes: [], attente: null, montre: false, refaire: false }); modifie(); dessiner();
   const c = $('pellicule'), fil = $('filFilm').firstChild; montre('pellicule', true); montre('filFilm', true); direFilm('Je garde les photos les plus nettes. Laisse cette page ouverte.'); c.scrollIntoView({ behavior: 'smooth', block: 'center' });
   try {
     let lot = []; const film = await Film.photos(video, { duree,
       avance(k, t) { fil.style.width = k * 100 + '%'; if (c.width !== t.width) { c.width = t.width; c.height = t.height; } c.getContext('2d').drawImage(t, 0, 0); },
-      photo(i, p) { lot.push([p.nom, p.blob]); if (lot.length === PAQUET || i === Film.PHOTOS - 1) { const k = P.paquets.length; P.paquets.push(Depot.deposer(Depot.paquet(lot), (x) => { P.parts[k] = x; direEtat(); })); P.paquets[k].catch(() => {}); lot = []; } } });
+      photo(i, p) { lot.push(p); if (lot.length === PAQUET || i === Film.PHOTOS - 1) { P.paquets.push(partir(P, P.paquets.length, lot)); lot = []; } } });
     if (D.plat !== P) return; Object.assign(D, { film, vue: Film.vueDuDessus(film) });
     direFilm(couvert < 0.6 ? 'Le tour du plat n’est pas complet : la 3D sera moins belle derrière. Tu peux continuer, ou refaire le film.' : '');
     envoyerPhotos(P); montre('pellicule', false); montre('filFilm', false); proposerNoms(); montrerDoigt();
@@ -115,19 +119,22 @@ async function traiter(video, duree, couvert = 1) {
 }
 const ficheDe = (P) => ({ id: P.id, nom: 'Plat de démo', description: '', prix: '', taille: +$('taille').value || 26, images: 'scans/' + P.id, statut: 'calcul', attend: true, demo: D.id, cree: P.cree });
 const fichiersDe = (id) => (c) => c === `plats/${id}.glb` || c === `plats/${id}.usdz` || c === `plats/etiquettes/${id}.json` || c.startsWith(`plats/vignettes/${id}.`) || c.startsWith(`scans/${id}/`) || c === `demos/${D.id}/${id}.bin`;
-// Le calcul démarre dès que les photos sont là. Les ingrédients suivront, avec la carte (champ « attend »).
+// Le calcul démarre dès que les photos sont là. Les ingrédients suivront, avec la carte (champ « attend »).
 function envoyerPhotos(P) {
   P.etat = 'envoi'; direEtat();
   return P.envoi = (async () => {
     try {
+      P.paquets = P.paquets || [0, 1].map((k) => partir(P, k, D.film.photos.slice(k * PAQUET, (k + 1) * PAQUET)));   // après un raté, tout repart
       const sha = P.sha = await Promise.all(P.paquets); if (D.plat !== P) return; P.cree = new Date().toISOString(); const vieux = [...D.vieux];
       await Depot.envoyer({ fichiers: sha.map((s, k) => [`scans/${P.id}/photos-${k + 1}.tar`, s]), message: 'Plat de démo', retirer: vieux.length ? (c) => vieux.some((v) => fichiersDe(v)(c)) : null,
         modifier: { 'plats/plats.json': (l = []) => [...l.filter((x) => x.id !== P.id && !vieux.includes(x.id)), ficheDe(P)] } });
       P.cree = new Date().toISOString(); P.etat = 'calcul'; D.vieux = D.vieux.filter((v) => !vieux.includes(v));
-    } catch (e) { console.error(e); P.etat = 'rate'; P.erreur = e; P.paquets = D.film ? [0, 1].map((k) => Depot.deposer(Depot.paquet(D.film.photos.slice(k * PAQUET, (k + 1) * PAQUET).map((p) => [p.nom, p.blob])))) : P.paquets; P.paquets.forEach((x) => x.catch(() => {})); }
+    } catch (e) { console.error(e); Object.assign(P, { etat: 'rate', erreur: e, paquets: null, parts: {} }); if (Depot.refuse(e) && !occupe) cleRefusee(); }
     direEtat();
   })();
 }
+const reprendre = () => { if (D.film && D.plat && D.plat.etat === 'rate' && !occupe) envoyerPhotos(D.plat); };
+addEventListener('online', reprendre);
 
 // ---------- les ingrédients, montrés du doigt ----------
 const majuscule = (s) => s.charAt(0).toUpperCase() + s.slice(1);
@@ -207,7 +214,7 @@ $('creer').onclick = async () => {
       modifier: neuf || autres || vieux.length ? { 'plats/plats.json': (l = []) => l.filter((x) => !vieux.includes(x.id)).map((x) => { if (!(neuf || autres) || x.id !== P.id) return x; const { attend, ...y } = x; void attend; return relancer ? { ...y, statut: 'calcul', essai: (x.essai || 0) + 1, images: 'scans/' + P.id, touches: doigts } : { ...y, touches: doigts }; }) } : {} });
     if (neuf) P.range = true; if (P) P.doigts = code; if (relancer) P.etat = 'calcul'; D.vieux = []; D.enLigne = true; D.change = false; history.replaceState(null, '', Demo.adresse(D, 'demo.html')); dire('La démo est en ligne.', 'ok'); if (P && P.etat !== 'pret') suivre();
   } catch (e) {
-    console.error(e); if (Depot.refuse(e)) { Depot.oublier(); dire('Ta clé GitHub ne marche plus. Remets-la, puis recommence : rien n’est perdu.', 'ko'); demanderCle(); } else dire('L’envoi a échoué. Vérifie la connexion et réessaie : rien n’est perdu tant que cette page reste ouverte.', 'ko');
+    console.error(e); if (Depot.refuse(e)) { dire('Remets une clé, puis recommence : rien n’est perdu.', 'ko'); cleRefusee(); } else dire('L’envoi a échoué. Vérifie la connexion et réessaie : rien n’est perdu tant que cette page reste ouverte.', 'ko');
   } finally { occupe = false; montre('fil', false); dessiner(); if (D.enLigne && !D.change) direEtat(); }
 };
 // du calcul jusqu'à la 3D
@@ -221,7 +228,7 @@ function direEtat() {
   const parts = Object.values(P.parts || {}), envoi = parts.length ? Math.round(parts.reduce((a, b) => a + b, 0) / 2 * 100) : 0;
   if (P.etat === 'pret') dire('Le plat est en 3D.', 'ok');
   else if (P.etat === 'echec') dire('La 3D n’a pas marché : photos floues ou plat trop sombre. Refais le film plus lentement, avec plus de lumière.', 'ko');
-  else if (P.etat === 'rate') dire('Les photos ne sont pas parties. Elles repartiront avec « Créer la démo ».', 'ko');
+  else if (P.etat === 'rate') dire('Les photos ne sont pas parties. Elles repartiront avec « Créer la démo ».', 'ko');
   else if (D.enLigne && P.cree) dire(`La démo marche déjà, avec le plat en photos. La 3D arrive ${Demo.dans(P.cree)}.`);
   else if (P.etat === 'calcul') dire('Les photos sont parties, la 3D se calcule déjà.');
   else if (P.etat === 'envoi') dire(`J’envoie les photos du plat : ${Math.min(99, envoi)} %`);
@@ -238,8 +245,10 @@ function ouvrirQr(d, t = {}) {
 $('montrerQr').onclick = () => ouvrirQr({ id: D.id, cle: D.cle, nom: nomResto() }, D.carte.theme);
 
 // ---------- la clé ----------
-function demanderCle() { $('cleMsg').textContent = ''; $('reglage').showModal(); $('cle').focus(); }
-$('cleForm').onsubmit = async (e) => { e.preventDefault(); $('cleMsg').textContent = 'Je vérifie…'; try { await Depot.essayer($('cle').value.trim()); $('cle').value = ''; $('reglage').close(); lister(); } catch { $('cleMsg').textContent = 'Cette clé ne marche pas. Vérifie qu’elle donne « Contents : Read and write » sur scan-plat.'; } };
+const CLE = $('cleTexte').textContent;
+function demanderCle(texte) { $('cleTexte').textContent = typeof texte === 'string' ? texte : CLE; $('cleMsg').textContent = ''; $('cleFaire').href = Depot.FAIRE; if (!$('reglage').open) $('reglage').showModal(); $('cle').focus(); }
+const cleRefusee = () => { Depot.oublier(); demanderCle('Ta clé a expiré, ou elle a été supprimée sur GitHub. Fais-en une nouvelle et colle-la ici. Rien n’est perdu.'); };
+$('cleForm').onsubmit = async (e) => { e.preventDefault(); $('cleMsg').textContent = 'Je vérifie…'; try { await Depot.essayer($('cle').value.trim()); $('cle').value = ''; $('reglage').close(); reprendre(); lister(); } catch { $('cleMsg').textContent = 'Cette clé ne marche pas. Vérifie qu’elle donne « Contents : Read and write » sur scan-plat.'; } };
 
 // ---------- mes démos ----------
 const etatDe = (d) => (!d.plat ? 'Le plat reste à filmer' : d.pret ? d.nomPlat + ', en 3D' : d.nomPlat + ', 3D en route');
@@ -272,7 +281,8 @@ addEventListener('beforeunload', (e) => { if (D.change && (D.carte || D.film)) e
 
 // ---------- départ : une nouvelle démo, ou une démo rouverte (demo.html?d=<id>#<clé>) ----------
 (async () => {
-  D = vide(); const l = Demo.lien(); dessiner(); if (!l) { lister(); return; }
+  D = vide(); const l = Demo.lien(); dessiner(); if (Depot.cle()) Depot.verifier().then((bonne) => { if (!bonne) cleRefusee(); });
+  if (!l) { lister(); return; }
   Object.assign(D, l, { ouverte: true, enLigne: true }); $('titre').textContent = 'La démo arrive…'; montre('intro', false); $('retour').href = 'demo.html'; $('retour').lastElementChild.textContent = 'Mes démos';
   try {
     const { carte: c, fichiers } = await Demo.ouvrir(l), S = c.demo || {}, id = c.vedette; D.fichiers = fichiers; D.sansPdf = !!S.sansPdf; D.choix = S.choix || null; D.sur = true; D.style = c.theme.style_noms; D.avis = {};
@@ -280,6 +290,6 @@ addEventListener('beforeunload', (e) => { if (D.change && (D.carte || D.film)) e
     if (id) { D.attente = c.attente[id]; D.plat = { id, cree: D.attente.cree, etat: 'calcul', range: true }; if (S.saisi) { $('pNom').value = S.saisi.nom; $('pPrix').value = S.saisi.prix; $('pDesc').value = S.saisi.description; if (D.sansPdf) c.categories[0].plats.shift(); else c.categories.shift(); } else if (D.choix) delete c.categories[D.choix[0]].plats[D.choix[1]].plat; delete c.vedette; delete c.attente; }
     delete c.demo; D.carte = c; $('nom').value = c.nom; $('titre').textContent = c.nom; const connue = MesDemos.visibles().find((x) => x.id === D.id); if (connue) D.cree = connue.cree; else MesDemos.noter({ id: D.id, cle: D.cle, nom: c.nom, cree: D.cree, plat: id || '', nomPlat: id ? (choisi() || {}).nom || '' : '', envoye: id ? D.attente.cree : '', pret: false });
     habiller(); D.change = false; dessiner(); if (D.plat) suivre();
-  } catch (e) { console.error(e); $('titre').textContent = 'Démo introuvable'; dire('Ce lien n’ouvre pas de démo. Repars de « Mes démos ».', 'ko'); document.querySelectorAll('.part').forEach((x) => x.classList.add('hide')); montre('actions', false); }
+  } catch (e) { console.error(e); $('titre').textContent = 'Démo introuvable'; dire('Ce lien n’ouvre pas de démo. Repars de « Mes démos ».', 'ko'); document.querySelectorAll('.part').forEach((x) => x.classList.add('hide')); montre('actions', false); }
 })();
 })();

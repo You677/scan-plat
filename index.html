@@ -57,7 +57,7 @@ p{color:#b9b8b4;max-width:32ch}
 
 <section class="screen hide" id="done">
   <div class="ok"><svg class="ico" aria-hidden="true"><use href="#i-ok"/></svg></div>
-  <h1>C’est OK !</h1>
+  <h1>C’est OK !</h1>
   <p id="doneInfo">Le plat est scanné sous tous les angles.</p>
   <video id="replay" controls playsinline muted></video>
   <form id="fiche" class="fiche" onsubmit="return false">
@@ -94,18 +94,19 @@ p{color:#b9b8b4;max-width:32ch}
 </section>
 
 <section class="screen hide" id="setup">
-  <h1>Réglage (une seule fois)</h1>
-  <p>Colle ici ta clé GitHub. Elle reste seulement sur ce téléphone et sert à enregistrer tes plats sur ton site.</p>
+  <h1>Ta clé GitHub</h1>
+  <p id="tokTexte">Colle-la ici, une seule fois par appareil. Elle reste sur ce téléphone et sert à enregistrer tes plats sur ton site.</p>
   <input id="tokIn" class="tok" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="github_pat_…">
   <button class="go" id="tokSave">Enregistrer la clé</button>
   <p class="err" id="tokErr"></p>
+  <p>Pas de clé ? <a id="tokFaire" style="color:#f2f1ee;text-underline-offset:4px" target="_blank" rel="noopener">Fais-en une sur GitHub</a> : choisis « Only select repositories », puis scan-plat, et touche « Generate token ».</p>
   <button class="ghost" id="tokBack">Retour</button>
 </section>
 
 <script src="lib/qrcode.js"></script>
-<script src="lib/depot.js?v=1"></script>
+<script src="lib/depot.js?v=2"></script>
 <script src="lib/scan.js?v=1"></script>
 <script src="lib/film.js?v=1"></script>
-<script src="creer.js?v=6"></script>
+<script src="creer.js?v=7"></script>
 </body>
 </html>

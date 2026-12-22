@@ -211,10 +211,10 @@ function dessiner(){
       const sup=(c.supplements||(c.supplement?[c.supplement]:[]))[0]||{};
       corps.append(el('label',{},'Supplément (en couleur, sous les plats)'),el('div',{class:'ligne2'},champ('input',sup.texte,{placeholder:'Supplément sauce','aria-label':'Supplément'},(v)=>{ sup.texte=v; delete c.supplement; c.supplements=[sup,...(c.supplements||[]).slice(1)]; }),champ('input',sup.prix,{placeholder:'+1 €','aria-label':'Prix du supplément'},(v)=>{ sup.prix=v; delete c.supplement; c.supplements=[sup,...(c.supplements||[]).slice(1)]; })));
       corps.append(el('label',{},'Note sous la rubrique'),champ('textarea',c.note,{'aria-label':'Note sous la rubrique'},(v)=>{ v?c.note=v:delete c.note; }));
-      (c.listes||[]).forEach((l,li)=>corps.append(el('label',{},'Liste « '+(l.titre||'sans titre')+' » (une ligne par choix)'),champ('textarea',[l.titre,...l.items].join('\n'),{rows:Math.min(9,l.items.length+1),'aria-label':'Liste'},(v)=>{ const L=v.split('\n'); l.titre=L[0]; l.items=L.slice(1).filter((x)=>x.trim()); if(!v.trim()) c.listes.splice(li,1); })));
+      (c.listes||[]).forEach((l,li)=>corps.append(el('label',{},'Liste « '+(l.titre||'sans titre')+' » (une ligne par choix)'),champ('textarea',[l.titre,...l.items].join('\n'),{rows:Math.min(9,l.items.length+1),'aria-label':'Liste'},(v)=>{ const L=v.split('\n'); l.titre=L[0]; l.items=L.slice(1).filter((x)=>x.trim()); if(!v.trim()) c.listes.splice(li,1); })));
       corps.append(el('div',{class:'actions'},el('button',{type:'button',onclick(){ (c.listes=c.listes||[]).push({titre:'Nos sauces',items:['']}); touche(); dessiner(); }},'Ajouter une liste'),
         el('button',{type:'button',onclick(){ bouge(resto.categories,ci,-1); }},'Monter'),el('button',{type:'button',onclick(){ bouge(resto.categories,ci,1); }},'Descendre'),
-        el('button',{type:'button',class:'danger',onclick(){ if(c.plats.length&&!confirm('Retirer la rubrique « '+c.nom+' » et ses plats ?')) return; resto.categories.splice(ci,1); touche(); dessiner(); }},'Retirer la rubrique')));
+        el('button',{type:'button',class:'danger',onclick(){ if(c.plats.length&&!confirm('Retirer la rubrique « '+c.nom+' » et ses plats ?')) return; resto.categories.splice(ci,1); touche(); dessiner(); }},'Retirer la rubrique')));
     }
     if(r.open) remplir(); return r;
   }));
@@ -253,10 +253,10 @@ async function importer(fichier){
     const nPhotos=[...o.fichiers.keys()].filter((n)=>n.startsWith('photo-')).length;
     const s=(n,x)=>n+' '+x+(n>1?'s':'');
     E.replaceChildren(el('b',{},`${s(o.nPlats,'plat')}, ${s(resto.categories.length,'rubrique')}${nPhotos?', '+s(nPhotos,'photo'):''}.`),' Vérifie avec l’aperçu, corrige si besoin, puis enregistre.');
-    E.append(el('div',{style:'margin-top:8px'},`Pour le plat en 3D, j’ai pris l’ambiance « ${Lettrage.STYLES[resto.theme.style_noms].nom} » d’après la carte. Tu peux la changer plus bas.`));
-    relies.forEach(([p,e])=>E.append(el('div',{style:'margin-top:8px'},`Ton plat 3D « ${p.nom} » est relié à « ${e.nom} ».`)));
+    E.append(el('div',{style:'margin-top:8px'},`Pour le plat en 3D, j’ai pris l’ambiance « ${Lettrage.STYLES[resto.theme.style_noms].nom} » d’après la carte. Tu peux la changer plus bas.`));
+    relies.forEach(([p,e])=>E.append(el('div',{style:'margin-top:8px'},`Ton plat 3D « ${p.nom} » est relié à « ${e.nom} ».`)));
     aRelier.forEach((p)=>{ const sel=el('select',{},el('option',{value:''},'Ne pas le mettre sur la carte')); resto.categories.forEach((c)=>{ const g=el('optgroup',{label:c.nom}); c.plats.forEach((e)=>{ const op=el('option',{},e.nom); op.plat=e; g.append(op); }); sel.append(g); });
-      sel.onchange=()=>{ tous.forEach((x)=>{ if(x.e.plat===p.id) delete x.e.plat; }); const op=sel.selectedOptions[0]; if(op.plat) op.plat.plat=p.id; touche(); dessiner(); }; E.append(el('label',{},`À quel plat relier ton scan 3D « ${p.nom} » ?`),sel); });
+      sel.onchange=()=>{ tous.forEach((x)=>{ if(x.e.plat===p.id) delete x.e.plat; }); const op=sel.selectedOptions[0]; if(op.plat) op.plat.plat=p.id; touche(); dessiner(); }; E.append(el('label',{},`À quel plat relier ton scan 3D « ${p.nom} » ?`),sel); });
     if(!resto.nom&&!resto.logo) E.append(el('div',{style:'margin-top:8px'},'Le nom du restaurant n’est pas écrit dans ce PDF, c’est souvent un logo : ajoute-le plus bas.'));
     if(o.restes.length) E.append(el('div',{style:'margin-top:12px'},'Textes que je n’ai pas su ranger, à recopier si tu en as besoin :'),el('ul',{},...o.restes.map((x)=>el('li',{},x.texte+(o.restes.length>3?` (page ${x.page})`:'')))));
     ouvertes.clear(); dessinerStyle(); dessiner(); touche(); rafraichir();
@@ -281,7 +281,7 @@ async function gh(chemin,opt={}){
 const post=(chemin,o,method='POST')=>gh(chemin,{method,body:JSON.stringify(o)});
 const b64=(b)=>new Promise((ok)=>{ const f=new FileReader(); f.onload=()=>ok(f.result.split(',')[1]); f.readAsDataURL(b); });
 $('enreg').onclick=async()=>{
-  if(!localStorage.getItem('ghToken')){ dire('Cet appareil n’a pas la clé du site. Ouvre « Réglage » sur la page Scanner, puis reviens.','ko'); return; }
+  if(!localStorage.getItem('ghToken')){ dire('Cet appareil n’a pas la clé du site. Ouvre « Réglage » sur la page Scanner, puis reviens.','ko'); return; }
   const b=$('enreg'); b.disabled=true; dire('Enregistrement…');
   try{
     const o=propre(), utiles=new Set(); images(o,(s)=>{ utiles.add(s); return s; });
@@ -298,7 +298,7 @@ $('enreg').onclick=async()=>{
     }
     // les images restent affichées depuis cet appareil en attendant que le site se mette à jour
     modif=false; envois.forEach(([c])=>{ neufs.get(c).fait=true; }); dire('Enregistré. La carte est à jour dans une minute environ.','ok');
-  }catch(e){ console.error(e); dire([401,403,404].includes(e.status)?'La clé du site ne marche plus : refais le « Réglage ».':'Pas enregistré (réseau ?). Rien n’est perdu, réessaie.','ko'); }
+  }catch(e){ console.error(e); dire([401,403,404].includes(e.status)?'La clé du site ne marche plus : refais le « Réglage ».':'Pas enregistré (réseau ?). Rien n’est perdu, réessaie.','ko'); }
   b.disabled=false;
 };
 addEventListener('beforeunload',(e)=>{ if(modif){ e.preventDefault(); e.returnValue=''; } });

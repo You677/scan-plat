@@ -22,14 +22,16 @@ $('fileIn').onchange = () => { const f = $('fileIn').files[0]; $('fileIn').value
 $('againBtn').onclick = $('newBtn').onclick = () => montrer('start');
 
 // ---- la clé ----
-let ensuite = null;
-function demanderCle(suite) { ensuite = suite; $('tokIn').value = ''; $('tokErr').textContent = ''; montrer('setup'); }
+let ensuite = null; const CLE = $('tokTexte').textContent, EXPIREE = 'Ta clé a expiré, ou elle a été supprimée sur GitHub. Fais-en une nouvelle et colle-la ici.';
+function demanderCle(suite, texte = CLE) { ensuite = suite; $('tokIn').value = ''; $('tokErr').textContent = ''; $('tokTexte').textContent = texte; montrer('setup'); }
+$('tokFaire').href = Depot.FAIRE;
+if (Depot.cle()) Depot.verifier().then((bonne) => { if (!bonne && !$('start').classList.contains('hide')) demanderCle(null, EXPIREE); });
 $('setupBtn').onclick = () => demanderCle(null);
 $('tokBack').onclick = () => montrer(ensuite ? 'done' : 'start');
 $('tokSave').onclick = async () => {
   $('tokErr').textContent = 'Vérification…';
   try { await Depot.essayer($('tokIn').value.trim()); if (ensuite) ensuite(); else montrer('start'); }
-  catch { $('tokErr').textContent = 'Cette clé ne marche pas. Vérifie qu’elle donne bien « Contents : Read and write » sur scan-plat.'; }
+  catch { $('tokErr').textContent = 'Cette clé ne marche pas. Vérifie qu’elle donne bien « Contents : Read and write » sur scan-plat.'; }
 };
 
 // ---- créer ----
@@ -50,9 +52,8 @@ async function creer() {
     const url = `${Depot.SITE}voir.html?p=${id}`, q = qrcode(0, 'M'); q.addData(url); q.make(); const image = q.createDataURL(10, 4), i = new Image(); i.alt = 'QR code du plat'; i.src = image;
     $('qr').replaceChildren(i); $('resNom').textContent = nom; $('resOpen').href = url; $('resQr').href = image; $('resQr').download = `qr-${id}.png`; montrer('result');
   } catch (e) {
-    console.error(e); montrer('done');
-    if (Depot.refuse(e)) { Depot.oublier(); $('createErr').textContent = 'Ta clé GitHub ne marche plus. Appuie à nouveau sur le bouton pour la remettre.'; }
-    else $('createErr').textContent = e.code === 'court' ? 'La vidéo est trop courte. Il faut au moins un tour complet du plat.' : e.code === 'video' ? 'Cette vidéo ne s’ouvre pas sur cet appareil. Essaie depuis le téléphone qui l’a filmée.' : 'L’envoi a échoué, sans doute à cause de la connexion. Réessaie, ta vidéo est toujours là.';
+    console.error(e); if (Depot.refuse(e)) { Depot.oublier(); return demanderCle(creer, EXPIREE + ' Ta vidéo est toujours là.'); }
+    montrer('done'); $('createErr').textContent = e.code === 'court' ? 'La vidéo est trop courte. Il faut au moins un tour complet du plat.' : e.code === 'video' ? 'Cette vidéo ne s’ouvre pas sur cet appareil. Essaie depuis le téléphone qui l’a filmée.' : 'L’envoi a échoué, sans doute à cause de la connexion. Réessaie, ta vidéo est toujours là.';
   }
 }
 $('createBtn').onclick = creer;

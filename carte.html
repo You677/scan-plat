@@ -222,7 +222,7 @@
 const Q=new URLSearchParams(location.search), R=Q.get('r')||'essai';
 // une démo : carte.html?d=<id>#<clé>. La carte arrive d'un coffre (lib/demo.js), le plat est montré en photos tant que sa 3D se calcule.
 const DEMO=Q.get('d')?{id:Q.get('d'),cle:location.hash.slice(1)}:null;
-// aperçu depuis « Ma carte » : la page affiche la carte en cours de réglage, avant l'enregistrement
+// aperçu depuis « Ma carte » : la page affiche la carte en cours de réglage, avant l'enregistrement
 let apercu=null; try{ if(parent!==window&&Q.has('apercu')) apercu=parent.carteEnCours(); }catch{}
 const $=(i)=>document.getElementById(i);
 const calme=matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -385,7 +385,7 @@ function invite(d){
 
 // ---- Une démo ----
 const script=(src)=>new Promise((ok,ko)=>{ const x=document.createElement('script'); x.src=src; x.onload=ok; x.onerror=ko; document.head.append(x); });
-const outils=()=>Promise.all(['depot','coffre','tour','demo'].map((n)=>script(`lib/${n}.js?v=1`)));
+const outils=()=>Promise.all(['depot.js?v=2','coffre.js?v=1','tour.js?v=1','demo.js?v=1'].map((n)=>script('lib/'+n)));
 async function lireDemo(){
   const m=el('meta'); m.name='robots'; m.content='noindex'; document.head.append(m);
   await outils();
@@ -455,7 +455,7 @@ function ouvrir(f,direct){
   platActif=f; const mv=$('mv'), aff=$('affiche'), th=PlatVivant.BASE+(f.vif?f.vif.angle()%360:0), C=f.vif&&f.vif.cadre, copie=f.vif&&f.vif.copier(aff);
   const remplir=()=>{
     Lettrage.ecrire($('fNom'),f.nom); $('fPrix').textContent=f.prix; $('fDesc').textContent=f.description; $('fDesc').classList.toggle('hide',!f.description);
-    $('ingr').hidden=true; if(f.modele){ f.liste=f.liste||Ingredients.charger(f.id,f.base); f.liste.then((l)=>{ if(platActif===f) $('camera').textContent=l.length?Lettrage.dit('Mode caméra : le plat s’ouvre sur ta table','Mode caméra : le plat s’ouvre sur votre table'):Lettrage.dit('Ça ne marche pas ? Essaie le mode caméra','Ça ne marche pas ? Essayez le mode caméra'); }); }
+    $('ingr').hidden=true; if(f.modele){ f.liste=f.liste||Ingredients.charger(f.id,f.base); f.liste.then((l)=>{ if(platActif===f) $('camera').textContent=l.length?Lettrage.dit('Mode caméra : le plat s’ouvre sur ta table','Mode caméra : le plat s’ouvre sur votre table'):Lettrage.dit('Ça ne marche pas ? Essaie le mode caméra','Ça ne marche pas ? Essayez le mode caméra'); }); }
     if(f.usdz) mv.setAttribute('ios-src',f.usdz); else mv.removeAttribute('ios-src');
     aff.classList.remove('fini','hide'); mv.classList.remove('pret'); remplirBas(f);
     if(!$('fiche').open) $('fiche').showModal();
