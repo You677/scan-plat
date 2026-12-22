@@ -32,18 +32,18 @@ def nettoyer_bord(couleurs, P, paroi):
     couleurs[k] += w[:, None] * (b - c)
 
 
-def refaire(m, sortie, table=0.0, vues=(), S=2048):
-    """m : le plat coloré par OpenMVS, en mètres ; table : la hauteur de la table ; vues : les photos du film (voir assiette.py).
-    Écrit le plat fini, posé sur la table (y = 0), avec une image de S x S pixels."""
+def refaire(m, sortie, vues, forme, S=2048):
+    """m : le plat coloré par OpenMVS, en mètres, posé sur la table (y = 0) ; vues, forme : les photos du film et le bord du plat (voir assiette.py).
+    Écrit le plat fini, avec une image de S x S pixels."""
     tex = m.visual.material; tex = np.asarray((getattr(tex, 'baseColorTexture', None) or tex.image).convert('RGB')).astype(np.float32)
-    P, F = np.asarray(m.vertices) - [0, table, 0], np.asarray(m.faces); fuv = np.asarray(m.visual.uv, np.float64)[F]      # la place de chaque coin dans l'ancienne image
+    P, F = np.asarray(m.vertices), np.asarray(m.faces); fuv = np.asarray(m.visual.uv, np.float64)[F]      # la place de chaque coin dans l'ancienne image
     # sommets soudés par position : les coutures de l'ancienne image disparaissent
     _, inv = np.unique(np.round(P / (np.ptp(P, axis=0).max() * 1e-5)).astype(np.int64), axis=0, return_inverse=True); inv = inv.reshape(-1)
     V = np.zeros((inv.max() + 1, 3)); V[inv] = P; F = inv[F]; k = (F[:, 0] != F[:, 1]) & (F[:, 1] != F[:, 2]) & (F[:, 0] != F[:, 2]); F, fuv = F[k], fuv[k]
-    V, garde, paroi = fermer(V, F, lire(tex, fuv.mean(1)), vues); F, fuv = F[garde], fuv[garde]
+    V[:, 1] = np.maximum(V[:, 1], 0); garde, paroi = fermer(V, F, lire(tex, fuv.mean(1)), vues, forme); F, fuv = F[garde], fuv[garde]
 
     # 1) la nouvelle image : où va chaque face, et quelle face couvre chaque pixel
-    vmap, Fn, place, ids = deplier(V, F, S, BANDE if paroi else 0)
+    vmap, Fn, place, ids = deplier(V, F, S, BANDE)
     pix = place[Fn]; ys, xs = np.nonzero(ids >= 0); f = ids[ys, xs]
     # 2) chaque pixel, placé dans sa face (coordonnées barycentriques), va chercher sa couleur dans l'ancienne image
     a = pix[f, 0]; v0, v1, v2 = pix[f, 1] - a, pix[f, 2] - a, np.stack([xs + 0.5, ys + 0.5], 1) - a
@@ -51,7 +51,7 @@ def refaire(m, sortie, table=0.0, vues=(), S=2048):
     l1, l2 = (v2[:, 0] * v1[:, 1] - v1[:, 0] * v2[:, 1]) / den, (v0[:, 0] * v2[:, 1] - v2[:, 0] * v0[:, 1]) / den
     L = np.clip(np.stack([1 - l1 - l2, l1, l2], 1), 0.02, 1); L /= L.sum(1, keepdims=True)      # un peu à l'intérieur de la face
     c = lire(tex, (fuv[f] * L[:, :, None]).sum(1))
-    if paroi: nettoyer_bord(c, (V[F[f]] * L[:, :, None]).sum(1), paroi)
+    nettoyer_bord(c, (V[F[f]] * L[:, :, None]).sum(1), paroi)
     out = np.zeros((S, S, 3), np.float32); out[ys, xs] = c
     # 3) marges : chaque pixel vide prend la couleur du pixel plein le plus proche
     _, (iy, ix) = ndimage.distance_transform_edt(ids < 0, return_indices=True); out = out[iy, ix]
@@ -67,11 +67,11 @@ def refaire(m, sortie, table=0.0, vues=(), S=2048):
     print(f'points parasites corrigés : {terne / S / S * 100:.1f} % des pixels', flush=True)
 
     V, F, uv = V[vmap], Fn, np.c_[place[:, 0] / S, 1 - place[:, 1] / S]
-    if paroi:      # la bande fait un tour de plat et un peu plus : les faces à cheval sur le départ y trouvent aussi leur couleur
-        h = BANDE * CASE; image = paroi['image']; tour = image.shape[1]; image = np.concatenate([image[:, -1:], image, image[:, :2]], 1).clip(0, 255).astype(np.uint8)
-        out[S - h:] = np.asarray(Image.fromarray(image).resize((S, h), Image.BICUBIC))
-        u = (paroi['uv'][:, 0] * tour + 1.5) / image.shape[1]; v = 1 - (S - h + 4 + paroi['uv'][:, 1] * (h - 8)) / S
-        F = np.r_[F, paroi['F'] + len(V)]; V = np.r_[V, paroi['V']]; uv = np.r_[uv, np.c_[u, v]]
+    # la bande de la paroi fait un tour de plat et un peu plus : les faces à cheval sur le départ y trouvent aussi leur couleur
+    h = BANDE * CASE; image = paroi['image']; tour = image.shape[1]; image = np.concatenate([image[:, -1:], image, image[:, :2]], 1).clip(0, 255).astype(np.uint8)
+    out[S - h:] = np.asarray(Image.fromarray(image).resize((S, h), Image.BICUBIC))
+    u = (paroi['uv'][:, 0] * tour + 1.5) / image.shape[1]; v = 1 - (S - h + 4 + paroi['uv'][:, 1] * (h - 8)) / S
+    F = np.r_[F, paroi['F'] + len(V)]; V = np.r_[V, paroi['V']]; uv = np.r_[uv, np.c_[u, v]]
     img = Image.fromarray(out.clip(0, 255).astype(np.uint8))
     mat = trimesh.visual.material.PBRMaterial(baseColorTexture=img, metallicRoughnessTexture=texture_gltf(img), metallicFactor=0.0, roughnessFactor=1.0, doubleSided=True)
     trimesh.Trimesh(vertices=V, faces=F, visual=trimesh.visual.TextureVisuals(uv=uv, material=mat), process=False).export(sortie)

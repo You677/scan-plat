@@ -16,6 +16,8 @@ from skimage.morphology import convex_hull_image
 import open3d as o3d, pycolmap, trimesh
 
 ICI = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, ICI)
+import bord
+from assiette import LEVRE, vers_dehors
 from rebake import refaire
 # photos : nombre gardé pour retrouver les positions ; relief : parmi elles, celles qui servent au relief et aux couleurs ; cote : grand côté
 # en pixels ; points : repères par photo ; paires : photos comparées à chacune ; masques : photos détourées ; vues : photos voisines comparées
@@ -113,13 +115,30 @@ def positions(L, points, octave, voisines):
 
 
 def ecarter(rec):
-    """Le téléphone avance sans sauter : on écarte les photos placées loin de leurs voisines dans le film, si elles n'ont presque rien en commun avec les autres."""
+    """Écarte les photos mal placées. Le téléphone avance sans sauter : celles qui sont loin de leurs voisines dans le film sont fausses, si elles n'ont
+    presque rien en commun avec les autres. Puis celles dont les repères tombent à côté, ou qui tiennent à trop peu de repères pour être sûres."""
     L = sorted((i for i in rec.images.values() if i.has_pose), key=lambda i: i.name); n = len(L); C = np.array([i.projection_center() for i in L]); D = np.linalg.norm(C[:, None] - C, axis=2)
     pas = np.median(np.diag(D, 1)); loin = np.abs(np.arange(n)[:, None] - np.arange(n)); chaine = connected_components((loin <= 3) & (D < np.minimum(4 * loin, 6) * pas), directed=False)[1]
     vus = [{p.point3D_id for p in i.points2D if p.has_point3D()} for i in L]; sures = set().union(*(v for v, c in zip(vus, chaine) if c == np.bincount(chaine).argmax()))
     fausses = [i for i, v in zip(L, vus) if len(v & sures) < 0.2 * len(v)]
-    for i in fausses: rec.deregister_frame(i.frame_id)
-    if fausses: print('photos mal placées, écartées :', ' '.join(i.name for i in fausses), flush=True)
+    for tour in range(4):
+        if fausses:
+            print('photos mal placées, écartées :', ' '.join(i.name for i in fausses), flush=True)
+            for i in fausses: rec.deregister_frame(i.frame_id)
+            rec.tear_down()
+        L = [i for i in rec.images.values() if i.has_pose]; c = pycolmap.BundleAdjustmentConfig()
+        for i in L: c.add_image(i.image_id)
+        c.fix_gauge(pycolmap.BundleAdjustmentGauge.TWO_CAMS_FROM_WORLD); b = pycolmap.create_default_ceres_bundle_adjuster(pycolmap.BundleAdjustmentOptions(), c, rec)
+        if fausses: b.solve()      # les autres photos se replacent sans elles
+        o = pycolmap.BACovarianceOptions(); o.params = pycolmap.BACovarianceOptionsParams.POSES; o = pycolmap.estimate_ba_covariance(o, rec, b)
+        if o is None: break
+        X = {k: p.xyz for k, p in rec.points3D.items()}; milieu = np.median(list(X.values()), axis=0); ecart, flou = np.zeros((2, len(L)))      # en pixels, et en part de la distance au plat
+        for k, i in enumerate(L):
+            P = [(p.xy, X[p.point3D_id]) for p in i.points2D if p.has_point3D()]; x, Y = (np.array(q) for q in zip(*P)); p = i.cam_from_world(); q = o.get_cam_cov_from_world(i.image_id)
+            ecart[k] = np.median(np.linalg.norm(rec.cameras[i.camera_id].img_from_cam(Y @ p.rotation.matrix().T + p.translation) - x, axis=1))
+            if q is not None: flou[k] = np.sqrt(np.trace(np.asarray(q)[3:, 3:])) / np.linalg.norm(i.projection_center() - milieu)
+        douteuse = (ecart > 2 * np.median(ecart)) | (flou > max(2.5 * np.median(flou), 0.008)); fausses = [i for i, k in zip(L, douteuse) if k]
+        if not fausses or len(L) - len(fausses) < 0.6 * n: break
 
 
 def cameras(rec):
@@ -239,14 +258,14 @@ def sculpter(cams, pts):
     return dict(plein=plein, plat=plat, sol=sol, base=base, e1=e1, e2=e2, haut=n, half=half, vs=vs, S=S)
 
 
-def vers_glb(P, G, ref=None):
-    """Repère des photos -> repère du modèle : Y vers le haut, en mètres, centré, posé sur la table.
-    `ref` garde l'échelle et le centrage, pour y replacer ensuite les ingrédients touchés sur la photo."""
-    Q = P - G['base']; V = np.c_[Q @ G['e1'], Q @ G['haut'], -(Q @ G['e2'])]
-    if ref is None:
-        s = (taille_cm / 100) / max(np.ptp(V[:, 0]), np.ptp(V[:, 2])); mi, ma = V.min(0) * s, V.max(0) * s
-        ref = G['ref'] = (s, np.array([(mi[0] + ma[0]) / 2, mi[1], (mi[2] + ma[2]) / 2]))
-    return V * ref[0] - ref[1]
+def vers_photos(V, G):
+    """L'inverse de vers_glb."""
+    return G['base'] + (V + G['ref'][1]) / G['ref'][0] @ np.array([G['e1'], G['haut'], -G['e2']])
+
+
+def vers_glb(P, G):
+    """Repère des photos -> repère du modèle : Y vers le haut, en mètres, la table à y = 0. G['ref'] : l'échelle, et le milieu du plat."""
+    Q = P - G['base']; return np.c_[Q @ G['e1'], Q @ G['haut'], -(Q @ G['e2'])] * G['ref'][0] - G['ref'][1]
 
 
 # ---- 5. Relief et couleurs, seulement sur le plat : la pièce et la table coûtaient les trois quarts du temps ----
@@ -259,17 +278,26 @@ def repartir(cams, G, combien):
     return {cams[i]['name'] for i in garde}
 
 
-def decouper(m, cams, G):
-    """Du relief de toute la zone, on ne garde que le plat : ce qui dépasse de la table, là où les silhouettes et la carte vue d'en haut le placent."""
-    c = m.triangles_center - G['base']; i = np.clip(((c @ np.c_[G['e1'], G['e2']] + G['half']) / G['vs']).round().astype(int), 0, len(G['plat']) - 1)
-    garde = (c @ G['haut'] > 0.015 * G['S']) & (G['plat'][i[:, 0], i[:, 1]] | (dedans(m.triangles_center, cams)[0] >= 0.8))
-    if garde.sum() < 500: return None
-    m.update_faces(garde); m.merge_vertices(); morceaux = trimesh.graph.connected_components(m.face_adjacency, nodes=np.arange(len(m.faces)), min_len=1)
-    k = np.zeros(len(m.faces), bool); k[max(morceaux, key=len)] = True; m.update_faces(k); m.remove_unreferenced_vertices()
-    return m if len(m.faces) >= 5000 else None
+def detacher(m, cams, G):
+    """Le plat seul, séparé de la table et de tout ce qui l'entoure, et son bord (voir bord.py). G prend la hauteur et la pente exactes de la table,
+    et dans G['ref'] la vraie taille du plat : son bord mesure taille_cm. None si rien ne dépasse de la table."""
+    F = np.asarray(m.faces); G['ref'] = taille_cm / 100 / G['S'], np.zeros(3); V = vers_glb(m.vertices, G); bien = bord.bien_vues(V, F); a, b, c = bord.aplanir(V, F, bien)
+    n = G['haut'] - a * G['e1'] + b * G['e2']; G['base'] = G['base'] + c / G['ref'][0] * G['haut']; G['haut'] = n / np.linalg.norm(n)
+    e = np.cross(G['e2'], G['haut']); G['e1'] = e / np.linalg.norm(e); G['e2'] = np.cross(G['haut'], G['e1']); V = vers_glb(m.vertices, G)
+    r = bord.chercher(V, F, photos(cams, G), bien, taille_cm / 100)
+    if r is None: return None, None
+    C, y, note = r; k = taille_cm / 100 / bord.longueur(C); o = (C.min(0) + C.max(0)) / 2 * k; C, y = C * k - o, y * k; G['ref'] = k * G['ref'][0], np.array([o[0], 0, o[1]]); V = vers_glb(m.vertices, G)
+    print(f'bord du plat : à {np.median(y) * 100:.1f} cm de la table, netteté {note:.2f}', flush=True); garde, faire = bord.garder(V, F, bien, C, y)
+    # allégé avant les couleurs, puis complété jusqu'au bord exact
+    s = o3d.geometry.TriangleMesh(o3d.utility.Vector3dVector(V), o3d.utility.Vector3iVector(F[garde])); s.remove_unreferenced_vertices()
+    if len(garde) > N['faces']: s = s.simplify_quadric_decimation(N['faces'], boundary_weight=3.0)
+    V, F, tour = np.asarray(s.vertices), np.asarray(s.triangles), None
+    if faire: F = bord.ebarber(V, F, C, y); C = C - LEVRE * vers_dehors(C); V, F, tour = bord.completer(V, F, C, y)
+    return trimesh.Trimesh(V, bord.boucher(V, F, tour), process=False), dict(C=C, y=y, faire=faire)
 
 
 def openmvs(cams, G):
+    """Le plat en relief et en couleurs, son bord, et le repère G ajusté. None si la surface trouvée n'est pas un plat."""
     B = os.environ['OPENMVS_BIN'].rstrip('/') + '/'
     garde = repartir(cams, G, N['relief']); plat = pycolmap.Reconstruction(W + '/modele')
     for i in list(plat.images.values()):
@@ -296,12 +324,11 @@ def openmvs(cams, G):
     run(B + 'ReconstructMesh', W + '/scene_dense.mvs', '-w', W)
     etape('surface')
     m = trimesh.load(W + '/scene_dense_mesh.ply', process=False, force='mesh'); print('surface brute', len(m.faces), 'faces', flush=True)
-    m = decouper(m, cams, G)
-    if m is None: return None
-    # allégé avant les couleurs, par OpenMVS lui-même, qui nettoie en même temps le maillage
-    trimesh.Trimesh(m.vertices, m.faces, process=False).export(W + '/plat_brut.ply')
-    run(B + 'ReconstructMesh', W + '/scene_dense.mvs', '--mesh-file', W + '/plat_brut.ply', '-o', W + '/plat.mvs', '--target-face-num', str(min(N['faces'], len(m.faces))),
-        '--remove-spurious', '0', '--remove-spikes', '0', '--close-holes', '0', '--smooth', '0', '--crop-to-roi', '0', '-w', W)
+    G = dict(G); m, forme = detacher(m, cams, G)
+    if m is None or len(m.faces) < 5000: return None
+    # OpenMVS nettoie le maillage avant de le colorer, sans le déplacer
+    trimesh.Trimesh(vers_photos(m.vertices, G), m.faces, process=False).export(W + '/plat_brut.ply')
+    run(B + 'ReconstructMesh', W + '/scene_dense.mvs', '--mesh-file', W + '/plat_brut.ply', '-o', W + '/plat.mvs', '--remove-spurious', '0', '--remove-spikes', '0', '--close-holes', '0', '--smooth', '0', '--crop-to-roi', '0', '-w', W)
     etape('découpe')
     # une seule image de couleurs, au format PLY : OpenMVS 2.3 plante en écrivant un OBJ qui n'a qu'une image
     run(B + 'TextureMesh', W + '/scene_dense.mvs', '--mesh-file', W + '/plat.ply', '--export-type', 'ply', '--max-texture-size', '8192',
@@ -309,7 +336,7 @@ def openmvs(cams, G):
     m = trimesh.load(W + '/couleurs.ply', process=False, force='mesh')
     m.vertices = vers_glb(m.vertices, G)
     etape('couleurs')
-    return m
+    return m, forme, G
 
 
 # ---- 6. Secours si OpenMVS échoue : la sculpture, avec une couleur par sommet ----
@@ -334,6 +361,7 @@ def secours(cams, G):
     coul = som / np.maximum(poids, 1e-9)[:, None]; vu = poids > 0
     if (~vu).any() and vu.any(): coul[~vu] = coul[vu][cKDTree(v[vu]).query(v[~vu])[1]] * 0.9
     l = np.clip(coul / 255, 0, 1); l = np.where(l <= 0.04045, l / 12.92, ((l + 0.055) / 1.055) ** 2.4)   # glTF attend des couleurs « linéaires »
+    G['ref'] = 1, np.zeros(3); V = vers_glb(P, G); k = taille_cm / 100 / max(np.ptp(V[:, 0]), np.ptp(V[:, 2])); G['ref'] = k, (V.min(0) + V.max(0)) / 2 * k * [1, 0, 1]
     return trimesh.Trimesh(vers_glb(P, G), np.asarray(o.triangles), vertex_colors=np.c_[l * 255, np.full(len(l), 255)].round().astype(np.uint8), process=False)
 
 
@@ -353,7 +381,7 @@ def reporter(t, cams):
     d.close(); return mieux[1:] if mieux else (None, t)
 
 
-def retrouver(touches, cams, G, table):
+def retrouver(touches, cams, G):
     """Chaque doigt posé sur une photo devient un point sur le modèle."""
     m = trimesh.load(sortie, force='mesh', process=False); scene = o3d.t.geometry.RaycastingScene(); trouves = []
     scene.add_triangles(o3d.core.Tensor(np.asarray(m.vertices, np.float32)), o3d.core.Tensor(np.asarray(m.faces, np.uint32)))
@@ -362,7 +390,7 @@ def retrouver(touches, cams, G, table):
         if c is None: c, t = reporter(t, cams)
         if c is None: print('photo sans position :', t['img'], flush=True); continue
         x, y = np.ravel(c['camera'].cam_from_img(np.array([t['x'] * c['L'], t['y'] * c['H']])))[:2]
-        o, p = vers_glb(np.array([c['C'], c['C'] + c['R'].T @ [x, y, 1]]), G, G['ref']) - [0, table, 0]
+        o, p = vers_glb(np.array([c['C'], c['C'] + c['R'].T @ [x, y, 1]]), G)
         d = p - o; d /= np.linalg.norm(d); loin = scene.cast_rays(o3d.core.Tensor(np.r_[o, d][None].astype(np.float32)))['t_hit'].item(); ici = o + d * loin
         if not np.isfinite(loin):      # le doigt a touché juste à côté du modèle : l'endroit le plus proche, à moins de 2 cm
             v = m.vertices - o; ecart = np.linalg.norm(v - (v @ d)[:, None] * d, axis=1); ici = m.vertices[ecart.argmin()]
@@ -372,9 +400,9 @@ def retrouver(touches, cams, G, table):
     print(len(trouves), 'ingrédients replacés sur', len(touches), flush=True)
 
 
-def photos(cams, G, table):
-    """Les photos du film dans le repère du plat fini, posé sur la table (voir assiette.py)."""
-    s, o = G['ref']; o = o + [0, table, 0]; B = np.array([G['e1'], G['haut'], -G['e2']])
+def photos(cams, G):
+    """Les photos du film dans le repère du modèle (voir assiette.py)."""
+    s, o = G['ref']; B = np.array([G['e1'], G['haut'], -G['e2']])
     return [dict(M=c['K'] @ np.c_[c['R'] @ B.T / s, c['R'] @ (G['base'] + B.T @ o / s) + c['t']], C=B @ (c['C'] - G['base']) * s - o,
                  image=W + '/images/' + c['name'], mask=c.get('mask')) for c in cams]
 
@@ -396,20 +424,19 @@ if rec is None: sys.exit('photos impossibles à relier entre elles')
 os.makedirs(W + '/modele'); rec.write(W + '/modele'); cams = cameras(rec)
 detourer(cams, N['masques']); etape('détourage')
 G = sculpter(cams, np.array([p.xyz for p in rec.points3D.values()])); etape('silhouette')
-m = None
+r = None
 if os.environ.get('OPENMVS_BIN'):
-    try: m = openmvs(cams, G)
+    try: r = openmvs(cams, G)
     except Exception as e: print('OpenMVS a échoué, on garde la sculpture :', e, flush=True)
-table = 0.0
-if m:
-    table = -G['ref'][1][1]; m.export(sortie)      # la hauteur de la table dans le repère du modèle
-    try: refaire(m, sortie, table, photos(cams, G, table))
-    except Exception as e: print('finition ignorée :', e, flush=True); table = 0.0
+if r:
+    m, forme, G = r; m.export(sortie)
+    try: refaire(m, sortie, photos(cams, G), forme)
+    except Exception as e: print('finition ignorée :', e, flush=True)
 else: secours(cams, G).export(sortie)
 etape('finition')
 finir('fixmat.py', sortie)
 if os.environ.get('TOUCHES'):
-    try: retrouver(json.loads(subprocess.check_output(shlex.split(os.environ['TOUCHES']))), cams, G, table)
+    try: retrouver(json.loads(subprocess.check_output(shlex.split(os.environ['TOUCHES']))), cams, G)
     except Exception as e: print('ingrédients ignorés :', e, flush=True)
     etape('ingrédients')
 try: finir('usdz.py', sortie, sortie[:-4] + '.usdz')   # fichier spécial iPhone

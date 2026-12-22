@@ -1,5 +1,5 @@
 """Le dehors de l'assiette. La caméra voit bien le dessus du plat, jusqu'au bord ; la paroi du dehors, lisse et dans l'ombre, échappe au relief.
-On garde tout le scan, on lisse sa lisière, et on ajoute la paroi qui manque entre le bord et la table. Sa forme est celle qui remplit le mieux
+On garde le scan découpé par bord.py, on pose sa lisière sur le bord exact, et on ajoute la paroi qui manque entre le bord et la table. Sa forme est celle qui remplit le mieux
 les silhouettes des photos, et ses couleurs viennent des photos. Quand le scan descend déjà jusqu'à la table (un burger, un verre),
 il reste seulement une petite bande à fermer en bas.
 Repère : y vers le haut, en mètres, la table à y = 0.
@@ -7,10 +7,12 @@ Une vue = une photo du film : M (matrice 3 x 4, du plat vers les pixels), C (pla
 import numpy as np
 from PIL import Image, ImageDraw
 from scipy import ndimage as nd
+from scipy.interpolate import CubicSpline
 from scipy.sparse import coo_matrix
 from scipy.sparse.csgraph import connected_components
 from scipy.spatial import cKDTree
 from skimage import measure
+import open3d as o3d
 
 COLONNES = 288      # points tout autour du bord
 ETAGES = 18         # étages de la paroi, du bord à la table
@@ -82,34 +84,24 @@ def sans_dents(F):
     return k[m == np.bincount(m).argmax()]
 
 
+def dessus(V, F, case=PAS, coins=None):
+    """Le plat vu d'en haut : pour chaque case, le numéro de la face qu'on voit (-1 : aucune), et le coin (x, z) de l'image.
+    coins : les deux coins (x, z) à regarder ; sinon toute la surface, et cinq centimètres autour."""
+    P = V[np.unique(F)]; a, b = coins if coins else (P[:, [0, 2]].min(0) - 0.05, P[:, [0, 2]].max(0) + 0.05)
+    l, h = np.ceil((b - a) / case).astype(int); x, z = np.meshgrid(a[0] + (np.arange(l) + 0.5) * case, a[1] + (np.arange(h) + 0.5) * case)
+    ici = np.stack([x, np.full_like(x, P[:, 1].max() + 0.1), z, 0 * x, 0 * x - 1, 0 * x], -1)
+    vues = scene(V, F).cast_rays(o3d.core.Tensor(ici.astype(np.float32)))['primitive_ids'].numpy().astype(int); return np.where(vues < len(F), vues, -1), a
+
+
+def scene(V, F):
+    """La surface, prête à recevoir des rayons."""
+    s = o3d.t.geometry.RaycastingScene(); s.add_triangles(o3d.core.Tensor(V.astype(np.float32)), o3d.core.Tensor(F.astype(np.uint32))); return s
+
+
 def vu_de_haut(V, F):
-    """Le plat vu d'en haut : son masque, le coin de l'image (x, z), et pour chaque face, à combien au-dessus d'elle passe la surface."""
-    o = V[F.ravel()][:, [0, 2]].min(0) - 0.05; l, h = np.ceil((V[F.ravel()][:, [0, 2]].max(0) + 0.05 - o) / PAS).astype(int); T = V[F]; y = T[:, :, 1].mean(1)
-    im = Image.new('I', (int(l), int(h)), 0); d = ImageDraw.Draw(im); P = ((T[:, :, [0, 2]] - o) / PAS).reshape(-1, 6).tolist()
-    for i in np.argsort(y).tolist(): d.polygon(P[i], fill=i + 1)
-    ids = np.asarray(im) - 1; q = ((T[:, :, [0, 2]].mean(1) - o) / PAS).astype(int); la = ids[q[:, 1], q[:, 0]]
-    return ids >= 0, o, np.where(la >= 0, y[la] - y, 0)
-
-
-def rabats(V, F, bord):
-    """Le scan a parfois vu la paroi du dehors par endroits, par bouts qui pendent sous le bord : on les retire, une paroi entière est plus belle.
-    Si presque tout le tour descend jusqu'à la table, c'est qu'il l'a bien vue : on la garde. Rend les faces à retirer, et « la paroi est à faire »."""
-    S = 120; c = (V[bord].min(0) + V[bord].max(0))[[0, 2]] / 2
-    def polaire(P):
-        d = P[:, [0, 2]] - c; return np.hypot(d[:, 0], d[:, 1]), (np.arctan2(d[:, 1], d[:, 0]) / (2 * np.pi) % 1 * S).astype(int) % S, d
-    (r, k, _), (_, kb, _) = polaire(V), polaire(V[bord]); loin, haut, bas = np.zeros(S), np.full(S, np.nan), np.full(S, np.nan)
-    for s in range(S):
-        i, j = k == s, kb == s
-        if i.any() and j.any(): loin[s] = np.percentile(r[i], 99); haut[s] = np.median(V[i & (r > loin[s] - 0.004), 1]); bas[s] = V[bord[j], 1].min()
-    vu = np.nonzero(~np.isnan(haut))[0]
-    haut, bas, loin = (np.interp(np.arange(S), vu, x[vu], period=S) for x in (haut, bas, loin)); haut = lisser(haut, 2, 9)
-    if (bas < 0.45 * haut).mean() > 0.8: return np.zeros(len(F), bool), False
-    T = V[F]; m = T.mean(1); n = normales(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0])
-    r, k, d = polaire(m); dehors = (n[:, [0, 2]] * d).sum(1) / np.maximum(r, 1e-9); y = m[:, 1] - haut[k]
-    rabat = (y < 0.005) & ((vu_de_haut(V, F)[2] > 0.0015) | ((r > loin[k] - 0.04) & ((n[:, 1] < 0.1) | ((y < -0.005) & (dehors > 0.2)))))
-    if rabat.any():      # seulement ce qui pend au bord : une pente du même genre à l'intérieur du plat, c'est de la sauce
-        q = morceaux(F[rabat], len(V)); rabat[rabat] = np.isin(q[F[rabat][:, 0]], q[bord])
-    return rabat, True
+    """Le masque du plat vu d'en haut, le coin de l'image, et pour chaque face, à combien au-dessus d'elle passe la surface."""
+    ids, o = dessus(V, F); m = V[F].mean(1); q = ((m[:, [0, 2]] - o) / PAS).astype(int); la = ids[q[:, 1], q[:, 0]]
+    return ids >= 0, o, np.where(la >= 0, m[la, 1] - m[:, 1], 0)
 
 
 def contour(masque, o, creux):
@@ -130,14 +122,34 @@ def repartir(C, n):
 
 # ---- la paroi : sa forme, puis ses couleurs ----
 def paroi(C, y, retrait, rond, etages=ETAGES):
-    """Les tours de la paroi, du bord à la table. C, y : le contour et sa hauteur ; retrait : de combien le pied rentre sous le bord (mètres) ;
-    rond : 1 pour une paroi droite, 2 pour un bol. Rend un tableau (tours, colonnes, 3)."""
-    dehors = vers_dehors(C); e = np.minimum(LEVRE, y * 0.2); R = [np.c_[C + dehors * (e * np.cos(a))[:, None], y - e + e * np.sin(a)] for a in np.radians([60, 25, -15])]
+    """Les tours de la paroi, du bord à la table. Le premier est caché sous le scan : aucun jour ne peut se voir entre les deux.
+    C, y : le contour et sa hauteur ; retrait : de combien le pied rentre sous le bord (mètres) ; rond : 1 pour une paroi droite, 2 pour un bol.
+    Rend un tableau (tours, colonnes, 3)."""
+    dehors = vers_dehors(C); e = np.minimum(LEVRE, y * 0.2); R = [np.c_[C - 0.0015 * dehors, y - np.minimum(0.001, y * 0.2)]]
+    R += [np.c_[C + dehors * (e * np.cos(a))[:, None], y - e + e * np.sin(a)] for a in np.radians([90, 60, 25, -15])]
     # le pied a la forme du bord, en plus petit : le même retrait dans la longueur et dans la largeur du plat
     X, h = R[-1][:, :2], R[-1][:, 2]; S = lisser(C, 6); c = (S.min(0) + S.max(0)) / 2; axes = np.linalg.eigh(np.cov((S - c).T))[1]; p = (S - c) @ axes
     B = c + p * np.maximum(1 - retrait / np.maximum(np.abs(p).max(0), 1e-6), 0.2) @ axes.T
     for a in np.linspace(0, np.pi / 2, etages + 1)[1:]: R.append(np.c_[B + (X - B) * np.cos(a) ** (2 / rond), h * (1 - np.sin(a) ** (2 / rond))])
     return np.stack(R)[..., [0, 2, 1]]
+
+
+def bas(C, y):
+    """La petite bande qui ferme le bas d'un plat que le scan montre jusqu'à la table : elle part de l'intérieur du scan, un peu au-dessus de sa lisière."""
+    dehors = vers_dehors(C); return np.stack([np.c_[C - d * dehors, h] for d, h in ((0.0015, y + 0.004), (0.0008, y + 0.0005), (0.0012, y / 2), (0.002, 0 * y))])[..., [0, 2, 1]]
+
+
+def valider(vues, C, y):
+    """Écarte les silhouettes qui ne sont pas celle du plat : sans l'assiette, ou avec des couverts."""
+    n = vers_dehors(C); dedans, dehors = np.c_[C[:, 0] - .005 * n[:, 0], y, C[:, 1] - .005 * n[:, 1]], np.c_[C[:, 0] + .012 * n[:, 0], 0 * y, C[:, 1] + .012 * n[:, 1]]; bonnes = 0
+    for v in vues:
+        if v.get('mask') is None: continue
+        def part(P):
+            q = projeter(P, v).astype(int); k = (q >= 0).all(1) & (q[:, 0] < v['mask'].shape[1]) & (q[:, 1] < v['mask'].shape[0]); return v['mask'][q[k, 1], q[k, 0]].mean() if k.any() else 1
+        devant = ((v['C'] - dehors)[:, [0, 2]] * n).sum(1) > 0      # derrière le plat, la table est cachée
+        if part(dedans) < 0.95 or part(dehors[devant]) > 0.1: v['mask'] = None
+        else: bonnes += 1
+    print(f'silhouettes justes : {bonnes}', flush=True)
 
 
 def mesurer(vues, V, C, y):
@@ -169,9 +181,9 @@ def mesurer(vues, V, C, y):
 
 def autour_du_bord(vues, C, R, bord, V, F, teintes):
     """Ce que les photos montrent autour du plat. Rend le rapport entre la couleur du dehors de l'assiette et celle de son bord (rouge, vert,
-    bleu ; 1 si c'est la même), et la couleur de la table à côté de chaque colonne. R : les tours de la paroi ; bord : la couleur du bord.
+    bleu ; 1 si c'est la même), et la couleur de la table à côté de chaque colonne. R : les tours de la paroi ; bord : la couleur la plus courante du bord.
     Une paroi blanche paraît grise sur les photos, parce qu'elle est à l'ombre : on ne la grise pas une deuxième fois, la 3D a déjà ses ombres."""
-    K = len(C); n = normales(np.gradient(R, axis=0), np.roll(R, -1, 1) - np.roll(R, 1, 1)); n *= np.sign((n * (R - R.mean((0, 1)))).sum()); R, n = R[4:].reshape(-1, 3), n[4:].reshape(-1, 3)
+    K = len(C); n = normales(np.gradient(R, axis=0), np.roll(R, -1, 1) - np.roll(R, 1, 1)); n *= np.sign((n * (R - R.mean((0, 1)))).sum()); R, n = R[6:].reshape(-1, 3), n[6:].reshape(-1, 3)
     k = slice(None, None, max(len(F) // 6000, 1)); T = V[F[k]]; clair = teintes[k]; dessus = normales(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0]); T = T.mean(1)
     q = C + 0.02 * vers_dehors(C); table = np.c_[q[:, 0], np.zeros(K), q[:, 1]]; autres, tables = [], []
     for v in vues:
@@ -186,8 +198,8 @@ def autour_du_bord(vues, C, R, bord, V, F, teintes):
         if len(c) < 200: continue
         gain = np.median((clair[vus] + 8) / (c + 8), axis=0); c, vus = lire(table, np.array([[0, 1, 0]]), 0.1, vide)      # toutes les photos à la lumière du scan
         x = np.full((K, 3), np.nan); x[vus] = c * gain; tables.append(x); c, vus = lire(R, n, 0.35, plein)
-        if v['C'][1] < 0.8 * np.linalg.norm(v['C']) and len(c) > 30: autres.append(c * gain / np.maximum(np.tile(bord, (len(R) // K, 1))[vus], 20))
-    table = 0.5 * bord
+        if v['C'][1] < 0.8 * np.linalg.norm(v['C']) and len(c) > 30: autres.append(c * gain / np.maximum(bord, 20))
+    table = np.tile(0.5 * bord, (K, 1))
     if tables:
         x = np.stack(tables); k = ~np.isnan(x[..., 0]).all(0)
         if k.sum() > K / 4: m = np.nanmedian(x[:, k], axis=0); i = np.nonzero(k)[0]; table = lisser(np.stack([np.interp(np.arange(K), i, m[:, c], period=K) for c in range(3)], 1), 2, 6)
@@ -198,57 +210,46 @@ def autour_du_bord(vues, C, R, bord, V, F, teintes):
 
 
 # ---- l'assemblage ----
-def coudre(a, b, ta, tb):
-    """Bande de triangles entre deux tours fermés. a, b : numéros des sommets ; ta, tb : leur place autour du plat, croissante (1 = un tour)."""
-    F, i, j = [], 0, 0; ta, tb = np.r_[ta, ta[0] + 1], np.r_[tb, tb[0] + 1]; a, b = np.r_[a, a[0]], np.r_[b, b[0]]
-    while i < len(a) - 1 or j < len(b) - 1:
-        if j == len(b) - 1 or (i < len(a) - 1 and ta[i + 1] <= tb[j + 1]): F.append([a[i + 1], a[i], b[j]]); i += 1
-        else: F.append([a[i], b[j], b[j + 1]]); j += 1
-    return np.array(F)
+def tours(R):
+    """Les faces qui relient les tours de la paroi, deux par case."""
+    G = np.arange(R.shape[0] * R.shape[1]).reshape(R.shape[:2]); D = np.roll(G, -1, 1)
+    return np.r_[np.c_[D[:-1].ravel(), G[:-1].ravel(), G[1:].ravel()], np.c_[D[:-1].ravel(), G[1:].ravel(), D[1:].ravel()]]
 
 
-def fermer(V, F, teintes, vues=()):
-    """V, F : le scan, sommets soudés ; teintes : la couleur de chaque face (0 à 255) ; vues : les photos du film.
-    Rend les sommets du scan, lisière lissée, les faces gardées, et la paroi : V, F, uv (sa place dans l'image : un tour en largeur, du bord au pied
-    en hauteur, vers le bas) et image ; avec la lisière (bord) et, à côté d'elle, la couleur du bord et celle de la table.
-    Pas de paroi (None) si la surface est déjà fermée."""
-    bord = lisiere(F); garde = np.arange(len(F))
-    if len(bord) < 60: return V, garde, None
-    rabat, faire = rabats(V, F, bord); garde = garde[~rabat]; garde = garde[sans_dents(F[garde])]; F, teintes = F[garde], teintes[garde]; bord = lisiere(F); V = V.copy(); V[:, 1] = np.maximum(V[:, 1], 0)
-    if faire: masque, o, _ = vu_de_haut(V, F)
+def au_dessus(V, F, R):
+    """Les faces du scan à garder : la paroi est le dessous du plat, ce que le scan montre plus bas qu'elle est la table. Sans les miettes que ça laisse."""
+    P, f = R[1:].reshape(-1, 3), tours(R[1:]); ids, o = dessus(P, f, 0.001); q = np.clip(((V[:, [0, 2]] - o) / 0.001).astype(int), 0, np.array(ids.shape[::-1]) - 1); la = ids[q[:, 1], q[:, 0]]
+    sous = np.where(la >= 0, P[f[la], 1].mean(1) - V[:, 1], -1); garde = (sous[F].max(1) < 0.003) & (sous[F].min(1) < 0.001)
+    m = morceaux(F[garde], len(V))[F[garde][:, 0]]; garde[garde] = np.bincount(m)[m] >= 150; return garde
+
+
+def fermer(V, F, teintes, vues, forme):
+    """V, F : le scan, sommets soudés ; teintes : la couleur de chaque face (0 à 255) ; vues : les photos du film ; forme : le bord du plat, C et y,
+    et faire = faux quand le scan descend déjà jusqu'à la table (voir bord.py).
+    Rend les faces du scan à garder, et la paroi : V, F, uv (sa place dans l'image : un tour en largeur, du bord au pied en hauteur, vers le bas) et image ;
+    avec les points du bord et, à côté de chacun, la couleur du plat et celle de la table."""
+    K = COLONNES; faire = forme['faire']
+    if faire:
+        n = len(forme['C']); q = np.c_[forme['C'], forme['y']]; q = CubicSpline(np.arange(n + 1), np.r_[q, q[:1]], bc_type='periodic')(np.linspace(0, n, 4 * n, endpoint=False))
+        C = repartir(q[:, :2], K); y = q[cKDTree(q[:, :2]).query(C)[1], 2]; valider(vues, C, y); retrait, rond = mesurer(vues, V[np.unique(F)], C, y); R = paroi(C, y, retrait, rond)
+        garde = au_dessus(V, F, R); F, teintes = F[garde], teintes[garde]
     else:      # le scan touche la table : on suit sa lisière, pas son plus grand contour
-        q = V[bord][:, [0, 2]]; o = q.min(0) - 0.05; im = Image.new('1', tuple(int(x) for x in np.ceil((q.max(0) + 0.05 - o) / PAS)))
-        ImageDraw.Draw(im).polygon(((q - o) / PAS).ravel().tolist(), fill=1); masque = np.asarray(im)
-    C = repartir(contour(masque, o, 0.015 if faire else 0.006), COLONNES); K = COLONNES; P = V[bord][:, [0, 2]]
-    if aire(C) * aire(P) < 0: C = C[::-1]      # le même sens que la lisière
-    y = lisser(np.median(V[bord, 1][cKDTree(P).query(C, k=min(15, len(bord)))[1]], axis=1), 4, 6)
-
-    # la lisière se pose sur ce contour net ; la surface juste à côté la suit, sans pli
-    suite = np.roll(C, -1, 0) - C; t = np.clip(((P[:, None] - C) * suite).sum(2) / (suite ** 2).sum(1), 0, 1)
-    k = np.linalg.norm(P[:, None] - C - t[..., None] * suite, axis=2).argmin(1); t = t[np.arange(len(P)), k]; q = C[k] + t[:, None] * suite[k]
-    ecart = np.c_[q[:, 0], y[k] + t * (np.roll(y, -1)[k] - y[k]), q[:, 1]] - V[bord]
-    ecart *= np.clip((0.009 - np.linalg.norm(ecart, axis=1)) / 0.004, 0, 1)[:, None]      # une encoche profonde reste où elle est : la paroi la comble
-    loin, i = cKDTree(V[bord]).query(V, distance_upper_bound=0.008); p = np.isfinite(loin); doux = lisser(ecart, 1.5)
-    V[p] += ((1 - loin[p] / 0.008) ** 2)[:, None] * doux[i[p]]; V[bord] += ecart - doux
-    tour = np.unwrap((k + t) / K, period=1); tour = np.minimum(np.maximum.accumulate(tour), tour[0] + 1)
-
-    retrait, rond = mesurer(vues, V[np.unique(F)], C, y) if faire else (min(0.004, float(np.median(y)) / 4), 1)
+        k = lisiere(F); P = V[k][:, [0, 2]]; o = P.min(0) - 0.05; im = Image.new('1', tuple(int(x) for x in np.ceil((P.max(0) + 0.05 - o) / PAS)))
+        ImageDraw.Draw(im).polygon(((P - o) / PAS).ravel().tolist(), fill=1); C = repartir(contour(np.asarray(im), o, 0.006), K)
+        y = lisser(np.median(V[k, 1][cKDTree(P).query(C, k=min(15, len(k)))[1]], axis=1), 4, 6); R = bas(C, y); garde = np.ones(len(F), bool)
     # la couleur du bord, prise un peu à l'intérieur : tout au bord, le scan a déjà pris celle de la table
-    m = V[F].mean(1); loin = cKDTree(V[bord]).query(m)[0]; k = np.nonzero((loin > 0.0015) & (loin < 0.004))[0]
+    bord = np.c_[C[:, 0], y, C[:, 1]]; m = V[F].mean(1); loin = cKDTree(bord).query(m)[0]; k = np.nonzero((loin > 0.0015) & (loin < 0.005))[0]
     couleur = lisser(np.median(teintes[k[cKDTree(m[k][:, [0, 2]]).query(C, k=min(30, len(k)))[1]]], axis=1), 4, 10)
-    rapport, table = autour_du_bord(vues, C, paroi(C, y, retrait, rond, 28), couleur, V, F, teintes); h = np.linspace(0, 1, 24)[:, None, None]
-    image = couleur * (1 + np.clip((h - 0.1) / 0.1, 0, 1) * (rapport - 1)) * (1 - 0.25 * h)      # un peu plus sombre vers la table
-    R = paroi(C, y, retrait, rond); N = len(R)
-    # la lisière est recopiée dans la paroi, qui a sa propre image ; un point au milieu ferme le dessous
-    W = R.reshape(-1, 3); uv = np.c_[np.tile(np.arange(K) / K, N), np.repeat(np.r_[0, .033, .067, np.linspace(.1, 1, N - 3)], K)]; c = C.mean(0)
-    W = np.r_[W, V[bord], [[c[0], 0, c[1]]]]; uv = np.r_[uv, np.c_[tour % 1, np.zeros(len(bord))], [[0, 1]]]
-    G = np.arange(N * K).reshape(N, K); D = np.roll(G, -1, 1); debut = int(np.ceil(tour[0] * K)); fond = np.full(K, len(W) - 1)
-    f = np.r_[coudre(N * K + np.arange(len(bord)), G[0][(debut + np.arange(K)) % K], tour, (debut + np.arange(K)) / K),
-              np.c_[D[:-1].ravel(), G[:-1].ravel(), G[1:].ravel()], np.c_[D[:-1].ravel(), G[1:].ravel(), D[1:].ravel()], np.c_[D[-1], G[-1], fond]]
-    f = f[(f[:, 0] != f[:, 1]) & (f[:, 1] != f[:, 2]) & (f[:, 0] != f[:, 2])]
-    # une face à cheval sur le départ du tour prend ses derniers points un tour plus loin
-    f_uv = uv[f]; f_uv[-K:, 2, 0] = f_uv[-K:, 0, 0]; cheval = np.ptp(f_uv[:, :, 0], axis=1) > 0.5; f_uv[..., 0] += cheval[:, None] & (f_uv[..., 0] < 0.5)
-    s, i, inv = np.unique(np.c_[f.ravel(), (f_uv.reshape(-1, 2) * 1e6).round()], axis=0, return_index=True, return_inverse=True)
+    # juste sous l'arrondi, la paroi prend la couleur du dehors, la même tout autour : la sauce qui touche le bord ne coule pas dehors
+    commune = np.median(couleur, axis=0); rapport, table = autour_du_bord(vues, C, paroi(C, y, retrait, rond, 28) if faire else R, commune, V, F, teintes)
+    h = np.linspace(0, 1, 48)[:, None, None]; t = np.clip((h - 0.065) / 0.035, 0, 1); image = (couleur * (1 - t) + commune * rapport * t) * (1 - 0.25 * h)      # un peu plus sombre vers la table
     print(f'paroi : bord à {np.median(y) * 100:.1f} cm, pied en retrait de {retrait * 100:.1f} cm, arrondi {rond:.1f}' if faire else f'dessous fermé : lisière à {np.median(y) * 100:.1f} cm', flush=True)
-    k = (tour * K).round().astype(int) % K
-    return V, garde, dict(V=W[f.ravel()[i]], F=inv.reshape(-1, 3), uv=f_uv.reshape(-1, 2)[i], image=image, bord=V[bord], couleur=couleur[k], table=table[k])
+    # les tours reliés entre eux, et un point au milieu pour fermer le dessous
+    N = len(R); c = C.mean(0); W = np.r_[R.reshape(-1, 3), [[c[0], 0, c[1]]]]; haut = np.r_[0, .01, .02, .04, .067, np.linspace(.1, 1, N - 5)] if faire else np.linspace(0, 1, N)
+    uv = np.r_[np.c_[np.tile(np.arange(K) / K, N), np.repeat(haut, K)], [[0, 1]]]; G = np.arange(N * K).reshape(N, K); D = np.roll(G, -1, 1)
+    f = np.r_[tours(R), np.c_[D[-1], G[-1], np.full(K, N * K)]]
+    if aire(C) > 0: f = f[:, ::-1]      # les faces regardent dehors
+    # une face à cheval sur le départ du tour prend ses derniers points un tour plus loin ; le point du milieu, lui, est partout
+    f_uv = uv[f]; f_uv[-K:, f[-1].argmax(), 0] = f_uv[-K:, 1, 0]; cheval = np.ptp(f_uv[:, :, 0], axis=1) > 0.5; f_uv[..., 0] += cheval[:, None] & (f_uv[..., 0] < 0.5)
+    s, i, inv = np.unique(np.c_[f.ravel(), (f_uv.reshape(-1, 2) * 1e6).round()], axis=0, return_index=True, return_inverse=True)
+    return garde, dict(V=W[f.ravel()[i]], F=inv.reshape(-1, 3), uv=f_uv.reshape(-1, 2)[i], image=image, bord=bord, couleur=couleur, table=table)
