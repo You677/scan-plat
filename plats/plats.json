@@ -53,36 +53,15 @@
   "description": "Semoule, poulet, pomme de terre, sauce tomate",
   "prix": "",
   "taille": 25,
-  "images": "scans/essai-direct",
   "tour": "tours/couscous-s9sf.jpg",
   "tourN": 36,
   "tourCols": 6,
-  "touches": [
-   {
-    "nom": "Pomme de terre",
-    "img": "f_011.jpg",
-    "x": 0.445,
-    "y": 0.43
-   },
-   {
-    "nom": "Poulet",
-    "img": "f_011.jpg",
-    "x": 0.68,
-    "y": 0.62
-   },
-   {
-    "nom": "Semoule",
-    "img": "f_011.jpg",
-    "x": 0.44,
-    "y": 0.28
-   },
-   {
-    "nom": "Sauce tomate",
-    "img": "f_011.jpg",
-    "x": 0.3,
-    "y": 0.62
-   }
-  ],
-  "statut": "calcul"
+  "statut": "pret",
+  "modele": "plats/essai-direct.glb",
+  "usdz": "plats/essai-direct.usdz",
+  "vue": [
+   0.1519,
+   0.0556
+  ]
  }
 ]
