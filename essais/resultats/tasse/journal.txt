@@ -1,0 +1,25 @@
+[   0.6 s] 72 photos choisies : 0.6 s
+[  11.0 s] points de repère : 10.4 s
+[  18.6 s] comparaison de 644 paires : 7.7 s
+[  38.0 s] positions du téléphone (72 photos sur 72) : 19.3 s
+[0;93m2026-12-22 20:43:37.027379290 [W:onnxruntime:Default, device_discovery.cc:95 GetPciBusId] Skipping pci_bus_id for PCI path at "/sys/devices/LNXSYSTM:00/LNXSYBUS:00/ACPI0004:00/MSFT1000:00/5620e0c7-8062-4dce-aeb7-520c7ef76171" because filename "5620e0c7-8062-4dce-aeb7-520c7ef76171" did not match expected pattern of [0-9a-f]+:[0-9a-f]+:[0-9a-f]+[.][0-9a-f]+[m
+[  55.4 s] détourage : 17.5 s
+taille du plat 2.466 cubes 178237 hauteur 0.917
+[  58.6 s] silhouette : 3.1 s
+le plat occupe 16 % des photos
+[  60.4 s] préparation du relief : 1.8 s
+[  87.4 s] relief : 27.0 s
+[  89.9 s] surface : 2.5 s
+surface brute 100081 faces
+[  90.9 s] découpe : 1.0 s
+[  99.7 s] couleurs : 8.9 s
+dehors du plat : couleur du bord x [1.65 1.88 2.86] donc une autre couleur
+dessous fermé : lisière à 1.7 cm
+points parasites corrigés : 0.0 % des pixels
+texture refaite : 72278 faces, 2048 x 2048
+[ 105.1 s] finition : 5.4 s
+Warning: in _EnqueueDependency at line 145 of /opt/USD/pxr/usd/usdUtils/assetLocalization.cpp -- Failed to resolve reference @0/texture.jpg@ with computed asset path @0/texture.jpg@ found in layer @/tmp/tmp4akkti81/plat.usdc@.
+matières corrigées, 2.5 Mo essais/resultats/tasse/fini.glb
+usdz True /home/runner/work/scan-plat/scan-plat/essais/resultats/tasse/fini.usdz 2376396
+[ 106.2 s] fichiers : 1.1 s
+ok essais/resultats/tasse/fini.glb

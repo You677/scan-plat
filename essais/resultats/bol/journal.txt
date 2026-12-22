@@ -1,0 +1,25 @@
+[   0.5 s] 72 photos choisies : 0.5 s
+[   9.4 s] points de repère : 9.0 s
+[  16.7 s] comparaison de 631 paires : 7.2 s
+[  33.6 s] positions du téléphone (72 photos sur 72) : 16.9 s
+[  41.9 s] détourage : 8.3 s
+taille du plat 2.95 cubes 205212 hauteur 0.597
+[  44.1 s] silhouette : 2.2 s
+le plat occupe 30 % des photos
+[  45.6 s] préparation du relief : 1.4 s
+[  79.4 s] relief : 33.9 s
+[  83.1 s] surface : 3.7 s
+surface brute 123904 faces
+[  83.9 s] découpe : 0.8 s
+[  92.5 s] couleurs : 8.6 s
+paroi mesurée sur 8 silhouettes : écart 7.3 % (de 7.3 à 36.6 %)
+dehors du plat : couleur du bord x [0.39 0.7  1.81] donc une autre couleur
+paroi : bord à 7.3 cm, pied en retrait de 4.4 cm, arrondi 1.5
+points parasites corrigés : 0.0 % des pixels
+texture refaite : 68499 faces, 2048 x 2048
+[ 100.8 s] finition : 8.3 s
+Warning: in _EnqueueDependency at line 145 of /opt/USD/pxr/usd/usdUtils/assetLocalization.cpp -- Failed to resolve reference @0/texture.jpg@ with computed asset path @0/texture.jpg@ found in layer @/tmp/tmpybrysgj4/plat.usdc@.
+matières corrigées, 2.9 Mo essais/resultats/bol/fini.glb
+usdz True /home/runner/work/scan-plat/scan-plat/essais/resultats/bol/fini.usdz 2925072
+[ 101.8 s] fichiers : 0.9 s
+ok essais/resultats/bol/fini.glb
