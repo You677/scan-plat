@@ -8,7 +8,7 @@ const { Morceaux } = globalThis;      // le fichier est fait pour les pages : il
 const [glb, entree, sortie] = process.argv.slice(2);
 const PHOTO = 768;                       // comme lirePhoto() dans lib/ingredients.js
 // ce qui est étalé dans le plat n'a pas de contour : on montre une cuillerée
-const ETALE = /\b(semoule|riz|sauce|puree|creme|bouillon|jus|coulis|soupe|veloute|boulgour|quinoa|lentilles?|polenta|houmous|mousse|glacage)\b/;
+const ETALE = /\b(semoule|couscous|riz|sauce|puree|creme|bouillon|jus|coulis|soupe|veloute|boulgour|quinoa|lentilles?|polenta|houmous|mousse|glacage)\b/;
 const simple = (s) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 
 function lireGlb(fichier) {

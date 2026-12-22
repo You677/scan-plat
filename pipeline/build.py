@@ -284,11 +284,12 @@ def detacher(m, cams, G):
     F = np.asarray(m.faces); G['ref'] = taille_cm / 100 / G['S'], np.zeros(3); V = vers_glb(m.vertices, G); bien = bord.bien_vues(V, F); a, b, c = bord.aplanir(V, F, bien)
     n = G['haut'] - a * G['e1'] + b * G['e2']; G['base'] = G['base'] + c / G['ref'][0] * G['haut']; G['haut'] = n / np.linalg.norm(n)
     e = np.cross(G['e2'], G['haut']); G['e1'] = e / np.linalg.norm(e); G['e2'] = np.cross(G['haut'], G['e1']); V = vers_glb(m.vertices, G)
-    r = bord.chercher(V, F, photos(cams, G), bien, taille_cm / 100)
+    vues = photos(cams, G); r = bord.chercher(V, F, vues, bien, taille_cm / 100)
     if r is None: return None, None
     C, y, note = r; k = taille_cm / 100 / bord.longueur(C); o = (C.min(0) + C.max(0)) / 2 * k; C, y = C * k - o, y * k; G['ref'] = k * G['ref'][0], np.array([o[0], 0, o[1]]); V = vers_glb(m.vertices, G)
+    vues = [dict(v, **x) for v, x in zip(vues, photos(cams, G))]      # chercher y a noté où l'on voit la table
     print(f'bord du plat : à {np.median(y) * 100:.1f} cm de la table, netteté {note:.2f}', flush=True)
-    marges = bord.marges(note); garde, faire = bord.garder(V, F, bien, C, y, *marges)
+    marges = bord.marges(note); garde, faire = bord.garder(V, F, bien, C, y, vues, *marges)
     # allégé avant les couleurs, puis complété jusqu'au bord exact
     s = o3d.geometry.TriangleMesh(o3d.utility.Vector3dVector(V), o3d.utility.Vector3iVector(F[garde])); s.remove_unreferenced_vertices()
     if len(garde) > N['faces']: s = s.simplify_quadric_decimation(N['faces'], boundary_weight=3.0)

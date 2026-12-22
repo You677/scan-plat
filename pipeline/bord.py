@@ -84,6 +84,16 @@ def couleurs_table(v, P, visible):
     x = q[p[:, 1], p[:, 0]]; H = nd.gaussian_filter(np.bincount(x, minlength=32768).reshape(32, 32, 32).astype(np.float32), 1.2).ravel(); return H[q] > np.percentile(H[x], 4)
 
 
+def comme_la_table(vues, P, visible):
+    """La part des photos où chaque point a les couleurs de la table, et combien de photos le montrent."""
+    oui, nb = np.zeros(len(P)), np.zeros(len(P))
+    for v, vu in zip(vues, visible):
+        if v.get('table') is None: continue
+        p = (projeter(P, v) / 2).astype(int); k = np.nonzero(vu & (p >= 0).all(1) & (p[:, 0] < v['table'].shape[1]) & (p[:, 1] < v['table'].shape[0]))[0]
+        nb[k] += 1; oui[k] += v['table'][p[k, 1], p[k, 0]]
+    return oui / np.maximum(nb, 1), nb
+
+
 def nettete(vues, G, P, T, visible):
     """À quel point la courbe suit un contour des photos : pour chaque place essayée (P, et la direction T de la courbe), la moyenne sur les photos."""
     def une(v, g, vu):
@@ -144,11 +154,8 @@ def noter(C, y, vues, G, D, Y, plat, Z, o, rayons):
     dehors, dedans = (lire(Z, o, X[:, :, 0] + e * n[:, None])[..., None] / np.maximum(H, 0.004) for e in (0.009, -0.004))
     N -= 0.4 * np.clip((np.nan_to_num(dehors) - 0.55) / 0.3, 0, 1) + 0.3 * np.clip((0.5 - np.nan_to_num(dedans, nan=1)) / 0.3, 0, 1)
     # et juste dehors, les photos montrent la table : le trait entre la sauce et l'assiette est net lui aussi, mais autour de lui il y a l'assiette
-    q = X[:, :, 0] + 0.005 * n[:, None]; q = np.stack([q[..., 0], np.broadcast_to(y[:, None], q.shape[:2]), q[..., 1]], -1).reshape(-1, 3); oui, nb = np.zeros(len(q)), np.zeros(len(q))
-    for v, vu in zip(vues, np.repeat(visible, len(D), 1)):
-        if v['table'] is None: continue
-        p = (projeter(q, v) / 2).astype(int); k = np.nonzero(vu & (p >= 0).all(1) & (p[:, 0] < v['table'].shape[1]) & (p[:, 1] < v['table'].shape[0]))[0]; nb[k] += 1; oui[k] += v['table'][p[k, 1], p[k, 0]]
-    N -= (0.4 * np.clip((0.6 - np.where(nb < 3, 1, oui / np.maximum(nb, 1))) / 0.3, 0, 1)).reshape(len(C), -1)[..., None]
+    q = X[:, :, 0] + 0.005 * n[:, None]; q = np.stack([q[..., 0], np.broadcast_to(y[:, None], q.shape[:2]), q[..., 1]], -1).reshape(-1, 3); table, nb = comme_la_table(vues, q, np.repeat(visible, len(D), 1))
+    N -= (0.4 * np.clip((0.6 - np.where(nb < 3, 1, table)) / 0.3, 0, 1)).reshape(len(C), -1)[..., None]
     return N - plat * np.abs(H - np.median(y))
 
 
@@ -273,7 +280,7 @@ def ebarber(V, F, C, y, coupe, depasse):
     loin, haut, _ = vers_dedans(V, C, y); return F[~((loin[F] < coupe - 0.0005) & (haut[F] < depasse)).any(1)]
 
 
-def garder(V, F, bien, C, y, coupe, depasse):
+def garder(V, F, bien, C, y, vues, coupe, depasse):
     """Les faces du plat, et s'il faut lui faire une paroi. Une tasse ou un burger sans assiette descendent jusqu'à la table et les photos l'ont vu : on garde
     leurs côtés. Sinon on coupe juste à l'intérieur du bord (voir `marges`), et on retire les bouche-trous qui descendent jusqu'à la table : `completer`
     fera mieux."""
@@ -283,13 +290,29 @@ def garder(V, F, bien, C, y, coupe, depasse):
     if vus.mean() > 0.75:      # autour, une anse se garde, mais pas la table qui remonte au pied du plat
         autour = (loin < -0.0025) & ~table; q = morceaux(F[autour], len(V)); monte = np.zeros(q.max() + 1); np.maximum.at(monte, q[F[autour][:, 0]], m[autour][:, 1]); autour[autour] = monte[q[F[autour][:, 0]]] < max(0.02, np.median(y) + 0.003)
         garde = np.nonzero((loin > -0.06) & ~table & ~autour)[0]; return garde[sans_dents(F[garde])], False
-    ici = loin > coupe; dehors = bien & (haut > depasse) & ~ici; vues = np.zeros(dans.shape, bool); vues[case(m[dehors | ici][:, [0, 2]])] = True; vues = nd.binary_closing(vues)      # dehors : ce qui dépasse du bord, comme une frite,
-    ici |= dehors & nd.binary_dilation(nd.binary_erosion(vues, iterations=2), iterations=3)[case(m[:, [0, 2]])]      # mais pas les éclats
+    ici = loin > coupe; dehors = bien & (haut > depasse) & ~ici; carte = np.zeros(dans.shape, bool); carte[case(m[dehors | ici][:, [0, 2]])] = True; carte = nd.binary_closing(carte)      # dehors : ce qui dépasse du bord, comme une frite,
+    ici |= dehors & nd.binary_dilation(nd.binary_erosion(carte, iterations=2), iterations=3)[case(m[:, [0, 2]])]      # mais pas les éclats
     faux = ici & ~bien & (haut < 0); q = morceaux(F[faux], len(V)); bas = np.zeros(q.max() + 1, bool); bas[q[F[ici & table]]] = True
     faux[faux] = bas[q[F[faux][:, 0]]]; ici &= ~table & ~(faux & (m[:, 1] < 0.6 * y[k])); garde = np.nonzero(ici)[0]
     # sous le bord, ce qui regarde vers le bas et que le plat cache est le dehors de l'assiette : la paroi le remplace
     cache = vu_de_haut(V, F[garde])[2] > 0.0015; garde = garde[~(cache & (haut[garde] < 0) & (n[garde] < 0.2))]
+    garde = garde[~eclats(V, F, garde, m, loin, haut, vues, depasse)]
     q = morceaux(F[garde], len(V))[F[garde][:, 0]]; return garde[(np.bincount(q) >= 150)[q]], True      # sans les miettes
+
+
+def eclats(V, F, garde, m, loin, haut, vues, depasse):
+    """Parmi les faces gardées, celles qui flottent au bord du plat et que les photos montrent de la couleur de la table : ce n'est pas une frite qui
+    dépasse, c'est la table, que le relief a mise trop haut."""
+    faux = np.zeros(len(garde), bool); k = np.nonzero((loin[garde] < 0.01) & (haut[garde] > depasse))[0]
+    if not len(k): return faux
+    P = m[garde[k]]; table, nb = comme_la_table(vues, P, vus(scene(V, F[garde]), vues, P, 0.003)); k = k[(nb >= 3) & (table > 0.6)]
+    if not len(k): return faux
+    q = morceaux(F[garde[k]], len(V))[F[garde[k]][:, 0]]; dehors = np.zeros(q.max() + 1, bool); dehors[q[loin[garde[k]] < -0.001]] = True
+    k = k[dehors[q]]
+    if not len(k): return faux
+    # et leur attache, juste à l'intérieur du bord, qui a déjà les couleurs du plat
+    faux = (loin[garde] < 0.01) & (haut[garde] > 0.001) & (cKDTree(m[garde[k]]).query(m[garde], distance_upper_bound=0.006)[0] < 0.006); faux[k] = True
+    print('éclats de table au bord du plat :', faux.sum(), 'faces', flush=True); return faux
 
 
 def completer(V, F, C, y, pas=0.0005):
