@@ -55,7 +55,56 @@
   "taille": 25,
   "images": "scans/essai-direct",
   "statut": "calcul",
-  "attend": true,
-  "demo": "essai"
+  "demo": "essai",
+  "touches": [
+   {
+    "nom": "Semoule",
+    "img": "f_011.jpg",
+    "x": 0.44,
+    "y": 0.28
+   },
+   {
+    "nom": "Poulet",
+    "img": "f_011.jpg",
+    "x": 0.6612,
+    "y": 0.436
+   },
+   {
+    "nom": "Poulet",
+    "img": "f_011.jpg",
+    "x": 0.672,
+    "y": 0.49
+   },
+   {
+    "nom": "Poulet",
+    "img": "f_011.jpg",
+    "x": 0.68,
+    "y": 0.55
+   },
+   {
+    "nom": "Poulet",
+    "img": "f_011.jpg",
+    "x": 0.685,
+    "y": 0.61
+   },
+   {
+    "nom": "Poulet",
+    "img": "f_011.jpg",
+    "x": 0.6894,
+    "y": 0.644
+   },
+   {
+    "nom": "Pomme de terre",
+    "img": "f_011.jpg",
+    "x": 0.445,
+    "y": 0.43
+   },
+   {
+    "nom": "Sauce tomate",
+    "img": "f_011.jpg",
+    "x": 0.3,
+    "y": 0.62
+   }
+  ]
  }
 ]
