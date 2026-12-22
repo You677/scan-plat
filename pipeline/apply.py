@@ -1,14 +1,20 @@
-"""Reporte les résultats dans plats.json (relu juste avant, pour ne rien écraser)."""
+"""Reporte les résultats de run_pending.py dans plats.json (relu juste avant, pour ne rien écraser).
+Les paquets de photos envoyés par le téléphone (scans/<id>/*.tar) ne servent plus une fois le plat calculé : leur dossier est noté dans
+/tmp/a_retirer.txt pour alléger le site. Ils restent dans l'historique du dépôt, à la version notée dans « photos »."""
 import json, os
-res = json.load(open('/tmp/resultats.json'))
+
+resultats = json.load(open('/tmp/resultats.json'))
 plats = json.load(open('plats/plats.json'))
 vues = json.load(open('/tmp/vues.json')) if os.path.exists('/tmp/vues.json') else {}   # mesures notées par mini.py
+paquets = json.load(open('/tmp/paquets.json')) if os.path.exists('/tmp/paquets.json') else {}   # dossiers de paquets, notés par run_pending.py
 for p in plats:
-    if p['id'] in res:
-        if res[p['id']]:
-            p['modele'] = res[p['id']]; p['statut'] = 'pret'
-            u = res[p['id']][:-4] + '.usdz'
-            if os.path.exists(u): p['usdz'] = u
-            if p['id'] in vues: p['vue'] = vues[p['id']]
-        else: p['statut'] = 'echec'
+    i = p['id']
+    if i not in resultats: continue
+    r = resultats[i]; p.pop('touches', None)
+    if not r: p['statut'] = 'echec'; continue
+    p['modele'] = r[0]; p['statut'] = 'pret'
+    if f'plats/{i}.usdz' in r: p['usdz'] = f'plats/{i}.usdz'
+    if i in vues: p['vue'] = vues[i]
+    if i in paquets: p['photos'] = f"{os.environ.get('GITHUB_SHA', '')}:{p.pop('images')}"
 json.dump(plats, open('plats/plats.json', 'w'), ensure_ascii=False, indent=1)
+open('/tmp/a_retirer.txt', 'w').write(''.join(d + '\n' for i, d in paquets.items() if resultats.get(i)))

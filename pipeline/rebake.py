@@ -1,15 +1,16 @@
 """Texture propre : OpenMVS colle des milliers de minuscules morceaux de photos ; sur téléphone ils
 « bavent » les uns sur les autres (points gris et bleus). On redéplie le plat en grands morceaux
-(xatlas) et on recopie les couleurs dans une nouvelle texture, avec des marges remplies.
+(deplier.py) et on recopie les couleurs dans une nouvelle texture, avec des marges remplies.
 Le bord extérieur du plat (mal vu par la caméra, déchiqueté) est remplacé par une paroi nette,
 de la couleur du rebord, avec un fond plat.
 Usage : rebake.py entree.glb [sortie.glb] [taille_texture]"""
 import io, sys
 import numpy as np
-import trimesh, xatlas
+import trimesh
 import os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from brillance import texture_gltf
-from PIL import Image, ImageDraw
+from deplier import deplier
+from PIL import Image
 from scipy import ndimage
 from scipy.spatial import ConvexHull
 
@@ -54,7 +55,8 @@ fn /= np.maximum(np.linalg.norm(fn, axis=1, keepdims=True), 1e-12)
 pres = (db[Fw].min(1) < 0.035 * np.ptp(hull, axis=0).max())  # faces collées au bord extérieur
 mur = pres & (np.abs(fn[:, 1]) < 0.5)                      # ... et à peu près verticales : l'ancienne paroi
 bas = pres & (h[Fw].max(1) < 0.45)                         # le bas près du bord (déchiqueté)
-garde = ~(mur | bas)
+dessous = (fn[:, 1] < -0.5) & (h[Fw].max(1) < 0.1)          # le dessous, posé sur la table : le fond plat le remplace
+garde = ~(mur | bas | dessous)
 # couleur du rebord : médiane des couleurs des faces horizontales près du bord, en haut
 reb = garde & (db[Fw].min(1) < 0.04 * np.ptp(hull, axis=0).max()) & (fn[:, 1] > 0.5) & (h[Fw].mean(1) > 0.5)
 cuv = fuv[reb].mean(1)
@@ -87,20 +89,9 @@ Fm[inv_] = Fm[inv_][:, [0, 2, 1]]
 V = Vall
 print(f'paroi refaite : {(~garde).sum()} faces abîmées retirées, haut de paroi à {(ytop - y0) * 100:.1f} cm')
 
-opts = xatlas.PackOptions(); opts.resolution = S; opts.padding = 4; opts.bilinear = True
-used = np.unique(Fw); remap = -np.ones(len(V), np.int64); remap[used] = np.arange(len(used))
-atlas = xatlas.Atlas(); atlas.add_mesh(V[used].astype(np.float32), remap[Fw].astype(np.uint32))
-atlas.generate(pack_options=opts)
-vmap, Fn, uvn = atlas[0]
-assert len(Fn) == len(Fw), 'xatlas a changé le nombre de faces'
-vmap = used[vmap]
-
-# 1) quelle face couvre chaque pixel de la nouvelle texture
-pix = uvn[Fn] * [S, S]; pix[..., 1] = S - pix[..., 1]          # v vers le bas
-ids = Image.new('I', (S, S), 0); dr = ImageDraw.Draw(ids)
-for i, t in enumerate(pix):
-    dr.polygon([tuple(p) for p in t], fill=i + 1)
-ids = np.asarray(ids).astype(np.int64) - 1
+# 1) la nouvelle texture : où va chaque face, et quelle face couvre chaque pixel
+vmap, Fn, place, ids = deplier(V, Fw, S)
+pix = place[Fn]; uvn = np.c_[place[:, 0] / S, 1 - place[:, 1] / S]
 ys, xs = np.nonzero(ids >= 0); f = ids[ys, xs]
 # 2) barycentriques dans le nouveau triangle -> position dans l'ancienne texture
 a, b, c = pix[f, 0], pix[f, 1], pix[f, 2]
@@ -122,13 +113,18 @@ if vide.any():
     out = out[iy, ix]
 # 4) points parasites : petits morceaux gris/bleus pris sur une mauvaise photo (table, reflet).
 #    Un pixel gris/bleuté nettement plus terne que son voisinage prend la couleur médiane du voisinage.
-med = np.stack([ndimage.median_filter(out[..., k], size=7) for k in range(3)], -1)
-sat = lambda x: x.max(-1) - x.min(-1)
 # seulement les points froids (gris, bleutés) : les grains de couscous, beiges et chauds, sont gardés
-froid = out[..., 2] >= out[..., 0] - 8
-terne = froid & (sat(med) - sat(out) > 25) & (np.abs(out - med).sum(-1) > 60)
-out[terne] = med[terne]
-print(f'points parasites corrigés : {terne.mean() * 100:.1f} % des pixels')
+yf, xf = np.nonzero(out[..., 2] >= out[..., 0] - 8)
+terne = np.zeros(len(yf), bool)
+sat = lambda x: x.max(-1) - x.min(-1)
+bord = np.pad(out, ((3, 3), (3, 3), (0, 0)), mode='reflect')
+for k in range(0, len(yf), 200000):                       # médiane des 7 x 7 pixels autour, pour ces points seulement
+    y, x = yf[k:k + 200000], xf[k:k + 200000]
+    autour = np.stack([bord[y + i, x + j] for i in range(7) for j in range(7)])
+    med, ici = np.median(autour, axis=0), out[y, x]
+    t = (sat(med) - sat(ici) > 25) & (np.abs(ici - med).sum(-1) > 60)
+    terne[k:k + 200000] = t; out[y[t], x[t]] = med[t]
+print(f'points parasites corrigés : {terne.sum() / S / S * 100:.1f} % des pixels')
 # case de couleur unie pour la paroi, dans une zone vide de la texture
 d_vide = ndimage.distance_transform_edt(vide)
 d_vide[:12, :] = d_vide[-12:, :] = d_vide[:, :12] = d_vide[:, -12:] = 0  # pas collé au bord de l'image

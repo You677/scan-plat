@@ -1,8 +1,8 @@
 // Image détourée d'un plat (WebP transparent) pour la carte du restaurant : plats/vignettes/<id>.webp
 // Elle s'affiche tout de suite, avant la petite 3D (plats/vignettes/<id>.glb, faite par mini.py), avec exactement
 // le même cadrage : c'est lib/plat-vivant.js qui règle la caméra, ici comme sur la carte.
-// Usage : node pipeline/vignette.js <dossier du site> <id> [<id> ...]
-const { chromium } = require('playwright');
+// Usage : node pipeline/vignette.js <dossier du site> <id> [<id> ...]   (NAVIGATEUR=chemin de Chrome, sinon celui de la machine)
+const { chromium } = require('playwright-core');
 const fs = require('fs');
 const path = require('path');
 
@@ -13,7 +13,7 @@ const vues = Object.fromEntries(JSON.parse(fs.readFileSync(path.join(racine, 'pl
 try { Object.assign(vues, JSON.parse(fs.readFileSync('/tmp/vues.json', 'utf8'))); } catch { /* calcul local : tout est déjà dans plats.json */ }
 
 (async () => {
-  const b = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+  const b = await chromium.launch({ ...(process.env.NAVIGATEUR ? { executablePath: process.env.NAVIGATEUR } : { channel: 'chrome' }), args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
   const p = await b.newPage({ viewport: { width: 1000, height: 1000 }, deviceScaleFactor: 1 });
   // le site est servi depuis le disque, sans serveur
   await p.route('http://site.local/**', (r) => {
