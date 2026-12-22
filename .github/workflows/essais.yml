@@ -1,0 +1,83 @@
+name: Essais sur des plats inventés
+# Filme des plats faits en three.js (essais/scenes.js), lance le vrai calcul dessus et range les résultats dans essais/resultats.
+# Se lance quand essais/lancer.json change : { "scenes": ["burger", …], "reglages": { … } }
+on:
+  push:
+    branches: [essai-calcul]
+    paths: ['essais/lancer.json']
+permissions:
+  contents: write
+jobs:
+  liste:
+    runs-on: ubuntu-24.04
+    outputs:
+      scenes: ${{ steps.l.outputs.scenes }}
+      reglages: ${{ steps.l.outputs.reglages }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: essais
+      - id: l
+        run: |
+          echo "scenes=$(jq -c .scenes essais/lancer.json)" >> "$GITHUB_OUTPUT"
+          echo "reglages=$(jq -c '.reglages // {}' essais/lancer.json)" >> "$GITHUB_OUTPUT"
+  calcul:
+    needs: liste
+    strategy:
+      fail-fast: false
+      matrix:
+        scene: ${{ fromJson(needs.liste.outputs.scenes) }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      OPENMVS_BIN: /opt/plat3d/bin
+      U2NET: /opt/plat3d/u2net.onnx
+      PYTHONPATH: /opt/plat3d/py
+      NODE_PATH: /opt/plat3d/node/node_modules
+      REGLAGES: ${{ needs.liste.outputs.reglages }}
+      WORK: /tmp/plat-work
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          filter: blob:none
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /pipeline/
+            /lib/three/
+            /lib/morceaux.js
+            /essais/*.js
+            /essais/*.py
+      - name: Outils
+        run: |
+          sudo mkdir -p /opt/plat3d && sudo chown "$USER" /opt/plat3d
+          curl -sSfL --retry 3 "https://github.com/${{ github.repository }}/releases/download/outils-v1/outils-plat3d.tar.zst" | tar --zstd -x -C /opt
+      - name: Film
+        run: node essais/filmer.js ${{ matrix.scene }} /tmp/film
+      - name: Calcul
+        run: |
+          mkdir -p "essais/resultats/${{ matrix.scene }}"
+          python3 pipeline/build.py /tmp/film "essais/resultats/${{ matrix.scene }}/fini.glb" "$(node -p "({burger:27.2,pizza:33.6,bol:17.3,tasse:15.1,blanc:30})['${{ matrix.scene }}']")" 2>&1 | tee "essais/resultats/${{ matrix.scene }}/journal.txt"
+      - name: Garder le résultat brut
+        if: always()
+        run: python3 essais/brut.py "essais/resultats/${{ matrix.scene }}"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ${{ matrix.scene }}
+          path: essais/resultats/${{ matrix.scene }}
+  ranger:
+    needs: calcul
+    if: always()
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          filter: blob:none
+          sparse-checkout: essais
+      - uses: actions/download-artifact@v4
+        with:
+          path: essais/resultats
+      - run: |
+          git config user.name 'github-actions[bot]'; git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add essais/resultats; git commit -m "Résultats des essais" || exit 0
+          for i in 1 2 3 4; do git push && exit 0; git pull --rebase; done; exit 1

@@ -1,143 +1,78 @@
-"""Texture propre : OpenMVS colle des milliers de minuscules morceaux de photos ; sur téléphone ils
-« bavent » les uns sur les autres (points gris et bleus). On redéplie le plat en grands morceaux
-(deplier.py) et on recopie les couleurs dans une nouvelle texture, avec des marges remplies.
-Le bord extérieur du plat (mal vu par la caméra, déchiqueté) est remplacé par une paroi nette,
-de la couleur du rebord, avec un fond plat.
-Usage : rebake.py entree.glb [sortie.glb] [taille_texture]"""
-import io, sys
+"""Une texture propre pour le plat, et le dehors de son assiette.
+OpenMVS colle des milliers de minuscules morceaux de photos ; sur téléphone ils « bavent » les uns sur les autres (points gris et bleus).
+On redéplie le plat en grands morceaux (deplier.py) et on recopie les couleurs dans une nouvelle image, avec des marges remplies.
+La paroi que la caméra n'a pas vue vient d'assiette.py : ses couleurs occupent une bande en bas de l'image."""
 import numpy as np
 import trimesh
-import os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from brillance import texture_gltf
-from deplier import deplier
 from PIL import Image
 from scipy import ndimage
-from scipy.spatial import ConvexHull
+from scipy.spatial import cKDTree
+from assiette import fermer
+from brillance import texture_gltf
+from deplier import CASE, deplier
 
-src = sys.argv[1]
-dst = sys.argv[2] if len(sys.argv) > 2 else src
-S = int(sys.argv[3]) if len(sys.argv) > 3 else 2048
+BANDE = 5      # hauteur de la bande de la paroi, en cases de 8 pixels (voir deplier.py)
 
-m = trimesh.load(src, force='mesh', process=False)
-tex = m.visual.material.baseColorTexture if hasattr(m.visual.material, 'baseColorTexture') else m.visual.material.image
-tex = np.asarray(tex.convert('RGB')).astype(np.float32)
-TH, TW = tex.shape[:2]
-uv_old = np.asarray(m.visual.uv, dtype=np.float64)
-F = np.asarray(m.faces)
-fuv = uv_old[F]                                   # (F,3,2) anciennes coordonnées par coin
 
-# sommets soudés par position (les coutures de l'ancienne texture disparaissent)
-P = np.asarray(m.vertices)
-scale = np.ptp(P, axis=0).max()
-_, inv = np.unique(np.round(P / (scale * 1e-5)).astype(np.int64), axis=0, return_inverse=True)
-inv = inv.reshape(-1)
-V = np.zeros((inv.max() + 1, 3)); V[inv] = P
-Fw = inv[F]
-keep = (Fw[:, 0] != Fw[:, 1]) & (Fw[:, 1] != Fw[:, 2]) & (Fw[:, 0] != Fw[:, 2])
-Fw, fuv = Fw[keep], fuv[keep]
+def lire(image, uv):
+    """La couleur de l'image à chaque place (u, v)."""
+    x, y = uv[:, 0] * image.shape[1] - 0.5, (1 - uv[:, 1]) * image.shape[0] - 0.5
+    return np.stack([ndimage.map_coordinates(image[..., k], [y, x], order=1, mode='nearest') for k in range(3)], 1)
 
-# --- paroi nette -------------------------------------------------------------------------------
-y0, H = V[:, 1].min(), np.ptp(V[:, 1])
-h = (V[:, 1] - y0) / H
-c2 = V[:, [0, 2]]
-hull = c2[ConvexHull(c2).vertices]                        # contour du plat vu d'en haut
-ctr = hull.mean(0)
-def dist_bord(pts):                                       # distance au contour (approx. polygone convexe)
-    d = np.full(len(pts), np.inf)
-    for i in range(len(hull)):
-        a, b = hull[i], hull[(i + 1) % len(hull)]
-        ab = b - a; t = np.clip(((pts - a) @ ab) / (ab @ ab), 0, 1)
-        d = np.minimum(d, np.linalg.norm(pts - (a + t[:, None] * ab), axis=1))
-    return d
-db = dist_bord(c2)
-fn = np.cross(V[Fw[:, 1]] - V[Fw[:, 0]], V[Fw[:, 2]] - V[Fw[:, 0]])
-fn /= np.maximum(np.linalg.norm(fn, axis=1, keepdims=True), 1e-12)
-pres = (db[Fw].min(1) < 0.035 * np.ptp(hull, axis=0).max())  # faces collées au bord extérieur
-mur = pres & (np.abs(fn[:, 1]) < 0.5)                      # ... et à peu près verticales : l'ancienne paroi
-bas = pres & (h[Fw].max(1) < 0.45)                         # le bas près du bord (déchiqueté)
-dessous = (fn[:, 1] < -0.5) & (h[Fw].max(1) < 0.1)          # le dessous, posé sur la table : le fond plat le remplace
-garde = ~(mur | bas | dessous)
-# couleur du rebord : médiane des couleurs des faces horizontales près du bord, en haut
-reb = garde & (db[Fw].min(1) < 0.04 * np.ptp(hull, axis=0).max()) & (fn[:, 1] > 0.5) & (h[Fw].mean(1) > 0.5)
-cuv = fuv[reb].mean(1)
-cs = np.stack([ndimage.map_coordinates(tex[..., k], [(1 - cuv[:, 1]) * TH - 0.5, cuv[:, 0] * TW - 0.5], order=1, mode='nearest') for k in range(3)], 1) if reb.any() else np.zeros((0, 3))
-cs = cs[(cs.max(1) - cs.min(1)) < 45]                     # le rebord (assiette, barquette) est peu coloré
-coul_reb = np.median(cs, 0) if len(cs) > 20 else np.array([200, 195, 185.])
-coul_mur = coul_reb * 0.85                                 # la paroi est un peu dans l'ombre
-Fw, fuv = Fw[garde], fuv[garde]
-# hauteur du haut de la paroi : là où s'arrête la géométrie gardée près du bord
-pres_v = np.unique(Fw[db[Fw].min(1) < 0.04 * np.ptp(hull, axis=0).max()])
-ytop = np.percentile(V[pres_v, 1], 30) if len(pres_v) else y0 + 0.6 * H
-# polygone du bord, un peu agrandi en haut et resserré en bas (comme une vraie barquette)
-n_ = len(hull)
-haut = ctr + (hull - ctr) * 1.01
-basp = ctr + (hull - ctr) * 0.94
-Vm = np.concatenate([np.c_[haut[:, 0], np.full(n_, ytop), haut[:, 1]], np.c_[basp[:, 0], np.full(n_, y0), basp[:, 1]], [[ctr[0], y0, ctr[1]]]])
-Fm = []
-for i in range(n_):
-    j = (i + 1) % n_
-    Fm += [[i, j, n_ + j], [i, n_ + j, n_ + i]]           # paroi
-    Fm += [[n_ + i, 2 * n_, n_ + j]]                        # fond
-Fm = np.array(Fm) + len(V)
-# orientation vers l'extérieur
-cen = np.r_[ctr[0], (ytop + y0) / 2, ctr[1]]
-Vall = np.concatenate([V, Vm])
-nrm = np.cross(Vall[Fm[:, 1]] - Vall[Fm[:, 0]], Vall[Fm[:, 2]] - Vall[Fm[:, 0]])
-out_dir = Vall[Fm].mean(1) - cen
-inv_ = (nrm * out_dir).sum(1) < 0
-Fm[inv_] = Fm[inv_][:, [0, 2, 1]]
-V = Vall
-print(f'paroi refaite : {(~garde).sum()} faces abîmées retirées, haut de paroi à {(ytop - y0) * 100:.1f} cm')
 
-# 1) la nouvelle texture : où va chaque face, et quelle face couvre chaque pixel
-vmap, Fn, place, ids = deplier(V, Fw, S)
-pix = place[Fn]; uvn = np.c_[place[:, 0] / S, 1 - place[:, 1] / S]
-ys, xs = np.nonzero(ids >= 0); f = ids[ys, xs]
-# 2) barycentriques dans le nouveau triangle -> position dans l'ancienne texture
-a, b, c = pix[f, 0], pix[f, 1], pix[f, 2]
-q = np.stack([xs + 0.5, ys + 0.5], 1)
-v0, v1, v2 = b - a, c - a, q - a
-den = v0[:, 0] * v1[:, 1] - v1[:, 0] * v0[:, 1]; den[np.abs(den) < 1e-12] = 1e-12
-l1 = (v2[:, 0] * v1[:, 1] - v1[:, 0] * v2[:, 1]) / den
-l2 = (v0[:, 0] * v2[:, 1] - v2[:, 0] * v0[:, 1]) / den
-l0 = 1 - l1 - l2
-L = np.clip(np.stack([l0, l1, l2], 1), 0.02, 1); L /= L.sum(1, keepdims=True)  # un peu à l'intérieur
-uo = (fuv[f] * L[:, :, None]).sum(1)
-ox = uo[:, 0] * TW - 0.5; oy = (1 - uo[:, 1]) * TH - 0.5
-col = np.stack([ndimage.map_coordinates(tex[..., k], [oy, ox], order=1, mode='nearest') for k in range(3)], 1)
-out = np.zeros((S, S, 3), np.float32); out[ys, xs] = col
-# 3) marges : chaque pixel vide prend la couleur du pixel plein le plus proche
-vide = ids < 0
-if vide.any():
-    _, (iy, ix) = ndimage.distance_transform_edt(vide, return_indices=True)
-    out = out[iy, ix]
-# 4) points parasites : petits morceaux gris/bleus pris sur une mauvaise photo (table, reflet).
-#    Un pixel gris/bleuté nettement plus terne que son voisinage prend la couleur médiane du voisinage.
-# seulement les points froids (gris, bleutés) : les grains de couscous, beiges et chauds, sont gardés
-yf, xf = np.nonzero(out[..., 2] >= out[..., 0] - 8)
-terne = np.zeros(len(yf), bool)
-sat = lambda x: x.max(-1) - x.min(-1)
-bord = np.pad(out, ((3, 3), (3, 3), (0, 0)), mode='reflect')
-for k in range(0, len(yf), 200000):                       # médiane des 7 x 7 pixels autour, pour ces points seulement
-    y, x = yf[k:k + 200000], xf[k:k + 200000]
-    autour = np.stack([bord[y + i, x + j] for i in range(7) for j in range(7)])
-    med, ici = np.median(autour, axis=0), out[y, x]
-    t = (sat(med) - sat(ici) > 25) & (np.abs(ici - med).sum(-1) > 60)
-    terne[k:k + 200000] = t; out[y[t], x[t]] = med[t]
-print(f'points parasites corrigés : {terne.sum() / S / S * 100:.1f} % des pixels')
-# case de couleur unie pour la paroi, dans une zone vide de la texture
-d_vide = ndimage.distance_transform_edt(vide)
-d_vide[:12, :] = d_vide[-12:, :] = d_vide[:, :12] = d_vide[:, -12:] = 0  # pas collé au bord de l'image
-py, px = np.unravel_index(np.argmax(d_vide), d_vide.shape)
-r = int(max(2, min(8, d_vide[py, px] - 2)))
-out[py - r:py + r + 1, px - r:px + r + 1] = coul_mur
-uv_mur = np.array([(px + 0.5) / S, 1 - (py + 0.5) / S])
-img = Image.fromarray(np.clip(out, 0, 255).astype(np.uint8))
+def nettoyer_bord(couleurs, P, paroi):
+    """Tout au bord du plat, le scan a pris un peu de la couleur de la table : on y remet celle du bord, juste à côté.
+    Un filet peint sur le bord de l'assiette n'est pas un mélange du bord et de la table : il reste."""
+    loin, i = cKDTree(paroi['bord']).query(P, distance_upper_bound=0.0045); k = np.nonzero(np.isfinite(loin))[0]
+    if not len(k): return
+    c, b, t = couleurs[k], paroi['couleur'][i[k]], paroi['table'][i[k]]; p = lambda x, y: (x * y).sum(1); fixe = 0.01 * p(b, b) + 1
+    d = (p(b, b) + fixe) * (p(t, t) + fixe) - p(b, t) ** 2; y = (p(c, t) * (p(b, b) + fixe) - p(c, b) * p(b, t)) / d      # c = x fois le bord + y fois la table
+    y = np.clip(y, 0, p(c, t) / np.maximum(p(t, t), 1)); x = np.maximum(p(c - y[:, None] * t, b) / np.maximum(p(b, b), 1), 0)
+    reste = np.linalg.norm(c - x[:, None] * b - y[:, None] * t, axis=1); w = np.clip((0.0045 - loin[k]) / 0.002, 0, 1) * np.clip((45 - reste) / 20, 0, 1)
+    couleurs[k] += w[:, None] * (b - c)
 
-mat = trimesh.visual.material.PBRMaterial(baseColorTexture=img, metallicRoughnessTexture=texture_gltf(img), metallicFactor=0.0, roughnessFactor=1.0, doubleSided=True)
-mv_ = np.unique(Fm); mm = -np.ones(len(V), np.int64); mm[mv_] = np.arange(len(mv_)) + len(vmap)
-Vout = np.concatenate([V[vmap], V[mv_]]); Fout = np.concatenate([Fn, mm[Fm]])
-UVout = np.concatenate([uvn, np.tile(uv_mur, (len(mv_), 1))])
-nm = trimesh.Trimesh(vertices=Vout, faces=Fout, visual=trimesh.visual.TextureVisuals(uv=UVout, material=mat), process=False)
-nm.export(dst)
-print(f'texture refaite : {len(Fn)} faces, {S}x{S}', dst)
+
+def refaire(m, sortie, table=0.0, vues=(), S=2048):
+    """m : le plat coloré par OpenMVS, en mètres ; table : la hauteur de la table ; vues : les photos du film (voir assiette.py).
+    Écrit le plat fini, posé sur la table (y = 0), avec une image de S x S pixels."""
+    tex = m.visual.material; tex = np.asarray((getattr(tex, 'baseColorTexture', None) or tex.image).convert('RGB')).astype(np.float32)
+    P, F = np.asarray(m.vertices) - [0, table, 0], np.asarray(m.faces); fuv = np.asarray(m.visual.uv, np.float64)[F]      # la place de chaque coin dans l'ancienne image
+    # sommets soudés par position : les coutures de l'ancienne image disparaissent
+    _, inv = np.unique(np.round(P / (np.ptp(P, axis=0).max() * 1e-5)).astype(np.int64), axis=0, return_inverse=True); inv = inv.reshape(-1)
+    V = np.zeros((inv.max() + 1, 3)); V[inv] = P; F = inv[F]; k = (F[:, 0] != F[:, 1]) & (F[:, 1] != F[:, 2]) & (F[:, 0] != F[:, 2]); F, fuv = F[k], fuv[k]
+    V, garde, paroi = fermer(V, F, lire(tex, fuv.mean(1)), vues); F, fuv = F[garde], fuv[garde]
+
+    # 1) la nouvelle image : où va chaque face, et quelle face couvre chaque pixel
+    vmap, Fn, place, ids = deplier(V, F, S, BANDE if paroi else 0)
+    pix = place[Fn]; ys, xs = np.nonzero(ids >= 0); f = ids[ys, xs]
+    # 2) chaque pixel, placé dans sa face (coordonnées barycentriques), va chercher sa couleur dans l'ancienne image
+    a = pix[f, 0]; v0, v1, v2 = pix[f, 1] - a, pix[f, 2] - a, np.stack([xs + 0.5, ys + 0.5], 1) - a
+    den = v0[:, 0] * v1[:, 1] - v1[:, 0] * v0[:, 1]; den[np.abs(den) < 1e-12] = 1e-12
+    l1, l2 = (v2[:, 0] * v1[:, 1] - v1[:, 0] * v2[:, 1]) / den, (v0[:, 0] * v2[:, 1] - v2[:, 0] * v0[:, 1]) / den
+    L = np.clip(np.stack([1 - l1 - l2, l1, l2], 1), 0.02, 1); L /= L.sum(1, keepdims=True)      # un peu à l'intérieur de la face
+    c = lire(tex, (fuv[f] * L[:, :, None]).sum(1))
+    if paroi: nettoyer_bord(c, (V[F[f]] * L[:, :, None]).sum(1), paroi)
+    out = np.zeros((S, S, 3), np.float32); out[ys, xs] = c
+    # 3) marges : chaque pixel vide prend la couleur du pixel plein le plus proche
+    _, (iy, ix) = ndimage.distance_transform_edt(ids < 0, return_indices=True); out = out[iy, ix]
+    # 4) points parasites : petits morceaux gris ou bleus pris sur une mauvaise photo (table, reflet). Un pixel froid nettement plus terne
+    #    que son voisinage prend la couleur médiane autour de lui ; les grains de couscous, beiges et chauds, sont gardés.
+    yf, xf = np.nonzero(out[..., 2] >= out[..., 0] - 8); terne = 0
+    sat = lambda x: x.max(-1) - x.min(-1)
+    bord = np.pad(out, ((3, 3), (3, 3), (0, 0)), mode='reflect')
+    for k in range(0, len(yf), 200000):      # médiane des 7 x 7 pixels autour, pour ces points seulement
+        y, x = yf[k:k + 200000], xf[k:k + 200000]
+        med, ici = np.median(np.stack([bord[y + i, x + j] for i in range(7) for j in range(7)]), axis=0), out[y, x]
+        t = (sat(med) - sat(ici) > 25) & (np.abs(ici - med).sum(-1) > 60); terne += t.sum(); out[y[t], x[t]] = med[t]
+    print(f'points parasites corrigés : {terne / S / S * 100:.1f} % des pixels', flush=True)
+
+    V, F, uv = V[vmap], Fn, np.c_[place[:, 0] / S, 1 - place[:, 1] / S]
+    if paroi:      # la bande fait un tour de plat et un peu plus : les faces à cheval sur le départ y trouvent aussi leur couleur
+        h = BANDE * CASE; image = paroi['image']; tour = image.shape[1]; image = np.concatenate([image[:, -1:], image, image[:, :2]], 1).clip(0, 255).astype(np.uint8)
+        out[S - h:] = np.asarray(Image.fromarray(image).resize((S, h), Image.BICUBIC))
+        u = (paroi['uv'][:, 0] * tour + 1.5) / image.shape[1]; v = 1 - (S - h + 4 + paroi['uv'][:, 1] * (h - 8)) / S
+        F = np.r_[F, paroi['F'] + len(V)]; V = np.r_[V, paroi['V']]; uv = np.r_[uv, np.c_[u, v]]
+    img = Image.fromarray(out.clip(0, 255).astype(np.uint8))
+    mat = trimesh.visual.material.PBRMaterial(baseColorTexture=img, metallicRoughnessTexture=texture_gltf(img), metallicFactor=0.0, roughnessFactor=1.0, doubleSided=True)
+    trimesh.Trimesh(vertices=V, faces=F, visual=trimesh.visual.TextureVisuals(uv=uv, material=mat), process=False).export(sortie)
+    print(f'texture refaite : {len(F)} faces, {S} x {S}', flush=True)

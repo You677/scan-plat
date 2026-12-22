@@ -2,15 +2,20 @@
 // Elle s'affiche tout de suite, avant la petite 3D (plats/vignettes/<id>.glb, faite par mini.py), avec exactement
 // le même cadrage : c'est lib/plat-vivant.js qui règle la caméra, ici comme sur la carte.
 // Usage : node pipeline/vignette.js <dossier du site> <id> [<id> ...]   (NAVIGATEUR=chemin de Chrome, sinon celui de la machine)
+//         --attendre : ouvre le navigateur, puis attend une ligne sur l'entrée avant de commencer. Il met une vingtaine de secondes à démarrer
+//         sur une machine neuve : autant le faire pendant que le modèle se calcule.
 const { chromium } = require('playwright-core');
 const fs = require('fs');
 const path = require('path');
 
 const racine = path.resolve(process.argv[2] || '.');
-const ids = process.argv.slice(3);
+const ids = process.argv.slice(3).filter((a) => !a.startsWith('--'));
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.glb': 'model/gltf-binary', '.json': 'application/json', '.png': 'image/png', '.jpg': 'image/jpeg', '.hdr': 'application/octet-stream' };
-const vues = Object.fromEntries(JSON.parse(fs.readFileSync(path.join(racine, 'plats', 'plats.json'), 'utf8')).filter((p) => p.vue).map((p) => [p.id, p.vue]));
-try { Object.assign(vues, JSON.parse(fs.readFileSync('/tmp/vues.json', 'utf8'))); } catch { /* calcul local : tout est déjà dans plats.json */ }
+function lireVues() {
+  const vues = Object.fromEntries(JSON.parse(fs.readFileSync(path.join(racine, 'plats', 'plats.json'), 'utf8')).filter((p) => p.vue).map((p) => [p.id, p.vue]));
+  try { Object.assign(vues, JSON.parse(fs.readFileSync('/tmp/vues.json', 'utf8'))); } catch { /* calcul local : tout est déjà dans plats.json */ }
+  return vues;
+}
 
 (async () => {
   const b = await chromium.launch({ ...(process.env.NAVIGATEUR ? { executablePath: process.env.NAVIGATEUR } : { channel: 'chrome' }), args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
@@ -25,6 +30,8 @@ try { Object.assign(vues, JSON.parse(fs.readFileSync('/tmp/vues.json', 'utf8')))
     '<!doctype html><html><body style="margin:0;background:transparent"><script type="module" src="/lib/model-viewer.min.js"></script><script src="/lib/plat-vivant.js"></script></body></html>' }));
   await p.goto('http://site.local/');
   await p.waitForFunction(() => customElements.get('model-viewer') && window.PlatVivant);
+  if (process.argv.includes('--attendre') && !(await new Promise((ok) => { process.stdin.once('data', () => ok(true)); process.stdin.once('end', () => ok(false)); }))) { await b.close(); return; }
+  process.stdin.pause(); const vues = lireVues();
   fs.mkdirSync(path.join(racine, 'plats', 'vignettes'), { recursive: true });
   for (const id of ids) {
     const glb = `/plats/${id}.glb`;

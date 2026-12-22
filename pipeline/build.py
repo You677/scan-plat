@@ -13,13 +13,13 @@ from scipy.spatial import cKDTree
 from skimage import measure
 import open3d as o3d, pycolmap, trimesh
 
-ICI = os.path.dirname(os.path.abspath(__file__))
+ICI = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, ICI)
+from rebake import refaire
 # photos : nombre gardé pour retrouver les positions ; relief : parmi elles, celles qui servent au relief et aux couleurs ; cote : grand côté
 # en pixels ; points : repères par photo ; paires : photos comparées à chacune ; masques : photos détourées ; vues : photos voisines comparées
 # pour le relief ; faces : triangles du modèle. Essayé sur le couscous : davantage de photos et de passes prend 10 minutes pour le même rendu.
 N = dict(photos=72, relief=40, cote=1200, points=4000, paires=12, masques=20, vues=4, dense=['--iters', '2', '--geometric-iters', '0'], faces=60000)
 N.update(json.loads(os.environ.get('REGLAGES', '{}')))
-BAS = 0.25      # part de la hauteur coupée net en bas, là où la caméra voit mal (voir base.py)
 source, sortie = sys.argv[1], sys.argv[2]
 taille_cm = float(sys.argv[3]) if len(sys.argv) > 3 and sys.argv[3] else 25.0
 W = os.environ.get('WORK', '/tmp/plat-work')
@@ -284,7 +284,7 @@ def reporter(t, cams):
     d.close(); return mieux[1:] if mieux else (None, t)
 
 
-def retrouver(touches, cams, G, bas):
+def retrouver(touches, cams, G, table):
     """Chaque doigt posé sur une photo devient un point sur le modèle."""
     m = trimesh.load(sortie, force='mesh', process=False); scene = o3d.t.geometry.RaycastingScene(); trouves = []
     scene.add_triangles(o3d.core.Tensor(np.asarray(m.vertices, np.float32)), o3d.core.Tensor(np.asarray(m.faces, np.uint32)))
@@ -293,7 +293,7 @@ def retrouver(touches, cams, G, bas):
         if c is None: c, t = reporter(t, cams)
         if c is None: print('photo sans position :', t['img'], flush=True); continue
         x, y = np.ravel(c['camera'].cam_from_img(np.array([t['x'] * c['L'], t['y'] * c['H']])))[:2]
-        o, p = vers_glb(np.array([c['C'], c['C'] + c['R'].T @ [x, y, 1]]), G, G['ref']) - [0, bas, 0]
+        o, p = vers_glb(np.array([c['C'], c['C'] + c['R'].T @ [x, y, 1]]), G, G['ref']) - [0, table, 0]
         d = p - o; d /= np.linalg.norm(d); loin = scene.cast_rays(o3d.core.Tensor(np.r_[o, d][None].astype(np.float32)))['t_hit'].item(); ici = o + d * loin
         if not np.isfinite(loin):      # le doigt a touché juste à côté du modèle : l'endroit le plus proche, à moins de 2 cm
             v = m.vertices - o; ecart = np.linalg.norm(v - (v @ d)[:, None] * d, axis=1); ici = m.vertices[ecart.argmin()]
@@ -301,6 +301,13 @@ def retrouver(touches, cams, G, bas):
         trouves.append(dict(nom=t['nom'], pos=[round(float(v), 4) for v in ici]))
     json.dump(trouves, open(W + '/ingredients.json', 'w'), ensure_ascii=False)
     print(len(trouves), 'ingrédients replacés sur', len(touches), flush=True)
+
+
+def photos(cams, G, table):
+    """Les photos du film dans le repère du plat fini, posé sur la table (voir assiette.py)."""
+    s, o = G['ref']; o = o + [0, table, 0]; B = np.array([G['e1'], G['haut'], -G['e2']])
+    return [dict(M=c['K'] @ np.c_[c['R'] @ B.T / s, c['R'] @ (G['base'] + B.T @ o / s) + c['t']], C=B @ (c['C'] - G['base']) * s - o,
+                 image=W + '/images/' + c['name'], mask=c.get('mask')) for c in cams]
 
 
 def finir(script, *a):
@@ -324,14 +331,16 @@ m = None
 if os.environ.get('OPENMVS_BIN'):
     try: m = openmvs(cams, G)
     except Exception as e: print('OpenMVS a échoué, on garde la sculpture :', e, flush=True)
-m = m or secours(cams, G); bas = BAS * np.ptp(m.vertices[:, 1]); m.export(sortie)
-for script, a in (('base.py', [sortie, sortie, str(BAS)]), ('rebake.py', [sortie, sortie])):   # dessous net et plat, texture propre
-    try: finir(script, *a)
-    except Exception as e: print(script, 'ignoré :', e, flush=True)
-    etape(script)
+table = 0.0
+if m:
+    table = -G['ref'][1][1]; m.export(sortie)      # la hauteur de la table dans le repère du modèle
+    try: refaire(m, sortie, table, photos(cams, G, table))
+    except Exception as e: print('finition ignorée :', e, flush=True); table = 0.0
+else: secours(cams, G).export(sortie)
+etape('finition')
 finir('fixmat.py', sortie)
 if os.environ.get('TOUCHES'):
-    try: retrouver(json.loads(subprocess.check_output(shlex.split(os.environ['TOUCHES']))), cams, G, bas)
+    try: retrouver(json.loads(subprocess.check_output(shlex.split(os.environ['TOUCHES']))), cams, G, table)
     except Exception as e: print('ingrédients ignorés :', e, flush=True)
     etape('ingrédients')
 try: finir('usdz.py', sortie, sortie[:-4] + '.usdz')   # fichier spécial iPhone

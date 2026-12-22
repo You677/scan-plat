@@ -37,16 +37,19 @@ for p in a_faire:
     i = p['id']; glb = f'plats/{i}.glb'; petit = f'plats/vignettes/{i}.glb'; zones = f'plats/etiquettes/{i}.json'
     print('=== plat', i, flush=True); os.makedirs('plats/vignettes', exist_ok=True)
     if not os.path.exists(source(p)): print('film introuvable', source(p)); resultats[i] = None; continue
+    photographe = subprocess.Popen(['node', 'pipeline/vignette.js', '.', i, '--attendre'], stdin=subprocess.PIPE, env=dict(os.environ, NODE_PATH=OUTILS))
     if not lancer('modèle', sys.executable, 'pipeline/build.py', source(p), glb, p.get('taille') or 25, WORK=W, TOUCHES=f'{sys.executable} pipeline/touches.py {i}') or not os.path.exists(glb):
-        resultats[i] = None; continue
+        photographe.communicate(); resultats[i] = None; continue
     def ingredients():
         doigts = lire(W + '/ingredients.json')
         if doigts and not os.path.exists(zones): lancer('ingrédients', 'node', 'pipeline/zones.js', glb, W + '/ingredients.json', zones)
     def vignette():
         if lancer('petite version', sys.executable, 'pipeline/mini.py', glb, petit, VUES='/tmp/vues.json') and \
                 all(lancer(c[0], 'node', GLTF, c[0], petit, petit, *c[1:]) for c in (['webp', '--quality', '80'], ['meshopt', '--level', 'medium'])):
-            lancer('image détourée', 'node', 'pipeline/vignette.js', '.', i)
-        elif os.path.exists(petit): os.remove(petit)      # une petite 3D à moitié faite ferait un trou dans la carte
+            t = time.time(); photographe.communicate(b'\n'); print(f'image détourée : {time.time() - t:.1f} s', flush=True)
+        else:
+            photographe.communicate()
+            if os.path.exists(petit): os.remove(petit)      # une petite 3D à moitié faite ferait un trou dans la carte
     with ThreadPoolExecutor() as e: list(e.map(lambda f: f(), (ingredients, vignette)))
     resultats[i] = [f for f in (glb, glb[:-4] + '.usdz', zones, petit, f'plats/vignettes/{i}.webp') if os.path.exists(f)]
 json.dump(resultats, open('/tmp/resultats.json', 'w'))
