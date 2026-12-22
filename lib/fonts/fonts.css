@@ -20,3 +20,7 @@
 @font-face{font-family:"Lora";src:url(lora-latin-700-normal.woff2) format("woff2");font-weight:700;font-display:swap}
 @font-face{font-family:"Oswald";src:url(oswald-latin-400-normal.woff2) format("woff2");font-weight:400;font-display:swap}
 @font-face{font-family:"Oswald";src:url(oswald-latin-700-normal.woff2) format("woff2");font-weight:700;font-display:swap}
+/* polices de caractère pour les titres et les noms d’ingrédients : une seule graisse chacune */
+@font-face{font-family:"Anton";src:url(anton-latin-400-normal.woff2) format("woff2");font-weight:400;font-display:swap}
+@font-face{font-family:"Rakkas";src:url(rakkas-latin-400-normal.woff2) format("woff2");font-weight:400;font-display:swap}
+@font-face{font-family:"Marhey";src:url(marhey-latin-700-normal.woff2) format("woff2");font-weight:400;font-display:swap}
