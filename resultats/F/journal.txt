@@ -1,0 +1,26 @@
+[   1.0 s] 108 photos choisies : 1.0 s
+[  18.1 s] points de repère : 17.1 s
+[  54.4 s] comparaison de 1692 paires : 36.3 s
+[  83.0 s] positions du téléphone (103 photos sur 108) : 28.6 s
+[0;93m2026-12-22 18:34:26.789362604 [W:onnxruntime:Default, device_discovery.cc:95 GetPciBusId] Skipping pci_bus_id for PCI path at "/sys/devices/LNXSYSTM:00/LNXSYBUS:00/ACPI0004:00/MSFT1000:00/5620e0c7-8062-4dce-aeb7-520c7ef76171" because filename "5620e0c7-8062-4dce-aeb7-520c7ef76171" did not match expected pattern of [0-9a-f]+:[0-9a-f]+:[0-9a-f]+[.][0-9a-f]+[m
+[  98.5 s] détourage : 15.6 s
+taille du plat 3.393 cubes 146093 hauteur 0.341
+[ 100.7 s] silhouette : 2.2 s
+le plat occupe 28 % des photos
+[ 106.5 s] préparation du relief : 5.8 s
+[ 485.6 s] relief : 379.2 s
+[ 502.1 s] surface : 16.4 s
+surface brute 407288 faces
+[ 505.7 s] découpe : 3.6 s
+[ 549.5 s] couleurs : 43.8 s
+base nette : 2813 sommets posés sur la table resultats/F/plat.glb
+[ 550.6 s] base.py : 1.0 s
+paroi refaite : 5794 faces abîmées retirées, haut de paroi à 2.4 cm
+points parasites corrigés : 0.0 % des pixels
+texture refaite : 74198 faces, 2048x2048 resultats/F/plat.glb
+[ 589.8 s] rebake.py : 39.2 s
+Warning: in _EnqueueDependency at line 145 of /opt/USD/pxr/usd/usdUtils/assetLocalization.cpp -- Failed to resolve reference @0/texture.jpg@ with computed asset path @0/texture.jpg@ found in layer @/tmp/tmp7oavjoxb/plat.usdc@.
+matières corrigées resultats/F/plat.glb
+usdz True /home/runner/work/scan-plat/scan-plat/resultats/F/plat.usdz 3132391
+[ 590.5 s] fichiers : 0.7 s
+ok resultats/F/plat.glb
