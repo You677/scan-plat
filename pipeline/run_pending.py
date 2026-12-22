@@ -3,7 +3,8 @@ et leur petite version pour la carte. Chaque fichier est écrit à sa place, et 
 Usage : run_pending.py [avant.json]           avec la version précédente de plats.json, on ne prend que les plats arrivés depuis
         run_pending.py --liste [avant.json]   écrit seulement les films à télécharger
         run_pending.py --echec [avant.json]   note que ces plats n'ont pas pu être calculés"""
-import json, os, shutil, subprocess, sys, time
+from concurrent.futures import ThreadPoolExecutor
+import json, os, subprocess, sys, time
 
 W = '/tmp/plat-work'
 OUTILS = '/opt/plat3d/node/node_modules'
@@ -34,19 +35,20 @@ if '--echec' in sys.argv:
 resultats = {}
 for p in a_faire:
     i = p['id']; glb = f'plats/{i}.glb'; petit = f'plats/vignettes/{i}.glb'; zones = f'plats/etiquettes/{i}.json'
-    print('=== plat', i, flush=True); os.makedirs('plats/vignettes', exist_ok=True); env = {}
+    print('=== plat', i, flush=True); os.makedirs('plats/vignettes', exist_ok=True)
     if not os.path.exists(source(p)): print('film introuvable', source(p)); resultats[i] = None; continue
-    if p.get('touches'):
-        json.dump(p['touches'], open('/tmp/touches.json', 'w')); env['TOUCHES'] = '/tmp/touches.json'
-    if not lancer('modèle', sys.executable, 'pipeline/build.py', source(p), glb, p.get('taille') or 25, WORK=W, **env) or not os.path.exists(glb):
+    if not lancer('modèle', sys.executable, 'pipeline/build.py', source(p), glb, p.get('taille') or 25, WORK=W, TOUCHES=f'{sys.executable} pipeline/touches.py {i}') or not os.path.exists(glb):
         resultats[i] = None; continue
-    fichiers = [glb, glb[:-4] + '.usdz']
-    if p.get('touches') and not os.path.exists(zones) and lancer('ingrédients', 'node', 'pipeline/zones.js', glb, W + '/ingredients.json', zones): fichiers.append(zones)
-    if lancer('petite version', sys.executable, 'pipeline/mini.py', glb, petit, VUES='/tmp/vues.json') and \
-            all(lancer(c[0], 'node', GLTF, *c[:1], petit, petit, *c[1:]) for c in (['webp', '--quality', '80'], ['meshopt', '--level', 'medium'])):
-        fichiers.append(petit)
-        if lancer('image détourée', 'node', 'pipeline/vignette.js', '.', i): fichiers.append(f'plats/vignettes/{i}.webp')
-    resultats[i] = [f for f in fichiers if os.path.exists(f)]
+    def ingredients():
+        doigts = lire(W + '/ingredients.json')
+        if doigts and not os.path.exists(zones): lancer('ingrédients', 'node', 'pipeline/zones.js', glb, W + '/ingredients.json', zones)
+    def vignette():
+        if lancer('petite version', sys.executable, 'pipeline/mini.py', glb, petit, VUES='/tmp/vues.json') and \
+                all(lancer(c[0], 'node', GLTF, c[0], petit, petit, *c[1:]) for c in (['webp', '--quality', '80'], ['meshopt', '--level', 'medium'])):
+            lancer('image détourée', 'node', 'pipeline/vignette.js', '.', i)
+        elif os.path.exists(petit): os.remove(petit)      # une petite 3D à moitié faite ferait un trou dans la carte
+    with ThreadPoolExecutor() as e: list(e.map(lambda f: f(), (ingredients, vignette)))
+    resultats[i] = [f for f in (glb, glb[:-4] + '.usdz', zones, petit, f'plats/vignettes/{i}.webp') if os.path.exists(f)]
 json.dump(resultats, open('/tmp/resultats.json', 'w'))
 json.dump({p['id']: p['images'] for p in a_faire if os.path.isdir(p.get('images') or '') and any(f.endswith('.tar') for f in os.listdir(p['images']))}, open('/tmp/paquets.json', 'w'))
 print(json.dumps(resultats, indent=1), flush=True)

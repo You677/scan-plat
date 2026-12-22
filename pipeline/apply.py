@@ -12,10 +12,12 @@ for p in plats:
     if i not in resultats: continue
     r = resultats[i]
     if not r: p['statut'] = 'echec'; continue      # le film et les ingrédients touchés restent là, pour pouvoir relancer
-    p.pop('touches', None); p.pop('essai', None)
+    for k in ('touches', 'attend', 'essai'): p.pop(k, None)
     p['modele'] = r[0]; p['statut'] = 'pret'
     if f'plats/{i}.usdz' in r: p['usdz'] = f'plats/{i}.usdz'
     if i in vues: p['vue'] = vues[i]
     if i in paquets: p['photos'] = f"{os.environ.get('GITHUB_SHA', '')}:{p.pop('images')}"
 json.dump(plats, open('plats/plats.json', 'w'), ensure_ascii=False, indent=1)
+la = {p['id'] for p in plats}      # un plat retiré pendant son calcul ne laisse pas de fichiers derrière lui
+open('/tmp/a_ajouter.txt', 'w').write(''.join(f + '\n' for i, r in resultats.items() if i in la for f in r or []))
 open('/tmp/a_retirer.txt', 'w').write(''.join(d + '\n' for i, d in paquets.items() if resultats.get(i)))

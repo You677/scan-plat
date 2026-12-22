@@ -12,7 +12,7 @@ for i in 1 2 3 4 5 6; do
   tar -xf /tmp/sortie.tar
   python3 /tmp/apply.py || exit 1
   git add --sparse plats/plats.json
-  [ ! -s /tmp/fichiers.txt ] || git add --sparse --pathspec-from-file=/tmp/fichiers.txt
+  [ ! -s /tmp/a_ajouter.txt ] || git add --sparse --pathspec-from-file=/tmp/a_ajouter.txt
   while read -r d; do git rm -r -q --cached --sparse --ignore-unmatch "$d"; done < /tmp/a_retirer.txt
   git commit -q -m "${1:-Plat en 3D}" || exit 0
   git push -q origin "HEAD:$GITHUB_REF_NAME" && exit 0

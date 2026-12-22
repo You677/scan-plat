@@ -4,8 +4,8 @@
 Usage : python build.py SOURCE SORTIE.glb [taille_cm]
 SOURCE : un dossier de photos (.jpg, ou paquets .tar envoyés par le téléphone) ou une vidéo.
 Variables : OPENMVS_BIN (dossier des programmes OpenMVS), WORK (dossier de travail), REGLAGES (JSON qui remplace des réglages),
-TOUCHES (JSON des ingrédients touchés sur les photos : [{nom, img, x, y}], x et y de 0 à 1) -> WORK/ingredients.json."""
-import json, os, runpy, shutil, subprocess, sys, tarfile, time
+TOUCHES (commande qui donne les ingrédients touchés sur les photos : [{nom, img, x, y}], x et y de 0 à 1) -> WORK/ingredients.json."""
+import json, os, runpy, shlex, shutil, subprocess, sys, tarfile, time
 import numpy as np
 from PIL import Image
 from scipy import ndimage as nd
@@ -23,7 +23,6 @@ BAS = 0.25      # part de la hauteur coupée net en bas, là où la caméra voit
 source, sortie = sys.argv[1], sys.argv[2]
 taille_cm = float(sys.argv[3]) if len(sys.argv) > 3 and sys.argv[3] else 25.0
 W = os.environ.get('WORK', '/tmp/plat-work')
-touches = json.load(open(os.environ['TOUCHES'])) if os.environ.get('TOUCHES') else []
 pycolmap.logging.minloglevel = 2
 debut = chrono = time.time()
 
@@ -59,7 +58,7 @@ def choisir_photos():
         im = Image.open(os.path.join(dossier, f)); im.draft('L', (400, 400)); return nd.laplace(np.asarray(im.convert('L'), np.float32)).var()
     if len(L) > N['photos']:
         garde = {max(g, key=nettete) for g in np.array_split(L, N['photos'])}
-        L = [f for f in L if f in garde or any(t['img'] == f for t in touches)]   # les photos touchées du doigt restent toujours
+        L = [f for f in L if f in garde]
     for f in L:
         im = Image.open(os.path.join(dossier, f)).convert('RGB')
         if max(im.size) > N['cote']: im.thumbnail((N['cote'], N['cote']), Image.LANCZOS)
@@ -270,11 +269,28 @@ def secours(cams, G):
 
 
 # ---- 7. Ingrédients touchés du doigt sur une photo : le même endroit sur le modèle fini ----
-def retrouver(cams, G, bas):
+def reporter(t, cams):
+    """La photo touchée n'a pas de position : les repères qu'elle partage avec une autre photo disent où le doigt tombe sur celle-ci."""
+    d = pycolmap.Database.open(W + '/db.db'); I = {i.name: i for i in d.read_all_images()}; mieux = None
+    if t['img'] in I:
+        a = I[t['img']]; ka = d.read_keypoints(a.image_id)[:, :2]; c = d.read_camera(a.camera_id); p = np.array([t['x'] * c.width, t['y'] * c.height])
+        for c in cams:
+            b = I[c['name']].image_id; m = np.asarray(d.read_two_view_geometry(a.image_id, b).inlier_matches)
+            if len(m) < 12: continue
+            A, B = ka[m[:, 0]], d.read_keypoints(b)[m[:, 1], :2]; loin = np.linalg.norm(A - p, axis=1); pres = np.argsort(loin)[:12]
+            X = np.c_[A[pres] - p, np.ones(len(pres))]; M = np.linalg.lstsq(X, B[pres], rcond=None)[0]
+            note = loin[pres].mean() + 6 * np.linalg.norm(X @ M - B[pres], axis=1).mean()      # des repères proches du doigt, et d'accord entre eux
+            if mieux is None or note < mieux[0]: mieux = note, c, dict(t, x=M[2, 0] / c['L'], y=M[2, 1] / c['H'])
+    d.close(); return mieux[1:] if mieux else (None, t)
+
+
+def retrouver(touches, cams, G, bas):
+    """Chaque doigt posé sur une photo devient un point sur le modèle."""
     m = trimesh.load(sortie, force='mesh', process=False); scene = o3d.t.geometry.RaycastingScene(); trouves = []
     scene.add_triangles(o3d.core.Tensor(np.asarray(m.vertices, np.float32)), o3d.core.Tensor(np.asarray(m.faces, np.uint32)))
     for t in touches:
-        c = next((c for c in cams if c['name'] == os.path.splitext(t['img'])[0] + '.jpg'), None)
+        t['img'] = os.path.splitext(t['img'])[0] + '.jpg'; c = next((c for c in cams if c['name'] == t['img']), None)
+        if c is None: c, t = reporter(t, cams)
         if c is None: print('photo sans position :', t['img'], flush=True); continue
         x, y = np.ravel(c['camera'].cam_from_img(np.array([t['x'] * c['L'], t['y'] * c['H']])))[:2]
         o, p = vers_glb(np.array([c['C'], c['C'] + c['R'].T @ [x, y, 1]]), G, G['ref']) - [0, bas, 0]
@@ -314,7 +330,10 @@ for script, a in (('base.py', [sortie, sortie, str(BAS)]), ('rebake.py', [sortie
     except Exception as e: print(script, 'ignoré :', e, flush=True)
     etape(script)
 finir('fixmat.py', sortie)
-if touches: retrouver(cams, G, bas)
+if os.environ.get('TOUCHES'):
+    try: retrouver(json.loads(subprocess.check_output(shlex.split(os.environ['TOUCHES']))), cams, G, bas)
+    except Exception as e: print('ingrédients ignorés :', e, flush=True)
+    etape('ingrédients')
 try: finir('usdz.py', sortie, sortie[:-4] + '.usdz')   # fichier spécial iPhone
 except Exception as e: print('usdz ignoré :', e, flush=True)
 etape('fichiers')

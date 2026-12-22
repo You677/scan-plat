@@ -49,19 +49,13 @@
  },
  {
   "id": "essai-direct",
-  "nom": "Couscous (essai)",
-  "description": "Semoule, poulet, pomme de terre, sauce tomate",
+  "nom": "Plat de démo",
+  "description": "",
   "prix": "",
   "taille": 25,
-  "tour": "tours/couscous-s9sf.jpg",
-  "tourN": 36,
-  "tourCols": 6,
-  "statut": "pret",
-  "modele": "plats/essai-direct.glb",
-  "usdz": "plats/essai-direct.usdz",
-  "vue": [
-   0.1523,
-   0.0556
-  ]
+  "images": "scans/essai-direct",
+  "statut": "calcul",
+  "attend": true,
+  "demo": "essai"
  }
 ]

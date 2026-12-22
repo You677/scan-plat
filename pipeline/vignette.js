@@ -33,7 +33,7 @@ try { Object.assign(vues, JSON.parse(fs.readFileSync('/tmp/vues.json', 'utf8')))
       const C = PlatVivant.cadre(...vue), mv = document.createElement('model-viewer'); PlatVivant.regler(mv, C);
       mv.style.cssText = `display:block;width:${L}px;height:${Math.round(L * C.rp)}px;background:transparent`; document.body.replaceChildren(mv);
       await new Promise((ok, ko) => { mv.addEventListener('load', ok, { once: true }); mv.addEventListener('error', ko, { once: true }); mv.src = src; });
-      for (let k = 0; k < 20; k++) await new Promise((ok) => requestAnimationFrame(ok)); await new Promise((ok) => setTimeout(ok, 700));
+      for (let k = 0; k < 4; k++) await new Promise((ok) => requestAnimationFrame(ok)); await new Promise((ok) => setTimeout(ok, 250));
       const img = new Image(); img.src = mv.toDataURL('image/png'); await img.decode();
       const c = document.createElement('canvas'); c.width = img.width; c.height = img.height; c.getContext('2d').drawImage(img, 0, 0); return c.toDataURL('image/webp', 0.84);
     }, { src: glb, vue: vues[id], L: 960 });
