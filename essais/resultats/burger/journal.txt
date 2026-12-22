@@ -1,33 +1,33 @@
-[   0.5 s] 72 photos choisies : 0.5 s
-[  11.9 s] points de repère : 11.3 s
-[  24.3 s] comparaison de 703 paires : 12.4 s
-[  45.4 s] positions du téléphone (72 photos sur 72) : 21.2 s
-[0;93m2026-12-22 22:57:37.844705220 [W:onnxruntime:Default, device_discovery.cc:95 GetPciBusId] Skipping pci_bus_id for PCI path at "/sys/devices/LNXSYSTM:00/LNXSYBUS:00/ACPI0004:00/MSFT1000:00/5620e0c7-8062-4dce-aeb7-520c7ef76171" because filename "5620e0c7-8062-4dce-aeb7-520c7ef76171" did not match expected pattern of [0-9a-f]+:[0-9a-f]+:[0-9a-f]+[.][0-9a-f]+[m
-[  61.5 s] détourage : 16.1 s
-table : 7100 repères, à 0.7° de la verticale du téléphone
-taille du plat 2.843 cubes 58701 hauteur 0.405 emprise [1.85 1.21]
-[  63.4 s] silhouette : 1.9 s
+[   0.7 s] 72 photos choisies : 0.7 s
+[  14.1 s] points de repère : 13.4 s
+[  27.7 s] comparaison de 703 paires : 13.7 s
+[  51.0 s] positions du téléphone (72 photos sur 72) : 23.3 s
+[0;93m2026-12-22 23:08:12.604145532 [W:onnxruntime:Default, device_discovery.cc:95 GetPciBusId] Skipping pci_bus_id for PCI path at "/sys/devices/LNXSYSTM:00/LNXSYBUS:00/ACPI0004:00/MSFT1000:00/5620e0c7-8062-4dce-aeb7-520c7ef76171" because filename "5620e0c7-8062-4dce-aeb7-520c7ef76171" did not match expected pattern of [0-9a-f]+:[0-9a-f]+:[0-9a-f]+[.][0-9a-f]+[m
+[  62.3 s] détourage : 11.3 s
+table : 7119 repères, à 0.7° de la verticale du téléphone
+taille du plat 2.842 cubes 58690 hauteur 0.405 emprise [1.85 1.21]
+[  64.5 s] silhouette : 2.2 s
 le plat occupe 46 % des photos
-[  65.5 s] préparation du relief : 2.1 s
-[ 135.0 s] relief : 69.5 s
-[ 146.8 s] surface : 11.8 s
-surface brute 285601 faces
+[  66.7 s] préparation du relief : 2.2 s
+[ 141.4 s] relief : 74.7 s
+[ 154.1 s] surface : 12.7 s
+surface brute 288186 faces
 /opt/plat3d/py/numpy/lib/_nanfunctions_impl.py:1593: RuntimeWarning: All-NaN slice encountered
   return fnb._ureduce(a,
-courbe libre 0.85, forme simple 0.80
-bord du plat : à 2.0 cm de la table, netteté 0.85
-côtés du plat vus sur 13 % du tour
-[ 154.1 s] découpe : 7.3 s
-[ 169.4 s] couleurs : 15.4 s
-faces sans photo : 660
+courbe libre 0.87, forme simple 0.82
+bord du plat : à 2.0 cm de la table, netteté 0.87
+côtés du plat vus sur 7 % du tour
+[ 161.2 s] découpe : 7.1 s
+[ 175.6 s] couleurs : 14.3 s
+faces sans photo : 700
 silhouettes justes : 4
-paroi mesurée sur 3 silhouettes : écart 6.3 % (de 6.3 à 23.9 %)
+paroi mesurée sur 3 silhouettes : écart 6.3 % (de 6.3 à 24.5 %)
 paroi : bord à 2.0 cm, pied en retrait de 3.0 cm, arrondi 1.0
 points parasites corrigés : 0.0 % des pixels
-texture refaite : 76943 faces, 2048 x 2048
-[ 178.1 s] finition : 8.6 s
-Warning: in _EnqueueDependency at line 145 of /opt/USD/pxr/usd/usdUtils/assetLocalization.cpp -- Failed to resolve reference @0/texture.jpg@ with computed asset path @0/texture.jpg@ found in layer @/tmp/tmpqck5w41r/plat.usdc@.
+texture refaite : 76616 faces, 2048 x 2048
+[ 184.5 s] finition : 8.9 s
+Warning: in _EnqueueDependency at line 145 of /opt/USD/pxr/usd/usdUtils/assetLocalization.cpp -- Failed to resolve reference @0/texture.jpg@ with computed asset path @0/texture.jpg@ found in layer @/tmp/tmp9ub29g7q/plat.usdc@.
 matières corrigées, 2.8 Mo essais/resultats/burger/fini.glb
-usdz True /home/runner/work/scan-plat/scan-plat/essais/resultats/burger/fini.usdz 2659919
-[ 179.1 s] fichiers : 1.1 s
+usdz True /home/runner/work/scan-plat/scan-plat/essais/resultats/burger/fini.usdz 2676820
+[ 185.6 s] fichiers : 1.2 s
 ok essais/resultats/burger/fini.glb
