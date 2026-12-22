@@ -46,5 +46,17 @@
    0.1532,
    0.0765
   ]
+ },
+ {
+  "id": "d-dj9cagnn",
+  "nom": "Plat de démo",
+  "description": "",
+  "prix": "",
+  "taille": 26,
+  "images": "scans/d-dj9cagnn",
+  "statut": "calcul",
+  "attend": true,
+  "demo": "zvm9jafs",
+  "cree": "2026-12-22T23:56:03.383Z"
  }
 ]
