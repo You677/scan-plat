@@ -1,0 +1,134 @@
+{
+ "nom": "Carte d’essai",
+ "infos": "",
+ "exemple": "Carte d’essai : seul le couscous poulet est un vrai plat scanné. Les autres plats, les prix et les textes sont des exemples à remplacer.",
+ "theme": {
+  "style": "",
+  "fond": "#f7f7f3",
+  "texte": "#1d2b23",
+  "doux": "#66736a",
+  "accent": "#1f5a3d",
+  "titres": "#1f5a3d",
+  "prix": "#1d2b23",
+  "police_titre": "Bricolage",
+  "police_texte": "Figtree",
+  "fond_image": "",
+  "cadres": "fin",
+  "capitales": false,
+  "espace_titre": 0,
+  "style_noms": "bistrot"
+ },
+ "categories": [
+  {
+   "nom": "Couscous",
+   "plats": [
+    {
+     "plat": "couscous-s9sf",
+     "nom": "Couscous poulet",
+     "description": "Semoule, poulet, pomme de terre, sauce tomate",
+     "prix": "14,00"
+    },
+    {
+     "nom": "Couscous merguez",
+     "description": "Semoule, merguez grillées, légumes",
+     "prix": "14,50"
+    },
+    {
+     "nom": "Couscous boulettes",
+     "description": "Semoule, boulettes de bœuf, pois chiches",
+     "prix": "14,50"
+    },
+    {
+     "nom": "Couscous royal (3 viandes)",
+     "description": "Poulet, merguez, agneau",
+     "prix": "18,90"
+    },
+    {
+     "nom": "Couscous légumes",
+     "prix": "12,50"
+    }
+   ],
+   "supplement": {
+    "texte": "Supplément viande",
+    "prix": "+4€"
+   },
+   "note": "*Nos couscous sont servis avec un bouillon de légumes à part et une sauce au choix.",
+   "listes": [
+    {
+     "titre": "Accompagnement",
+     "items": [
+      "Pois chiches",
+      "Raisins secs",
+      "Oignons confits",
+      "Légumes grillés"
+     ]
+    },
+    {
+     "titre": "Nos sauces",
+     "items": [
+      "Harissa maison",
+      "Sauce tomate",
+      "Sauce citron",
+      "Sauce yaourt"
+     ]
+    }
+   ],
+   "mention": "*Tout supplément sauce +1€   *Tout accompagnement +2€"
+  },
+  {
+   "nom": "Desserts",
+   "plats": [
+    {
+     "nom": "Cornes de gazelle (3 pièces)",
+     "prix": "5,50"
+    },
+    {
+     "nom": "Salade d’oranges",
+     "description": "Oranges, cannelle, fleur d’oranger",
+     "prix": "5,00"
+    },
+    {
+     "nom": "Crème caramel",
+     "prix": "4,90"
+    }
+   ]
+  },
+  {
+   "nom": "Boissons",
+   "nom_petit": "chaudes",
+   "plats": [
+    {
+     "nom": "Thé à la menthe",
+     "description": "Théière pour deux",
+     "prix": "4,00"
+    },
+    {
+     "nom": "Expresso",
+     "prix": "2,00"
+    },
+    {
+     "nom": "Café au lait",
+     "prix": "2,90"
+    }
+   ]
+  },
+  {
+   "nom": "Boissons",
+   "nom_petit": "fraîches",
+   "plats": [
+    {
+     "nom": "Citronnade maison",
+     "prix": "3,90"
+    },
+    {
+     "nom": "Eau plate (50 cl)",
+     "prix": "3,00"
+    },
+    {
+     "nom": "Jus d’orange",
+     "prix": "3,50"
+    }
+   ]
+  }
+ ]
+}

@@ -4,13 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Voir le plat</title>
-<link rel="stylesheet" href="lib/fonts/fonts.css?v=6">
+<link rel="stylesheet" href="lib/fonts/fonts.css?v=7">
 <meta name="theme-color" content="#1a1b20">
 <script type="module" src="lib/model-viewer.min.js"></script>
 <script src="lib/pinceau.js?v=6"></script>
 <script src="lib/plat-vivant.js?v=6"></script>
-<script src="lib/lettrage.js?v=1"></script>
-<script src="lib/ingredients.js?v=12"></script>
+<script src="lib/lettrage.js?v=2"></script>
+<script>Lettrage.regler();</script>
+<script src="lib/ingredients.js?v=13"></script>
 <style>
   /* même ardoise et même écriture que la carte */
   html{background:#1a1b20}
@@ -24,7 +25,7 @@
   .affiche.fini{opacity:0}
   #tour{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:pan-y;cursor:grab}
   .bas{padding:12px 24px calc(env(safe-area-inset-bottom) + 14px);width:100%;max-width:480px;margin:0 auto;box-sizing:border-box}
-  h1{margin:0;font:var(--g-nom,800) calc(20px*var(--k-nom,1.05))/1.15 var(--noms,"Figtree",system-ui,sans-serif);letter-spacing:var(--e-nom,.1em);text-transform:uppercase;display:flex;justify-content:space-between;gap:14px;align-items:baseline;text-wrap:balance}
+  h1{margin:0;font:var(--g-nom,800) calc(20px*var(--k-nom,1.05))/1.15 var(--noms,"Figtree",system-ui,sans-serif);letter-spacing:var(--e-nom,.1em);text-transform:var(--casse-nom,uppercase);display:flex;justify-content:space-between;gap:14px;align-items:baseline;text-wrap:balance}
   h1 .prix{font:400 21px/1.15 "Figtree",system-ui,sans-serif;letter-spacing:0;white-space:nowrap}
   #desc{margin:8px 0 0;color:#d9dae0;line-height:1.45}
   #desc:empty{display:none}
