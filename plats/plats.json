@@ -46,21 +46,5 @@
    0.1352,
    0.0497
   ]
- },
- {
-  "id": "d-itbcsiqp",
-  "nom": "Plat de démo",
-  "description": "",
-  "prix": "",
-  "taille": 26,
-  "statut": "pret",
-  "demo": "y8pu8d75",
-  "cree": "2026-12-22T23:12:51.937Z",
-  "modele": "plats/d-itbcsiqp.glb",
-  "usdz": "plats/d-itbcsiqp.usdz",
-  "vue": [
-   0.1638,
-   0.0803
-  ]
  }
 ]
