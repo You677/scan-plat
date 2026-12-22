@@ -47,7 +47,7 @@ def refaire(m, sortie, vues, forme, S=2048):
     if len(forme['fentes']): vide |= cKDTree(forme['fentes']).query(milieu, distance_upper_bound=0.0002)[0] < 0.0002
     connues, autour = teintes[~vide], cKDTree(milieu[~vide]); voisines = lambda P: connues[autour.query(P, k=12)[1]].mean(1)
     if vide.any(): teintes[vide] = voisines(milieu[vide]); print(f'faces sans photo : {vide.sum()}', flush=True)
-    garde, paroi = fermer(V, F, teintes, vues, forme); F, fuv, vide = F[garde], fuv[garde], vide[garde]
+    V, garde, paroi = fermer(V, F, teintes, vues, forme); F, fuv, vide = F[garde], fuv[garde], vide[garde]
 
     # 1) la nouvelle image : où va chaque face, et quelle face couvre chaque pixel
     vmap, Fn, place, ids = deplier(V, F, S, BANDE)

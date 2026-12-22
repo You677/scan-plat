@@ -11,10 +11,11 @@ from PIL import Image, ImageDraw, ImageFilter
 from scipy import ndimage as nd
 from scipy.optimize import least_squares, minimize
 from scipy.sparse import coo_matrix, diags
+from scipy.sparse.csgraph import connected_components
 from scipy.sparse.linalg import spsolve
 from scipy.spatial import ConvexHull, Delaunay, cKDTree
 from skimage import measure
-import open3d as o3d
+import open3d as o3d, trimesh
 
 from assiette import aire, aretes_libres, dessus, lisser, morceaux, normales, projeter, repartir, sans_dents, scene, vers_dehors, vu_de_haut
 
@@ -341,7 +342,8 @@ def trous(F):
 
 def boucher(V, F, tour=None):
     """Ferme les fentes qui restent dans la surface, avant de prendre les couleurs, en reliant toujours les deux points les plus proches, comme une
-    fermeture éclair. Seul le tour du plat reste ouvert : les arêtes entre deux sommets de `tour`, ou sinon le plus long contour."""
+    fermeture éclair. Seul le tour du plat reste ouvert : les arêtes entre deux sommets de `tour`, ou sinon le plus long contour.
+    Rend toutes les faces, et celles qu'on a ajoutées."""
     e = trous(F); suite = {}; tours = []; neuves = []
     if tour is not None: e = e[~np.isin(e, tour).all(1)]
     for a, b in e.tolist(): suite.setdefault(a, []).append(b)
@@ -366,4 +368,40 @@ def boucher(V, F, tour=None):
             if mort[i] or d != loin(i): continue
             a, b = avant[i], apres[i]; neuves.append((t[b], t[i], t[a])); mort[i] = True; apres[a], avant[b] = b, a; reste -= 1
             for j in (a, b): heappush(pile, (loin(j), j))
-    return np.r_[F, np.array(neuves, int)] if neuves else F
+    n = len(F); F = np.r_[F, np.array(neuves, int).reshape(-1, 3)]; garde = uniques(F); return F[garde], F[n:][garde[n:]]
+
+
+def uniques(F):
+    """Quelles faces garder pour qu'aucune n'en couvre une autre. Refermer un triangle qui ne tenait que par un coin met sa copie à l'envers juste
+    dessous : les deux s'en vont."""
+    i = F.argmin(1)[:, None]; T = np.take_along_axis(F, (i + np.arange(3)) % 3, 1); sens = np.where(T[:, 1] < T[:, 2], 1, -1)
+    _, k = np.unique(np.sort(F, 1), axis=0, return_inverse=True); k = k.reshape(-1); bon = np.nonzero(np.bincount(k, sens)[k] * sens > 0)[0]
+    garde = np.zeros(len(F), bool); garde[bon[np.unique(k[bon], return_index=True)[1]]] = True; return garde
+
+
+# ---- l'aller-retour vers OpenMVS ----
+def decoudre(V, F):
+    """La même surface, sans arête partagée par plus de deux faces : OpenMVS jette ces faces-là, et ça ferait de petits trous. Deux faces voisines gardent
+    leurs sommets en commun, les autres reçoivent les leurs, à la même place."""
+    coins = np.arange(3 * len(F)).reshape(-1, 3); seules = np.zeros(len(F), bool); G = F
+    while True:
+        a, b = np.concatenate([coins, coins[:, [1, 2, 0]]], 1).reshape(-1, 2, 3).transpose(0, 2, 1).reshape(-1, 2).T; e = np.sort(np.c_[G.ravel()[a], G.ravel()[b]], 1)
+        _, k, nb = np.unique(e, axis=0, return_inverse=True, return_counts=True); k = k.reshape(-1); sens = np.bincount(k, np.where(G.ravel()[a] < G.ravel()[b], 1, -1))
+        mauvaises = (nb > 2) | ((nb == 2) & (sens != 0))
+        if G is not F:      # deux faces trop nombreuses sur une arête se tiennent encore par d'autres voisines : on les détache tout à fait
+            if not mauvaises.any(): return V[F.ravel()[premier]], G
+            seules |= mauvaises[k].reshape(-1, 3).any(1)
+        _, k, nb = np.unique(np.sort(np.c_[F.ravel()[a], F.ravel()[b]], 1), axis=0, return_inverse=True, return_counts=True); k = k.reshape(-1); sens = np.bincount(k, np.where(F.ravel()[a] < F.ravel()[b], 1, -1))
+        bonne = (nb == 2) & (sens == 0); i = np.nonzero(bonne[k] & ~np.repeat(seules, 3))[0]; i = i[np.argsort(k[i], kind='stable')]
+        i = i[np.isin(k[i], np.nonzero(np.bincount(k[i], minlength=len(nb)) == 2)[0])]; x, y = i[::2], i[1::2]      # les deux faces de chaque arête, tête-bêche
+        m = coo_matrix((np.ones(2 * len(x)), (np.r_[a[x], b[x]], np.r_[b[y], a[y]])), shape=(3 * len(F),) * 2); G = connected_components(m, directed=False)[1]
+        _, premier = np.unique(G, return_index=True); G = G.reshape(-1, 3)
+
+
+def recoller(m, V, F):
+    """Les couleurs d'OpenMVS sur la surface qu'on lui a envoyée : s'il a jeté des faces, elles reviennent. Rend le plat, chaque face avec ses trois sommets,
+    et le milieu des faces revenues, sans couleur."""
+    T, H = V[F], np.asarray(m.faces); X = np.asarray(m.vertices)[H]; loin, i = cKDTree(X.mean(1)).query(T.mean(1)); perdues = loin > 1e-5
+    coin = np.linalg.norm(T[:, :, None] - X[i][:, None], axis=3).argmin(2); uv = np.asarray(m.visual.uv)[H[i][np.arange(len(F))[:, None], coin]]
+    m = trimesh.Trimesh(T.reshape(-1, 3), np.arange(3 * len(F)).reshape(-1, 3), process=False, visual=trimesh.visual.TextureVisuals(uv=uv.reshape(-1, 2), material=m.visual.material))
+    return m, T[perdues].mean(1)
