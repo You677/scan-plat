@@ -1,25 +1,27 @@
-[   0.5 s] 72 photos choisies : 0.5 s
-[   9.4 s] points de repère : 9.0 s
-[  16.7 s] comparaison de 631 paires : 7.2 s
-[  33.6 s] positions du téléphone (72 photos sur 72) : 16.9 s
-[  41.9 s] détourage : 8.3 s
-taille du plat 2.95 cubes 205212 hauteur 0.597
-[  44.1 s] silhouette : 2.2 s
-le plat occupe 30 % des photos
-[  45.6 s] préparation du relief : 1.4 s
-[  79.4 s] relief : 33.9 s
-[  83.1 s] surface : 3.7 s
-surface brute 123904 faces
-[  83.9 s] découpe : 0.8 s
-[  92.5 s] couleurs : 8.6 s
-paroi mesurée sur 8 silhouettes : écart 7.3 % (de 7.3 à 36.6 %)
-dehors du plat : couleur du bord x [0.39 0.7  1.81] donc une autre couleur
-paroi : bord à 7.3 cm, pied en retrait de 4.4 cm, arrondi 1.5
+[   0.4 s] 72 photos choisies : 0.4 s
+[   7.1 s] points de repère : 6.7 s
+[  12.4 s] comparaison de 631 paires : 5.3 s
+[  25.7 s] positions du téléphone (72 photos sur 72) : 13.3 s
+[0;93m2026-12-22 21:04:30.171941973 [W:onnxruntime:Default, device_discovery.cc:95 GetPciBusId] Skipping pci_bus_id for PCI path at "/sys/devices/LNXSYSTM:00/LNXSYBUS:00/ACPI0004:00/MSFT1000:00/5620e0c7-8062-4dce-aeb7-520c7ef76171" because filename "5620e0c7-8062-4dce-aeb7-520c7ef76171" did not match expected pattern of [0-9a-f]+:[0-9a-f]+:[0-9a-f]+[.][0-9a-f]+[m
+[  32.6 s] détourage : 6.8 s
+table : 1781 repères, à 1.3° de la verticale du téléphone
+taille du plat 3.222 cubes 201669 hauteur 0.587 emprise [1.88 1.27]
+[  34.0 s] silhouette : 1.5 s
+le plat occupe 55 % des photos
+[  35.4 s] préparation du relief : 1.4 s
+[  83.9 s] relief : 48.4 s
+[  91.7 s] surface : 7.8 s
+surface brute 299663 faces
+[  92.8 s] découpe : 1.2 s
+[ 100.5 s] couleurs : 7.6 s
+paroi mesurée sur 5 silhouettes : écart 8.0 % (de 8.0 à 46.6 %)
+dehors du plat : couleur du bord x [0.28 0.48 0.84] donc une autre couleur
+paroi : bord à 7.4 cm, pied en retrait de 4.6 cm, arrondi 1.3
 points parasites corrigés : 0.0 % des pixels
-texture refaite : 68499 faces, 2048 x 2048
-[ 100.8 s] finition : 8.3 s
-Warning: in _EnqueueDependency at line 145 of /opt/USD/pxr/usd/usdUtils/assetLocalization.cpp -- Failed to resolve reference @0/texture.jpg@ with computed asset path @0/texture.jpg@ found in layer @/tmp/tmpybrysgj4/plat.usdc@.
-matières corrigées, 2.9 Mo essais/resultats/bol/fini.glb
-usdz True /home/runner/work/scan-plat/scan-plat/essais/resultats/bol/fini.usdz 2925072
-[ 101.8 s] fichiers : 0.9 s
+texture refaite : 67435 faces, 2048 x 2048
+[ 105.7 s] finition : 5.2 s
+Warning: in _EnqueueDependency at line 145 of /opt/USD/pxr/usd/usdUtils/assetLocalization.cpp -- Failed to resolve reference @0/texture.jpg@ with computed asset path @0/texture.jpg@ found in layer @/tmp/tmprbr0m__d/plat.usdc@.
+matières corrigées, 2.8 Mo essais/resultats/bol/fini.glb
+usdz True /home/runner/work/scan-plat/scan-plat/essais/resultats/bol/fini.usdz 2793029
+[ 106.5 s] fichiers : 0.8 s
 ok essais/resultats/bol/fini.glb
