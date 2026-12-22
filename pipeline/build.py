@@ -16,8 +16,8 @@ ICI = os.path.dirname(os.path.abspath(__file__))
 # photos : nombre gardé ; cote : grand côté en pixels ; points : repères par photo ; paires : photos comparées à chacune ;
 # masques : photos détourées ; vues : photos voisines comparées pour le relief ; faces : triangles du modèle
 NIVEAUX = {
-    'rapide': dict(photos=54, cote=1200, points=6000, paires=20, masques=24, vues=4, dense=['--geometric-iters', '1'], faces=60000, texture=4096),
-    'fin': dict(photos=108, cote=1600, points=8000, paires=20, masques=30, vues=6, dense=[], faces=80000, texture=4096),
+    'rapide': dict(photos=54, cote=1200, points=6000, paires=20, masques=24, vues=4, dense=['--geometric-iters', '1'], faces=60000),
+    'fin': dict(photos=108, cote=1600, points=8000, paires=20, masques=30, vues=6, dense=[], faces=80000),
 }
 source, sortie = sys.argv[1], sys.argv[2]
 taille_cm = float(sys.argv[3]) if len(sys.argv) > 3 and sys.argv[3] else 25.0
@@ -35,13 +35,11 @@ def etape(nom):
     t = time.time(); print(f'[{t - debut:6.1f} s] {nom} : {t - chrono:.1f} s', flush=True); chrono = t
 
 
-def run(*a, attendu=None):
-    # `attendu` : fichier qui prouve que le travail est fini, même si le programme s'arrête mal ensuite
+def run(*a):
     # les bibliothèques d'OpenMVS voyagent avec lui (voir .github/workflows/outils.yml)
-    env = dict(os.environ, LIBC_FATAL_STDERR_='1', LD_LIBRARY_PATH=os.path.join(os.path.dirname(os.path.dirname(a[0])), 'lib')) if os.path.isabs(a[0]) else None
+    env = dict(os.environ, LD_LIBRARY_PATH=os.path.join(os.path.dirname(os.path.dirname(a[0])), 'lib')) if os.path.isabs(a[0]) else None
     r = subprocess.run(a, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors='replace')
-    if r.returncode and not (attendu and os.path.exists(attendu)):
-        print(sorted((f, os.path.getsize(os.path.join(W, f))) for f in os.listdir(W)))
+    if r.returncode:
         print('>', ' '.join(a), '\n', r.stdout[-4000:], flush=True); raise subprocess.CalledProcessError(r.returncode, a)
 
 
@@ -210,14 +208,15 @@ def openmvs(rec, G):
     m.update_faces(garde); m.merge_vertices(); morceaux = trimesh.graph.connected_components(m.face_adjacency, nodes=np.arange(len(m.faces)), min_len=1)
     k = np.zeros(len(m.faces), bool); k[max(morceaux, key=len)] = True; m.update_faces(k); m.remove_unreferenced_vertices()
     if len(m.faces) < 5000: return None
-    # allégé avant les couleurs, par OpenMVS lui-même : son étape des couleurs plante sur un maillage qu'il n'a pas nettoyé
+    # allégé avant les couleurs, par OpenMVS lui-même, qui nettoie en même temps le maillage
     trimesh.Trimesh(m.vertices, m.faces, process=False).export(W + '/plat_brut.ply')
     run(B + 'ReconstructMesh', W + '/scene_dense.mvs', '--mesh-file', W + '/plat_brut.ply', '-o', W + '/plat.mvs', '--target-face-num', str(min(N['faces'], len(m.faces))),
         '--remove-spurious', '0', '--remove-spikes', '0', '--close-holes', '0', '--smooth', '0', '--crop-to-roi', '0', '-w', W)
     etape('découpe')
-    run(B + 'TextureMesh', W + '/scene_dense.mvs', '--mesh-file', W + '/plat.ply', '--export-type', 'obj', '--max-texture-size', str(N['texture']),
-        '-o', W + '/couleurs.mvs', '-w', W, attendu=W + '/couleurs.obj')
-    m = trimesh.load(W + '/couleurs.obj', process=False, force='mesh')
+    # une seule image de couleurs, au format PLY : OpenMVS 2.3 plante en écrivant un OBJ qui n'a qu'une image
+    run(B + 'TextureMesh', W + '/scene_dense.mvs', '--mesh-file', W + '/plat.ply', '--export-type', 'ply', '--max-texture-size', '8192',
+        '-o', W + '/couleurs.mvs', '-w', W)
+    m = trimesh.load(W + '/couleurs.ply', process=False, force='mesh')
     m.vertices = vers_glb(m.vertices, G)
     etape('couleurs')
     return m
