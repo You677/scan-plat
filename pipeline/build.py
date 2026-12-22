@@ -9,6 +9,7 @@ import json, os, runpy, shlex, shutil, subprocess, sys, tarfile, time
 import numpy as np
 from PIL import Image
 from scipy import ndimage as nd
+from scipy.sparse.csgraph import connected_components
 from scipy.spatial import cKDTree
 from skimage import measure
 from skimage.morphology import convex_hull_image
@@ -95,13 +96,30 @@ def positions(L, points, octave, voisines):
     li = pycolmap.ImportedPairingOptions(); li.match_list_path = W + '/paires.txt'
     ge = pycolmap.TwoViewGeometryOptions(); ge.ransac.max_num_trials = 2000
     pycolmap.match_image_pairs(db, matching_options=ap, pairing_options=li, verification_options=ge, device=pycolmap.Device.cpu)
+    # deux photos éloignées dans le film doivent avoir la table ou le plat en commun : deux murs qui se ressemblent ne suffisent pas
+    d = pycolmap.Database.open(db); rang = {i.image_id: k for k, i in enumerate(I)}; K = {i: d.read_keypoints(i)[:, 1] > 0.38 * d.read_all_cameras()[0].height for i in rang}
+    for q, g in zip(*d.read_two_view_geometries()):
+        a, b = pycolmap.pair_id_to_image_pair(q); m = np.asarray(g.inlier_matches)
+        if len(m) and abs(rang[a] - rang[b]) > 5 and (K[a][m[:, 0]] & K[b][m[:, 1]]).sum() < 12: d.delete_two_view_geometry(a, b); d.delete_matches(a, b)
+    d.close()
     etape(f'comparaison de {len(P)} paires')
     o = pycolmap.IncrementalPipelineOptions(); o.mapper.init_min_num_inliers = 30; o.mapper.abs_pose_min_num_inliers = 15; o.mapper.init_min_tri_angle = 4
     shutil.rmtree(W + '/sparse', ignore_errors=True); os.makedirs(W + '/sparse')
     R = pycolmap.incremental_mapping(db, W + '/images', W + '/sparse', o)
     r = max(R.values(), key=lambda x: x.num_reg_images()) if R else None
+    if r: ecarter(r)
     etape(f'positions du téléphone ({r.num_reg_images() if r else 0} photos sur {n})')
     return r
+
+
+def ecarter(rec):
+    """Le téléphone avance sans sauter : on écarte les photos placées loin de leurs voisines dans le film, si elles n'ont presque rien en commun avec les autres."""
+    L = sorted((i for i in rec.images.values() if i.has_pose), key=lambda i: i.name); n = len(L); C = np.array([i.projection_center() for i in L]); D = np.linalg.norm(C[:, None] - C, axis=2)
+    pas = np.median(np.diag(D, 1)); loin = np.abs(np.arange(n)[:, None] - np.arange(n)); chaine = connected_components((loin <= 3) & (D < np.minimum(4 * loin, 6) * pas), directed=False)[1]
+    vus = [{p.point3D_id for p in i.points2D if p.has_point3D()} for i in L]; sures = set().union(*(v for v, c in zip(vus, chaine) if c == np.bincount(chaine).argmax()))
+    fausses = [i for i, v in zip(L, vus) if len(v & sures) < 0.2 * len(v)]
+    for i in fausses: rec.deregister_frame(i.frame_id)
+    if fausses: print('photos mal placées, écartées :', ' '.join(i.name for i in fausses), flush=True)
 
 
 def cameras(rec):

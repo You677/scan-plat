@@ -10,9 +10,10 @@ function bruit3(x, y, z) { const X = Math.floor(x), Y = Math.floor(y), Z = Math.
 const fbm = (x, y, z, o = 5) => { let a = 0, p = 0.5; for (let i = 0; i < o; i++) { a += p * bruit3(x, y, z); x = x * 2.03 + 7.1; y = y * 2.03 + 3.7; z = z * 2.03 + 1.3; p *= 0.5; } return a; };
 const hexa = (c) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16));
 // une peau : des couleurs mélangées par un bruit à plusieurs échelles ; etire : fibres du bois
+let motif = 0;      // chaque peau a son propre bruit : avec le même partout, les photos se reliaient par des murs jumeaux
 function peau({ T = 1024, couleurs, ech = 8, etire = 1, contraste = 1.6, dessin, rep = 1 }) {
-  const c = document.createElement('canvas'); c.width = c.height = T; const x = c.getContext('2d'), im = x.createImageData(T, T), C = couleurs.map(hexa), n = C.length - 1;
-  for (let j = 0, k = 0; j < T; j++) for (let i = 0; i < T; i++, k += 4) { let v = (fbm(i / T * ech, j / T * ech * etire, 0.5, 6) - 0.5) * contraste + 0.5; v = Math.min(0.999, Math.max(0, v)) * n; const a = Math.floor(v), t = v - a; for (let q = 0; q < 3; q++) im.data[k + q] = l(C[a][q], C[a + 1][q], t); im.data[k + 3] = 255; }
+  const c = document.createElement('canvas'); c.width = c.height = T; const x = c.getContext('2d'), im = x.createImageData(T, T), C = couleurs.map(hexa), n = C.length - 1, ici = 61.7 * ++motif;
+  for (let j = 0, k = 0; j < T; j++) for (let i = 0; i < T; i++, k += 4) { let v = (fbm(i / T * ech + ici, j / T * ech * etire + ici, 0.5, 6) - 0.5) * contraste + 0.5; v = Math.min(0.999, Math.max(0, v)) * n; const a = Math.floor(v), t = v - a; for (let q = 0; q < 3; q++) im.data[k + q] = l(C[a][q], C[a + 1][q], t); im.data[k + 3] = 255; }
   x.putImageData(im, 0, 0); if (dessin) dessin(x, T); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rep, rep); t.anisotropy = 8; return t;
 }
 const mat = (o) => new THREE.MeshPhysicalMaterial({ roughness: 0.6, side: THREE.DoubleSide, ...o });
@@ -98,12 +99,14 @@ const PLATS = {
     return { d: .15, h: .042 };
   },
 };
+// des cadres et des affiches, différents sur chaque mur
+function cadres(x, T) { for (let i = 0; i < 7; i++) { const l = entre(.05, .13) * T, h = entre(.07, .2) * T, a = (i + entre(.1, .4)) / 7 * T, b = entre(.3, .55) * T; x.fillStyle = `hsl(${360 * al()} 30% ${entre(12, 30)}%)`; x.fillRect(a - 8, b - 8, l + 16, h + 16); for (let k = 0; k < 9; k++) { x.fillStyle = `hsl(${360 * al()} ${entre(20, 70)}% ${entre(30, 80)}%)`; x.fillRect(a + l * al() * .7, b + h * al() * .7, l * entre(.1, .3), h * entre(.1, .3)); } } }
 const QUOI = { burger: ['bois', 1], pizza: ['marbre', 2], bol: ['clair', 3], tasse: ['pierre', 4], blanc: ['nappe', 5] };
 
 export async function preparer(nom, lar, hau) {
   const [table, graine] = QUOI[nom]; g = 1000 * graine + 7; const r = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); r.setPixelRatio(1); r.setSize(lar, hau); r.shadowMap.enabled = true; r.toneMapping = THREE.NeutralToneMapping; r.toneMappingExposure = .95; document.body.replaceChildren(r.domElement);
   const S = new THREE.Scene(), pm = new THREE.PMREMGenerator(r); S.environment = pm.fromScene(new RoomEnvironment(), .04).texture; S.environmentIntensity = .55; S.background = new THREE.Color('#8c7f72');
-  const t = maille(new THREE.PlaneGeometry(1.5, 1.1), TABLES[table]()); t.rotation.x = -Math.PI / 2; S.add(t); const mur = (x, z, ry, c) => { const m = maille(new THREE.PlaneGeometry(5, 3), mat({ map: peau({ T: 512, couleurs: c, ech: 9, contraste: 2 }) }), x, .4, z); m.rotation.y = ry; m.castShadow = false; S.add(m); }; mur(0, -2.2, 0, ['#7c5a48', '#a98a70', '#5f4437']); mur(0, 2.2, Math.PI, ['#5f6b66', '#91a097', '#48534f']); mur(-2.4, 0, Math.PI / 2, ['#8d8377', '#bdb2a2', '#6f665c']); mur(2.4, 0, -Math.PI / 2, ['#6e4a4a', '#9a7672', '#543838']);
+  const t = maille(new THREE.PlaneGeometry(1.5, 1.1), TABLES[table]()); t.rotation.x = -Math.PI / 2; S.add(t); const mur = (x, z, ry, c) => { const m = maille(new THREE.PlaneGeometry(5, 3), mat({ map: peau({ T: 1024, couleurs: c, ech: 9, contraste: 1.2, dessin: cadres }) }), x, .4, z); m.rotation.y = ry; m.castShadow = false; S.add(m); }; mur(0, -2.2, 0, ['#7c5a48', '#a98a70', '#5f4437']); mur(0, 2.2, Math.PI, ['#5f6b66', '#91a097', '#48534f']); mur(-2.4, 0, Math.PI / 2, ['#8d8377', '#bdb2a2', '#6f665c']); mur(2.4, 0, -Math.PI / 2, ['#6e4a4a', '#9a7672', '#543838']);
   const { d, h } = PLATS[nom](S); couverts(S, d);
   const so = new THREE.DirectionalLight('#fff1dc', 2.1); so.position.set(.5, 1.1, .35); so.castShadow = true; so.shadow.mapSize.set(2048, 2048); Object.assign(so.shadow.camera, { left: -.35, right: .35, top: .35, bottom: -.35, near: .2, far: 2.5 }); so.shadow.radius = 7; so.shadow.normalBias = .002; S.add(so);
   const cam = new THREE.PerspectiveCamera(60, lar / hau, .02, 12), N = 72, v = [[72, 1], [47, 1], [22, 1.02]], base = Math.max(.27, d * 2.75 + h * .6);
