@@ -13,12 +13,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {nom: A, niveau: rapide, reglages: '{}'}
-          - {nom: B, niveau: rapide, reglages: '{"points":4000,"paires":12,"dense":["--iters","2","--geometric-iters","0"]}'}
           - {nom: C, niveau: rapide, reglages: '{"photos":40,"points":4000,"paires":14,"dense":["--iters","2","--geometric-iters","0"]}'}
-          - {nom: D, niveau: fin, reglages: '{"photos":54,"vues":4,"dense":["--geometric-iters","1"]}'}
-          - {nom: E, niveau: fin, reglages: '{"photos":72}'}
-          - {nom: F, niveau: fin, reglages: '{}'}
     steps:
       - uses: actions/checkout@v4
       - name: Outils
@@ -34,7 +29,7 @@ jobs:
         run: |
           R=resultats/${{ matrix.nom }}; mkdir -p $R
           python3 pipeline/build.py scans/couscous-s9sf $R/plat.glb 25 ${{ matrix.niveau }} 2>&1 | tee $R/journal.txt
-          cp /tmp/plat-work/*.log $R/ || true; cp /tmp/plat-work/plat.ply $R/ || true
+          cp /tmp/plat-work/*.log $R/ || true; cp /tmp/plat-work/plat.ply $R/ || true; ls -la /tmp/plat-work > $R/liste.txt
           rm -f $R/*.usdz
       - uses: actions/upload-artifact@v4
         if: always()

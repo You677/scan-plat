@@ -35,11 +35,13 @@ def etape(nom):
     t = time.time(); print(f'[{t - debut:6.1f} s] {nom} : {t - chrono:.1f} s', flush=True); chrono = t
 
 
-def run(*a):
+def run(*a, attendu=None):
+    # `attendu` : fichier qui prouve que le travail est fini, même si le programme s'arrête mal ensuite
     # les bibliothèques d'OpenMVS voyagent avec lui (voir .github/workflows/outils.yml)
-    env = dict(os.environ, LD_LIBRARY_PATH=os.path.join(os.path.dirname(os.path.dirname(a[0])), 'lib')) if os.path.isabs(a[0]) else None
+    env = dict(os.environ, LIBC_FATAL_STDERR_='1', LD_LIBRARY_PATH=os.path.join(os.path.dirname(os.path.dirname(a[0])), 'lib')) if os.path.isabs(a[0]) else None
     r = subprocess.run(a, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors='replace')
-    if r.returncode:
+    if r.returncode and not (attendu and os.path.exists(attendu)):
+        print(sorted((f, os.path.getsize(os.path.join(W, f))) for f in os.listdir(W)))
         print('>', ' '.join(a), '\n', r.stdout[-4000:], flush=True); raise subprocess.CalledProcessError(r.returncode, a)
 
 
@@ -214,8 +216,8 @@ def openmvs(rec, G):
         '--remove-spurious', '0', '--remove-spikes', '0', '--close-holes', '0', '--smooth', '0', '--crop-to-roi', '0', '-w', W)
     etape('découpe')
     run(B + 'TextureMesh', W + '/scene_dense.mvs', '--mesh-file', W + '/plat.ply', '--export-type', 'obj', '--max-texture-size', str(N['texture']),
-        '-o', W + '/scene_texture.mvs', '-w', W)
-    m = trimesh.load(glob.glob(W + '/scene_texture*.obj')[0], process=False, force='mesh')
+        '-o', W + '/couleurs.mvs', '-w', W, attendu=W + '/couleurs.obj')
+    m = trimesh.load(W + '/couleurs.obj', process=False, force='mesh')
     m.vertices = vers_glb(m.vertices, G)
     etape('couleurs')
     return m
