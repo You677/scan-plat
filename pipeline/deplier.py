@@ -56,8 +56,9 @@ def morceaux(a, b, *cles):
     return connected_components(sparse.coo_matrix((np.ones(int(k.sum())), (a[k], b[k])), shape=(N, N)), directed=False)[1]
 
 
-def ranger(tri, m, S):
-    """Place chaque morceau dans l'image. tri : (faces, 3, 2) en mètres. Rend l'échelle (pixels par mètre) et la position de chaque morceau."""
+def ranger(tri, m, S, bande):
+    """Place chaque morceau dans l'image. tri : (faces, 3, 2) en mètres ; bande : rangées de cases à laisser libres en bas de l'image.
+    Rend l'échelle (pixels par mètre) et la position de chaque morceau."""
     nb = m.max() + 1
     lo = np.full((nb, 2), np.inf); hi = np.full((nb, 2), -np.inf)
     np.minimum.at(lo, m, tri.min(1)); np.maximum.at(hi, m, tri.max(1))
@@ -68,7 +69,7 @@ def ranger(tri, m, S):
     echelle = min(S * (0.86 / aire) ** 0.5, (S - 2 * CASE) / (hi - lo).max())
     while True:
         cases = np.ceil(((hi - lo) * echelle + 2 * MARGE) / CASE).astype(int) + 1       # largeur, hauteur
-        pris = np.zeros((n, n), bool); ou = np.zeros((nb, 2)); reste = False
+        pris = np.zeros((n, n), bool); pris[n - bande:] = True; ou = np.zeros((nb, 2)); reste = False
         for i in np.argsort(-cases.max(1), kind='stable'):
             w, h = cases[i]
             if w > n or h > n:
@@ -94,9 +95,9 @@ def ranger(tri, m, S):
         echelle *= 0.95
 
 
-def deplier(V, F, S):
+def deplier(V, F, S, bande=0):
     """Rend la nouvelle surface : numéro du sommet d'origine de chaque sommet, faces, place dans l'image de S pixels (y vers le bas),
-    et l'image qui dit quelle face couvre chaque pixel (-1 : aucune)."""
+    et l'image qui dit quelle face couvre chaque pixel (-1 : aucune). bande : rangées de 8 pixels laissées libres en bas de l'image."""
     a, b = voisins(F)
     vue, G = choisir_vues(V, F, a, b)
     T = V[F]; N = len(F)
@@ -106,7 +107,7 @@ def deplier(V, F, S):
     couche = np.zeros(N, int)
     for tour in range(5):
         m = morceaux(a, b, vue, couche)
-        echelle, ou = ranger(tri, m, S)
+        echelle, ou = ranger(tri, m, S, bande)
         pix = tri * echelle + ou[m][:, None]
         im = Image.new('I', (S, S), 0); d = ImageDraw.Draw(im)
         P = pix.reshape(-1, 6).tolist()
