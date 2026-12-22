@@ -55,8 +55,45 @@
   "taille": 26,
   "images": "scans/d-q39sdsyk",
   "statut": "calcul",
-  "attend": true,
   "demo": "x2fkzkxs",
-  "cree": "2026-12-22T20:02:19.312Z"
+  "cree": "2026-12-22T20:02:19.312Z",
+  "touches": [
+   {
+    "nom": "Semoule",
+    "img": "p_011.jpg",
+    "x": 0.35,
+    "y": 0.5
+   },
+   {
+    "nom": "Poulet",
+    "img": "p_011.jpg",
+    "x": 0.5064,
+    "y": 0.4865
+   },
+   {
+    "nom": "Poulet",
+    "img": "p_011.jpg",
+    "x": 0.5531,
+    "y": 0.5385
+   },
+   {
+    "nom": "Pommes de terre",
+    "img": "p_011.jpg",
+    "x": 0.4383,
+    "y": 0.618
+   },
+   {
+    "nom": "Pommes de terre",
+    "img": "p_011.jpg",
+    "x": 0.5153,
+    "y": 0.6326
+   },
+   {
+    "nom": "Sauce",
+    "img": "p_011.jpg",
+    "x": 0.65,
+    "y": 0.68
+   }
+  ]
  }
 ]
