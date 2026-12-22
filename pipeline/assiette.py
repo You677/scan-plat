@@ -229,24 +229,28 @@ def autour_du_bord(vues, C, R, bord, pres, V, F, teintes):
 
 # ---- l'assemblage ----
 def au_dessus(V, F, R):
-    """Les faces du scan à garder : la paroi est le dessous du plat, ce que le scan montre plus bas qu'elle est la table. Sans les miettes que ça laisse."""
-    sous = sous_la_paroi(V, R); bas = np.nonzero(sous > 0.001)[0]; loin = np.zeros(len(V))
-    # près du bord, une paroi raide et l'intérieur du bol se touchent presque : la vraie distance compte aussi
-    if len(bas): loin[bas] = scene(R[1:].reshape(-1, 3), tours(R[1:])).compute_distance(o3d.core.Tensor(V[bas].astype(np.float32))).numpy()
+    """La paroi est le dessous du plat : ce que le scan montre plus bas qu'elle est la table, on le retire, avec les miettes que ça laisse. Mais une face
+    qu'on voit d'en haut est bien le fond du plat, un peu trop creux : on la remonte sur la paroi, la retirer ferait un trou.
+    Rend les sommets du scan, et les faces à garder."""
+    bas = np.nonzero(sous_la_paroi(V, R) > 0.0005)[0]; loin = np.zeros(len(V))
+    if len(bas):      # près du bord, une paroi raide et l'intérieur du bol se touchent presque : la vraie distance compte aussi
+        proche = scene(R[1:].reshape(-1, 3), tours(R[1:])).compute_closest_points(o3d.core.Tensor(V[bas].astype(np.float32)))['points'].numpy(); d = np.linalg.norm(proche - V[bas], axis=1)
+        haut = np.zeros(len(V), bool); haut[F[vu_de_haut(V, F)[2] < 0.0015]] = True; k = haut[bas] & (d < 0.008); loin[bas] = np.where(k, 0, d)
+        V = V.copy(); V[bas[k]] = proche[k] + [0, 0.0003, 0]
     garde = (loin[F].max(1) < 0.003) & (loin[F].min(1) < 0.001)
-    m = morceaux(F[garde], len(V))[F[garde][:, 0]]; garde[garde] = np.bincount(m)[m] >= 150; return garde
+    m = morceaux(F[garde], len(V))[F[garde][:, 0]]; garde[garde] = np.bincount(m)[m] >= 150; return V, garde
 
 
 def fermer(V, F, teintes, vues, forme):
     """V, F : le scan, sommets soudés ; teintes : la couleur de chaque face (0 à 255) ; vues : les photos du film ; forme : le bord du plat, C et y,
     et faire = faux quand le scan descend déjà jusqu'à la table (voir bord.py).
-    Rend les faces du scan à garder, et la paroi : V, F, uv (sa place dans l'image : un tour en largeur, du bord au pied en hauteur, vers le bas) et image ;
+    Rend les sommets du scan, ses faces à garder, et la paroi : V, F, uv (sa place dans l'image : un tour en largeur, du bord au pied en hauteur, vers le bas) et image ;
     avec les points du bord et, à côté de chacun, la couleur du plat et celle de la table."""
     K = COLONNES; faire = forme['faire']
     if faire:
         n = len(forme['C']); q = np.c_[forme['C'], forme['y']]; q = CubicSpline(np.arange(n + 1), np.r_[q, q[:1]], bc_type='periodic')(np.linspace(0, n, 4 * n, endpoint=False))
         C = repartir(q[:, :2], K); y = q[cKDTree(q[:, :2]).query(C)[1], 2]; valider(vues, C, y); retrait, rond = mesurer(vues, V[np.unique(F)], C, y); R = paroi(C, y, retrait, rond)
-        garde = au_dessus(V, F, R); F, teintes = F[garde], teintes[garde]
+        V, garde = au_dessus(V, F, R); F, teintes = F[garde], teintes[garde]
     else:      # le scan touche la table : on suit sa lisière, pas son plus grand contour
         k = lisiere(F); P = V[k][:, [0, 2]]; o = P.min(0) - 0.05; im = Image.new('1', tuple(int(x) for x in np.ceil((P.max(0) + 0.05 - o) / PAS)))
         ImageDraw.Draw(im).polygon(((P - o) / PAS).ravel().tolist(), fill=1); C = repartir(contour(np.asarray(im), o, 0.006), K)
@@ -266,4 +270,4 @@ def fermer(V, F, teintes, vues, forme):
     # une face à cheval sur le départ du tour prend ses derniers points un tour plus loin ; le point du milieu, lui, est partout
     f_uv = uv[f]; f_uv[-K:, f[-1].argmax(), 0] = f_uv[-K:, 1, 0]; cheval = np.ptp(f_uv[:, :, 0], axis=1) > 0.5; f_uv[..., 0] += cheval[:, None] & (f_uv[..., 0] < 0.5)
     s, i, inv = np.unique(np.c_[f.ravel(), (f_uv.reshape(-1, 2) * 1e6).round()], axis=0, return_index=True, return_inverse=True)
-    return garde, dict(V=W[f.ravel()[i]], F=inv.reshape(-1, 3), uv=f_uv.reshape(-1, 2)[i], image=image, bord=bord, couleur=couleur, table=table)
+    return V, garde, dict(V=W[f.ravel()[i]], F=inv.reshape(-1, 3), uv=f_uv.reshape(-1, 2)[i], image=image, bord=bord, couleur=couleur, table=table)

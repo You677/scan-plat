@@ -295,7 +295,7 @@ def detacher(m, cams, G):
     if len(garde) > N['faces']: s = s.simplify_quadric_decimation(N['faces'], boundary_weight=3.0)
     V, F, tour = np.asarray(s.vertices), np.asarray(s.triangles), None
     if faire: F = bord.ebarber(V, F, C, y, *marges); C = C - LEVRE * vers_dehors(C); V, F, tour = bord.completer(V, F, C, y)
-    n = len(F); F = bord.boucher(V, F, tour); m = V[F[n:]].mean(1)      # les fentes refermées tout près du bord : une photo y montrerait le dehors de l'assiette
+    F, neuves = bord.boucher(V, F, tour); m = V[neuves].mean(1)      # les fentes refermées tout près du bord : une photo y montrerait le dehors de l'assiette
     return trimesh.Trimesh(V, F, process=False), dict(C=C, y=y, faire=faire, fentes=m[np.abs(bord.vers_dedans(m, C, y)[0]) < 0.012] if faire and len(m) else np.zeros((0, 3)))
 
 
@@ -329,15 +329,13 @@ def openmvs(cams, G):
     m = trimesh.load(W + '/scene_dense_mesh.ply', process=False, force='mesh'); print('surface brute', len(m.faces), 'faces', flush=True)
     G = dict(G); m, forme = detacher(m, cams, G)
     if m is None or len(m.faces) < 5000: return None
-    # OpenMVS nettoie le maillage avant de le colorer, sans le déplacer
-    trimesh.Trimesh(vers_photos(m.vertices, G), m.faces, process=False).export(W + '/plat_brut.ply')
-    run(B + 'ReconstructMesh', W + '/scene_dense.mvs', '--mesh-file', W + '/plat_brut.ply', '-o', W + '/plat.mvs', '--remove-spurious', '0', '--remove-spikes', '0', '--close-holes', '0', '--smooth', '0', '--crop-to-roi', '0', '-w', W)
+    V, F = np.asarray(m.vertices), np.asarray(m.faces); P, Q = bord.decoudre(V, F); trimesh.Trimesh(vers_photos(P, G), Q, process=False).export(W + '/plat.ply')
     etape('découpe')
     # une seule image de couleurs, au format PLY : OpenMVS 2.3 plante en écrivant un OBJ qui n'a qu'une image
     run(B + 'TextureMesh', W + '/scene_dense.mvs', '--mesh-file', W + '/plat.ply', '--export-type', 'ply', '--max-texture-size', '8192', '--empty-color', str(0xFF00FF),
         '-o', W + '/couleurs.mvs', '-w', W)
-    m = trimesh.load(W + '/couleurs.ply', process=False, force='mesh')
-    m.vertices = vers_glb(m.vertices, G)
+    m = trimesh.load(W + '/couleurs.ply', process=False, force='mesh'); m.vertices = vers_glb(m.vertices, G)
+    m, perdues = bord.recoller(m, V, F); forme['fentes'] = np.r_[forme['fentes'], perdues]; print('faces rendues sans couleur par OpenMVS :', len(perdues), flush=True)
     etape('couleurs')
     return m, forme, G
 
