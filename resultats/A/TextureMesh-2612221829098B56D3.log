@@ -1,0 +1,16 @@
+18:29:09 [App     ] OpenMVS x64 v2.3.0
+18:29:09 [App     ] Build date: Dec 19 2026, 18:58:12
+18:29:09 [App     ] CPU: Intel(R) Xeon(R) 6975P-C (4 cores)
+18:29:09 [App     ] RAM: 15.33GB Physical Memory 3.00GB Virtual Memory
+18:29:09 [App     ] OS: Linux 7.0.0-1018-aws (x86_64)
+18:29:09 [App     ] Disk: 85.75GB (144.26GB) space
+18:29:09 [App     ] SSE & AVX compatible CPU & OS detected
+18:29:09 [App     ] Command line: TextureMesh /tmp/plat-work/scene_dense.mvs --mesh-file /tmp/plat-work/plat.ply --export-type obj --max-texture-size 4096 -o /tmp/plat-work/scene_texture.mvs -w /tmp/plat-work
+18:29:09 [App     ] Camera model loaded: platform 0; camera  0; f 0.783x0.783; poses 50
+18:29:09 [App     ] Scene loaded from interface format (2ms):
+	50 images (50 calibrated) with a total of 12.70 MPixels (0.25 MPixels/image)
+	8045 points, 0 vertices, 0 faces
+18:29:09 [App     ] Mesh loaded: 30229 vertices, 59999 faces (3ms)
+18:29:24 [App     ] Assigning the best view to each face completed: 59999 faces (15s205ms)
+18:29:25 [App     ] Generating texture atlas and image completed: 1000 patches, 2048 image size, 1 textures (589ms)
+18:29:25 [App     ] Mesh texturing completed: 30229 vertices, 59999 faces (15s798ms)

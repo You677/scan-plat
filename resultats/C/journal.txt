@@ -1,0 +1,48 @@
+[   2.7 s] 40 photos choisies : 2.7 s
+[   9.9 s] points de repère : 7.2 s
+[  18.7 s] comparaison de 420 paires : 8.8 s
+[  23.7 s] positions du téléphone (37 photos sur 40) : 4.9 s
+[0;93m2026-12-22 18:27:25.473628162 [W:onnxruntime:Default, device_discovery.cc:95 GetPciBusId] Skipping pci_bus_id for PCI path at "/sys/devices/LNXSYSTM:00/LNXSYBUS:00/ACPI0004:00/MSFT1000:00/5620e0c7-8062-4dce-aeb7-520c7ef76171" because filename "5620e0c7-8062-4dce-aeb7-520c7ef76171" did not match expected pattern of [0-9a-f]+:[0-9a-f]+:[0-9a-f]+[.][0-9a-f]+[m
+[  39.8 s] détourage : 16.1 s
+taille du plat 3.176 cubes 148607 hauteur 0.352
+[  41.7 s] silhouette : 1.9 s
+le plat occupe 27 % des photos
+[  43.3 s] préparation du relief : 1.7 s
+[  77.6 s] relief : 34.3 s
+[  81.0 s] surface : 3.4 s
+surface brute 121658 faces
+[  82.1 s] découpe : 1.1 s
+> /opt/plat3d/bin/TextureMesh /tmp/plat-work/scene_dense.mvs --mesh-file /tmp/plat-work/plat.ply --export-type obj --max-texture-size 4096 -o /tmp/plat-work/scene_texture.mvs -w /tmp/plat-work 
+ 18:28:23 [App     ] OpenMVS x64 v2.3.0
+18:28:23 [App     ] Build date: Dec 19 2026, 18:58:12
+18:28:23 [App     ] CPU: AMD EPYC 9V74 80-Core Processor                 (4 cores)
+18:28:23 [App     ] RAM: 15.61GB Physical Memory 3.00GB Virtual Memory
+18:28:23 [App     ] OS: Linux 7.0.0-1020-azure (x86_64)
+18:28:23 [App     ] Disk: 82.63GB (144.26GB) space
+18:28:23 [App     ] SSE & AVX compatible CPU & OS detected
+18:28:23 [App     ] Command line: TextureMesh /tmp/plat-work/scene_dense.mvs --mesh-file /tmp/plat-work/plat.ply --export-type obj --max-texture-size 4096 -o /tmp/plat-work/scene_texture.mvs -w /tmp/plat-work
+18:28:23 [App     ] Camera model loaded: platform 0; camera  0; f 0.782x0.782; poses 37
+18:28:23 [App     ] Scene loaded from interface format (2ms):
+	37 images (37 calibrated) with a total of 9.40 MPixels (0.25 MPixels/image)
+	5908 points, 0 vertices, 0 faces
+18:28:23 [App     ] Mesh loaded: 30258 vertices, 59997 faces (4ms)
+
+Initialized views 5 (13.51%, 128ms, ETA 821ms)...
+Initialized views 14 (37.84%, 231ms, ETA 381ms)...
+Initialized views 21 (56.76%, 334ms, ETA 254ms)...
+Initialized views 29 (78.38%, 454ms, ETA 125ms)...
+Initialized views 37 (100.00%, 573ms, ETA 0ms)... 
+Initialized views 37 (100%, 575ms)               
+18:28:35 [App     ] Assigning the best view to each face completed: 59997 faces (11s677ms)
+18:28:36 [App     ] Generating texture atlas and image completed: 718 patches, 2048 image size, 1 textures (514ms)
+18:28:36 [App     ] Mesh texturing completed: 30258 vertices, 59997 faces (12s206ms)
+
+OpenMVS a échoué, on garde la sculpture : Command '('/opt/plat3d/bin/TextureMesh', '/tmp/plat-work/scene_dense.mvs', '--mesh-file', '/tmp/plat-work/plat.ply', '--export-type', 'obj', '--max-texture-size', '4096', '-o', '/tmp/plat-work/scene_texture.mvs', '-w', '/tmp/plat-work')' died with <Signals.SIGSEGV: 11>.
+base nette : 7721 sommets posés sur la table resultats/C/plat.glb
+[  96.9 s] base.py : 14.8 s
+rebake.py ignoré : 'ColorVisuals' object has no attribute 'material'
+[  96.9 s] rebake.py : 0.0 s
+matières corrigées resultats/C/plat.glb
+usdz True /home/runner/work/scan-plat/scan-plat/resultats/C/plat.usdz 505920
+[  97.0 s] fichiers : 0.2 s
+ok resultats/C/plat.glb

@@ -1,0 +1,18 @@
+18:28:20 [App     ] OpenMVS x64 v2.3.0
+18:28:20 [App     ] Build date: Dec 19 2026, 18:58:12
+18:28:20 [App     ] CPU: Intel(R) Xeon(R) 6975P-C (4 cores)
+18:28:20 [App     ] RAM: 15.33GB Physical Memory 3.00GB Virtual Memory
+18:28:20 [App     ] OS: Linux 7.0.0-1018-aws (x86_64)
+18:28:20 [App     ] Disk: 85.96GB (144.26GB) space
+18:28:20 [App     ] SSE & AVX compatible CPU & OS detected
+18:28:20 [App     ] Command line: InterfaceCOLMAP -i /tmp/plat-work/dense -o /tmp/plat-work/scene.mvs --image-folder /tmp/plat-work/dense/images -w /tmp/plat-work
+18:28:20 [App     ] Reading cameras: /tmp/plat-work/dense/sparse/cameras.txt
+18:28:20 [App     ] Reading images: /tmp/plat-work/dense/sparse/images.txt
+18:28:20 [App     ] Reading points: /tmp/plat-work/dense/sparse/points3D.txt
+18:28:20 [App     ] Reading patch-match configuration: /tmp/plat-work/dense/stereo/patch-match.cfg
+18:28:20 [App     ] Reading depth-maps/normal-maps: /tmp/plat-work/dense/stereo/depth_maps/ and /tmp/plat-work/dense/stereo/normal_maps/
+18:28:20 [App     ] Exported data: 50 images, 10411 points (137ms)
+18:28:20 [App     ] MEMORYINFO: {
+18:28:20 [App     ] 	VmPeak:	  183624 kB
+18:28:20 [App     ] 	VmSize:	  183624 kB
+18:28:20 [App     ] } ENDINFO

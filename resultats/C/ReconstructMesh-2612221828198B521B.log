@@ -1,0 +1,25 @@
+18:28:19 [App     ] OpenMVS x64 v2.3.0
+18:28:19 [App     ] Build date: Dec 19 2026, 18:58:12
+18:28:19 [App     ] CPU: AMD EPYC 9V74 80-Core Processor                 (4 cores)
+18:28:19 [App     ] RAM: 15.61GB Physical Memory 3.00GB Virtual Memory
+18:28:19 [App     ] OS: Linux 7.0.0-1020-azure (x86_64)
+18:28:19 [App     ] Disk: 82.64GB (144.26GB) space
+18:28:19 [App     ] SSE & AVX compatible CPU & OS detected
+18:28:19 [App     ] Command line: ReconstructMesh /tmp/plat-work/scene_dense.mvs -w /tmp/plat-work
+18:28:19 [App     ] Camera model loaded: platform 0; camera  0; f 0.782x0.782; poses 37
+18:28:19 [App     ] Scene loaded from interface format (2ms):
+	37 images (37 calibrated) with a total of 9.40 MPixels (0.25 MPixels/image)
+	5908 points, 0 vertices, 0 faces
+18:28:19 [App     ] Point-cloud 'scene_dense.ply' loaded: 215719 points (70ms)
+18:28:20 [App     ] Delaunay tetrahedralization completed: 215719 points -> 80308 vertices, 505502 (+230) cells, 1011119 (+345) faces (649ms)
+18:28:21 [App     ] Delaunay tetrahedras weighting completed: 505732 cells, 1011464 faces (1s364ms)
+18:28:22 [App     ] Delaunay tetrahedras graph-cut completed (165329 flow): 60885 vertices, 121831 faces (665ms)
+18:28:22 [App     ] Mesh reconstruction completed: 60944 vertices, 121831 faces (2s740ms)
+18:28:22 [App     ] Cleaned mesh: 60892 vertices, 121656 faces (230ms)
+18:28:22 [App     ] Cleaned mesh: 60893 vertices, 121658 faces (175ms)
+18:28:22 [App     ] Cleaned mesh: 60893 vertices, 121658 faces (102ms)
+18:28:22 [App     ] Mesh saved: 60893 vertices, 121658 faces (14ms)
+18:28:22 [App     ] MEMORYINFO: {
+18:28:22 [App     ] 	VmPeak:	  597396 kB
+18:28:22 [App     ] 	VmSize:	  521616 kB
+18:28:22 [App     ] } ENDINFO

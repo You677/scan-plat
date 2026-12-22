@@ -1,0 +1,269 @@
+18:28:20 [App     ] OpenMVS x64 v2.3.0
+18:28:20 [App     ] Build date: Dec 19 2026, 18:58:12
+18:28:20 [App     ] CPU: Intel(R) Xeon(R) 6975P-C (4 cores)
+18:28:20 [App     ] RAM: 15.33GB Physical Memory 3.00GB Virtual Memory
+18:28:20 [App     ] OS: Linux 7.0.0-1018-aws (x86_64)
+18:28:20 [App     ] Disk: 85.96GB (144.26GB) space
+18:28:20 [App     ] SSE & AVX compatible CPU & OS detected
+18:28:20 [App     ] Command line: DensifyPointCloud /tmp/plat-work/scene.mvs --resolution-level 1 --number-views 4 --min-resolution 320 --mask-path /tmp/plat-work/zones --ignore-mask-label 0 --estimate-roi 0 --crop-to-roi 0 -w /tmp/plat-work --geometric-iters 1
+18:28:20 [App     ] Camera model loaded: platform 0; camera  0; f 0.783x0.783; poses 50
+18:28:20 [App     ] Scene loaded from interface format (3ms):
+	50 images (50 calibrated) with a total of 90.24 MPixels (1.80 MPixels/image)
+	10411 points, 0 vertices, 0 faces
+18:28:20 [App     ] Point-cloud composed of 10411 points with:
+ - visibility info (52802 views - 5.07 views/point):
+	        0 points with 1- views (0.00%)
+	      511 points with 2  views (4.91%)
+	     4111 points with 3  views (39.49%)
+	     5789 points with 4+ views (55.60%)
+	2 min / 5.07175 mean (3.36944 std) / 27 max
+18:28:20 [App     ] Preparing images for dense reconstruction completed: 50 images (376ms)
+18:28:20 [App     ] Selecting images for dense reconstruction completed: 50 images (16ms)
+18:28:20 [App     ] Reference image  26 paired with 4 views
+18:28:20 [App     ] Reference image   0 paired with 4 views
+18:28:22 [App     ] Depth-map for image  26 estimated using  4 images: 595x794 (1s818ms)
+18:28:22 [App     ] Reference image  13 paired with 4 views
+18:28:24 [App     ] Depth-map for image   0 estimated using  4 images: 595x794 (1s475ms)
+18:28:24 [App     ] Reference image  38 paired with 4 views
+18:28:25 [App     ] Depth-map for image  13 estimated using  4 images: 595x794 (1s814ms)
+18:28:25 [App     ] Reference image  14 paired with 4 views
+18:28:29 [App     ] Depth-map for image  42 estimated using  4 images: 595x794 (3s488ms)
+18:28:29 [App     ] Reference image  27 paired with 0 views
+18:28:29 [App     ] Reference image   1 paired with 4 views
+18:28:30 [App     ] Depth-map for image  14 estimated using  4 images: 595x794 (924ms)
+18:28:30 [App     ] Reference image  39 paired with 4 views
+18:28:32 [App     ] Depth-map for image   1 estimated using  4 images: 595x794 (2s315ms)
+18:28:32 [App     ] Reference image  15 paired with 4 views
+18:28:34 [App     ] Depth-map for image  43 estimated using  4 images: 595x794 (2s194ms)
+18:28:34 [App     ] Reference image  40 paired with 0 views
+18:28:34 [App     ] Reference image   2 paired with 4 views
+18:28:35 [App     ] Depth-map for image  15 estimated using  4 images: 595x794 (1s77ms)
+18:28:35 [App     ] Reference image  28 paired with 4 views
+18:28:37 [App     ] Depth-map for image   2 estimated using  4 images: 595x794 (1s475ms)
+18:28:37 [App     ] Reference image  16 paired with 4 views
+18:28:38 [App     ] Depth-map for image  28 estimated using  4 images: 595x794 (1s190ms)
+18:28:38 [App     ] Reference image  41 paired with 4 views
+18:28:39 [App     ] Depth-map for image  16 estimated using  4 images: 595x794 (1s292ms)
+18:28:39 [App     ] Reference image   3 paired with 4 views
+18:28:42 [App     ] Depth-map for image  45 estimated using  4 images: 595x794 (2s752ms)
+18:28:42 [App     ] Reference image  29 paired with 4 views
+18:28:44 [App     ] Depth-map for image   3 estimated using  4 images: 595x794 (2s224ms)
+18:28:44 [App     ] Reference image  17 paired with 4 views
+18:28:46 [App     ] Depth-map for image  29 estimated using  4 images: 595x794 (1s366ms)
+18:28:46 [App     ] Reference image  42 paired with 4 views
+18:28:50 [App     ] Depth-map for image  17 estimated using  4 images: 595x794 (4s378ms)
+18:28:50 [App     ] Reference image   4 paired with 0 views
+18:28:50 [App     ] Reference image  30 paired with 3 views
+18:28:52 [App     ] Depth-map for image  46 estimated using  4 images: 595x794 (2s247ms)
+18:28:52 [App     ] Reference image  43 paired with 4 views
+18:28:53 [App     ] Depth-map for image  30 estimated using  3 images: 595x794 (1s162ms)
+18:28:53 [App     ] Reference image  18 paired with 4 views
+18:28:54 [App     ] Depth-map for image  47 estimated using  4 images: 595x794 (938ms)
+18:28:54 [App     ] Reference image   5 paired with 4 views
+18:28:56 [App     ] Depth-map for image  18 estimated using  4 images: 595x794 (1s468ms)
+18:28:56 [App     ] Reference image  31 paired with 4 views
+18:28:58 [App     ] Depth-map for image   5 estimated using  4 images: 595x794 (1s754ms)
+18:28:58 [App     ] Reference image  44 paired with 4 views
+18:28:59 [App     ] Depth-map for image  32 estimated using  4 images: 595x794 (1s282ms)
+18:28:59 [App     ] Reference image  19 paired with 4 views
+18:29:00 [App     ] Depth-map for image  48 estimated using  4 images: 595x794 (984ms)
+18:29:00 [App     ] Reference image   6 paired with 4 views
+18:29:01 [App     ] Depth-map for image  19 estimated using  4 images: 595x794 (1s239ms)
+18:29:01 [App     ] Reference image  32 paired with 4 views
+18:29:02 [App     ] Depth-map for image   6 estimated using  4 images: 595x794 (1s313ms)
+18:29:02 [App     ] Reference image  45 paired with 4 views
+18:29:05 [App     ] Depth-map for image  33 estimated using  4 images: 595x794 (2s785ms)
+18:29:05 [App     ] Reference image  20 paired with 4 views
+18:29:06 [App     ] Depth-map for image  49 estimated using  4 images: 595x794 (996ms)
+18:29:06 [App     ] Reference image   7 paired with 4 views
+18:29:08 [App     ] Depth-map for image  20 estimated using  4 images: 595x794 (1s733ms)
+18:29:08 [App     ] Reference image  33 paired with 4 views
+18:29:09 [App     ] Depth-map for image   7 estimated using  4 images: 595x794 (1s262ms)
+18:29:09 [App     ] Reference image  46 paired with 4 views
+18:29:11 [App     ] Depth-map for image  35 estimated using  4 images: 595x794 (2s130ms)
+18:29:11 [App     ] Reference image  21 paired with 4 views
+18:29:13 [App     ] Depth-map for image  50 estimated using  4 images: 595x794 (1s711ms)
+18:29:13 [App     ] Reference image   8 paired with 4 views
+18:29:16 [App     ] Depth-map for image  21 estimated using  4 images: 595x794 (3s190ms)
+18:29:16 [App     ] Reference image  34 paired with 4 views
+18:29:18 [App     ] Depth-map for image   8 estimated using  4 images: 595x794 (1s625ms)
+18:29:18 [App     ] Reference image  47 paired with 4 views
+18:29:20 [App     ] Depth-map for image  36 estimated using  4 images: 595x794 (1s707ms)
+18:29:20 [App     ] Reference image  22 paired with 4 views
+18:29:21 [App     ] Depth-map for image  51 estimated using  4 images: 595x794 (1s260ms)
+18:29:21 [App     ] Reference image   9 paired with 4 views
+18:29:24 [App     ] Depth-map for image  22 estimated using  4 images: 595x794 (3s80ms)
+18:29:24 [App     ] Reference image  35 paired with 4 views
+18:29:25 [App     ] Depth-map for image   9 estimated using  4 images: 595x794 (1s369ms)
+18:29:25 [App     ] Reference image  48 paired with 3 views
+18:29:27 [App     ] Depth-map for image  37 estimated using  4 images: 595x794 (1s188ms)
+18:29:27 [App     ] Reference image  23 paired with 4 views
+18:29:28 [App     ] Depth-map for image  52 estimated using  3 images: 595x794 (1s200ms)
+18:29:28 [App     ] Reference image  10 paired with 4 views
+18:29:32 [App     ] Depth-map for image  23 estimated using  4 images: 595x794 (3s880ms)
+18:29:32 [App     ] Reference image  36 paired with 0 views
+18:29:32 [App     ] Reference image  49 paired with 4 views
+18:29:33 [App     ] Depth-map for image  10 estimated using  4 images: 595x794 (1s523ms)
+18:29:33 [App     ] Reference image  24 paired with 4 views
+18:29:34 [App     ] Depth-map for image  53 estimated using  4 images: 595x794 (640ms)
+18:29:34 [App     ] Reference image  11 paired with 4 views
+18:29:36 [App     ] Depth-map for image  24 estimated using  4 images: 595x794 (2s619ms)
+18:29:36 [App     ] Reference image  37 paired with 4 views
+18:29:38 [App     ] Depth-map for image  11 estimated using  4 images: 595x794 (1s600ms)
+18:29:38 [App     ] Reference image  25 paired with 4 views
+18:29:40 [App     ] Depth-map for image  40 estimated using  4 images: 595x794 (2s266ms)
+18:29:40 [App     ] Reference image  12 paired with 4 views
+18:29:44 [App     ] Depth-map for image  25 estimated using  4 images: 595x794 (3s441ms)
+18:29:46 [App     ] Depth-map for image  12 estimated using  4 images: 595x794 (2s641ms)
+18:29:46 [App     ] Reference image  26 paired with 4 views
+18:29:46 [App     ] Reference image   0 paired with 4 views
+18:29:47 [App     ] Depth-map for image  26 estimated using  4 images: 595x794 (478ms)
+18:29:47 [App     ] Reference image  13 paired with 4 views
+18:29:47 [App     ] Depth-map for image   0 estimated using  4 images: 595x794 (435ms)
+18:29:47 [App     ] Reference image  38 paired with 4 views
+18:29:48 [App     ] Depth-map for image  13 estimated using  4 images: 595x794 (516ms)
+18:29:48 [App     ] Reference image  14 paired with 4 views
+18:29:49 [App     ] Depth-map for image  42 estimated using  4 images: 595x794 (925ms)
+18:29:49 [App     ] Reference image  27 paired with 0 views
+18:29:49 [App     ] Reference image   1 paired with 4 views
+18:29:49 [App     ] Depth-map for image  14 estimated using  4 images: 595x794 (280ms)
+18:29:49 [App     ] Reference image  39 paired with 4 views
+18:29:50 [App     ] Depth-map for image   1 estimated using  4 images: 595x794 (681ms)
+18:29:50 [App     ] Reference image  15 paired with 4 views
+18:29:50 [App     ] Depth-map for image  43 estimated using  4 images: 595x794 (583ms)
+18:29:50 [App     ] Reference image  40 paired with 0 views
+18:29:50 [App     ] Reference image   2 paired with 4 views
+18:29:51 [App     ] Depth-map for image  15 estimated using  4 images: 595x794 (323ms)
+18:29:51 [App     ] Reference image  28 paired with 4 views
+18:29:51 [App     ] Depth-map for image   2 estimated using  4 images: 595x794 (433ms)
+18:29:51 [App     ] Reference image  16 paired with 4 views
+18:29:51 [App     ] Depth-map for image  28 estimated using  4 images: 595x794 (348ms)
+18:29:51 [App     ] Reference image  41 paired with 4 views
+18:29:52 [App     ] Depth-map for image  16 estimated using  4 images: 595x794 (384ms)
+18:29:52 [App     ] Reference image   3 paired with 4 views
+18:29:53 [App     ] Depth-map for image  45 estimated using  4 images: 595x794 (783ms)
+18:29:53 [App     ] Reference image  29 paired with 4 views
+18:29:53 [App     ] Depth-map for image   3 estimated using  4 images: 595x794 (648ms)
+18:29:53 [App     ] Reference image  17 paired with 4 views
+18:29:54 [App     ] Depth-map for image  29 estimated using  4 images: 595x794 (382ms)
+18:29:54 [App     ] Reference image  42 paired with 4 views
+18:29:55 [App     ] Depth-map for image  17 estimated using  4 images: 595x794 (1s174ms)
+18:29:55 [App     ] Reference image   4 paired with 0 views
+18:29:55 [App     ] Reference image  30 paired with 3 views
+18:29:55 [App     ] Depth-map for image  46 estimated using  4 images: 595x794 (650ms)
+18:29:56 [App     ] Reference image  43 paired with 4 views
+18:29:56 [App     ] Depth-map for image  30 estimated using  3 images: 595x794 (315ms)
+18:29:56 [App     ] Reference image  18 paired with 4 views
+18:29:56 [App     ] Depth-map for image  47 estimated using  4 images: 595x794 (255ms)
+18:29:56 [App     ] Reference image   5 paired with 4 views
+18:29:56 [App     ] Depth-map for image  18 estimated using  4 images: 595x794 (420ms)
+18:29:57 [App     ] Reference image  31 paired with 4 views
+18:29:57 [App     ] Depth-map for image   5 estimated using  4 images: 595x794 (507ms)
+18:29:57 [App     ] Reference image  44 paired with 4 views
+18:29:57 [App     ] Depth-map for image  32 estimated using  4 images: 595x794 (354ms)
+18:29:57 [App     ] Reference image  19 paired with 4 views
+18:29:58 [App     ] Depth-map for image  48 estimated using  4 images: 595x794 (280ms)
+18:29:58 [App     ] Reference image   6 paired with 4 views
+18:29:58 [App     ] Depth-map for image  19 estimated using  4 images: 595x794 (370ms)
+18:29:58 [App     ] Reference image  32 paired with 4 views
+18:29:58 [App     ] Depth-map for image   6 estimated using  4 images: 595x794 (397ms)
+18:29:58 [App     ] Reference image  45 paired with 4 views
+18:29:59 [App     ] Depth-map for image  33 estimated using  4 images: 595x794 (766ms)
+18:29:59 [App     ] Reference image  20 paired with 4 views
+18:29:59 [App     ] Depth-map for image  49 estimated using  4 images: 595x794 (288ms)
+18:30:00 [App     ] Reference image   7 paired with 4 views
+18:30:00 [App     ] Depth-map for image  20 estimated using  4 images: 595x794 (504ms)
+18:30:00 [App     ] Reference image  33 paired with 4 views
+18:30:00 [App     ] Depth-map for image   7 estimated using  4 images: 595x794 (378ms)
+18:30:00 [App     ] Reference image  46 paired with 4 views
+18:30:01 [App     ] Depth-map for image  35 estimated using  4 images: 595x794 (600ms)
+18:30:01 [App     ] Reference image  21 paired with 4 views
+18:30:01 [App     ] Depth-map for image  50 estimated using  4 images: 595x794 (462ms)
+18:30:01 [App     ] Reference image   8 paired with 4 views
+18:30:02 [App     ] Depth-map for image  21 estimated using  4 images: 595x794 (857ms)
+18:30:02 [App     ] Reference image  34 paired with 4 views
+18:30:03 [App     ] Depth-map for image   8 estimated using  4 images: 595x794 (468ms)
+18:30:03 [App     ] Reference image  47 paired with 4 views
+18:30:03 [App     ] Depth-map for image  36 estimated using  4 images: 595x794 (493ms)
+18:30:03 [App     ] Reference image  22 paired with 4 views
+18:30:04 [App     ] Depth-map for image  51 estimated using  4 images: 595x794 (352ms)
+18:30:04 [App     ] Reference image   9 paired with 4 views
+18:30:04 [App     ] Depth-map for image  22 estimated using  4 images: 595x794 (870ms)
+18:30:05 [App     ] Reference image  35 paired with 4 views
+18:30:05 [App     ] Depth-map for image   9 estimated using  4 images: 595x794 (345ms)
+18:30:05 [App     ] Reference image  48 paired with 3 views
+18:30:05 [App     ] Depth-map for image  37 estimated using  4 images: 595x794 (357ms)
+18:30:05 [App     ] Reference image  23 paired with 4 views
+18:30:06 [App     ] Depth-map for image  52 estimated using  3 images: 595x794 (342ms)
+18:30:06 [App     ] Reference image  10 paired with 4 views
+18:30:07 [App     ] Depth-map for image  23 estimated using  4 images: 595x794 (1s107ms)
+18:30:07 [App     ] Reference image  36 paired with 0 views
+18:30:07 [App     ] Reference image  49 paired with 4 views
+18:30:07 [App     ] Depth-map for image  10 estimated using  4 images: 595x794 (445ms)
+18:30:07 [App     ] Reference image  24 paired with 4 views
+18:30:07 [App     ] Depth-map for image  53 estimated using  4 images: 595x794 (192ms)
+18:30:07 [App     ] Reference image  11 paired with 4 views
+18:30:08 [App     ] Depth-map for image  24 estimated using  4 images: 595x794 (693ms)
+18:30:08 [App     ] Reference image  37 paired with 4 views
+18:30:08 [App     ] Depth-map for image  11 estimated using  4 images: 595x794 (482ms)
+18:30:09 [App     ] Reference image  25 paired with 4 views
+18:30:09 [App     ] Depth-map for image  40 estimated using  4 images: 595x794 (616ms)
+18:30:09 [App     ] Reference image  12 paired with 4 views
+18:30:10 [App     ] Depth-map for image  25 estimated using  4 images: 595x794 (989ms)
+18:30:11 [App     ] Depth-map for image  12 estimated using  4 images: 595x794 (750ms)
+18:30:11 [App     ] Depth map  26 filtered using 8 other images: 11800/99844 depths discarded (71ms)
+18:30:11 [App     ] Depth map   0 filtered using 8 other images: 5068/86037 depths discarded (66ms)
+18:30:11 [App     ] Depth map  13 filtered using 8 other images: 5169/105239 depths discarded (74ms)
+18:30:11 [App     ] Depth map  42 filtered using 8 other images: 42403/181663 depths discarded (64ms)
+18:30:11 [App     ] Depth map  14 filtered using 8 other images: 1830/52514 depths discarded (44ms)
+18:30:11 [App     ] Depth map  15 filtered using 8 other images: 2659/62093 depths discarded (51ms)
+18:30:11 [App     ] Depth map   1 filtered using 8 other images: 9873/142110 depths discarded (69ms)
+18:30:11 [App     ] Depth map  43 filtered using 8 other images: 20948/108198 depths discarded (63ms)
+18:30:11 [App     ] Depth map   2 filtered using 8 other images: 5742/87033 depths discarded (50ms)
+18:30:11 [App     ] Depth map  28 filtered using 8 other images: 11939/76387 depths discarded (61ms)
+18:30:11 [App     ] Depth map  16 filtered using 8 other images: 4840/73385 depths discarded (54ms)
+18:30:11 [App     ] Depth map  45 filtered using 8 other images: 14012/178842 depths discarded (73ms)
+18:30:11 [App     ] Depth map   3 filtered using 8 other images: 8070/133827 depths discarded (59ms)
+18:30:11 [App     ] Depth map  29 filtered using 8 other images: 7522/75178 depths discarded (46ms)
+18:30:11 [App     ] Depth map  30 filtered using 8 other images: 22565/99106 depths discarded (47ms)
+18:30:11 [App     ] Depth map  46 filtered using 8 other images: 8658/134567 depths discarded (71ms)
+18:30:11 [App     ] Depth map  47 filtered using 8 other images: 12697/45294 depths discarded (50ms)
+18:30:11 [App     ] Depth map  17 filtered using 8 other images: 24849/247986 depths discarded (110ms)
+18:30:11 [App     ] Depth map  18 filtered using 8 other images: 6232/82936 depths discarded (58ms)
+18:30:11 [App     ] Depth map   5 filtered using 8 other images: 7470/100948 depths discarded (65ms)
+18:30:11 [App     ] Depth map  32 filtered using 8 other images: 8916/77616 depths discarded (41ms)
+18:30:11 [App     ] Depth map  48 filtered using 8 other images: 8072/52991 depths discarded (54ms)
+18:30:11 [App     ] Depth map  19 filtered using 8 other images: 4683/72693 depths discarded (57ms)
+18:30:11 [App     ] Depth map   6 filtered using 8 other images: 3424/77772 depths discarded (58ms)
+18:30:11 [App     ] Depth map  33 filtered using 8 other images: 14930/159117 depths discarded (62ms)
+18:30:11 [App     ] Depth map  20 filtered using 8 other images: 4650/101131 depths discarded (68ms)
+18:30:11 [App     ] Depth map  49 filtered using 8 other images: 5940/55038 depths discarded (62ms)
+18:30:11 [App     ] Depth map   7 filtered using 8 other images: 4395/83089 depths discarded (57ms)
+18:30:11 [App     ] Depth map  35 filtered using 8 other images: 14187/127039 depths discarded (61ms)
+18:30:11 [App     ] Depth map  50 filtered using 8 other images: 25039/123559 depths discarded (50ms)
+18:30:11 [App     ] Depth map   8 filtered using 8 other images: 6105/95805 depths discarded (58ms)
+18:30:11 [App     ] Depth map  36 filtered using 8 other images: 9651/97754 depths discarded (54ms)
+18:30:11 [App     ] Depth map  51 filtered using 8 other images: 17513/66897 depths discarded (38ms)
+18:30:11 [App     ] Depth map  21 filtered using 8 other images: 11820/178710 depths discarded (82ms)
+18:30:12 [App     ] Depth map  22 filtered using 8 other images: 11496/183763 depths discarded (67ms)
+18:30:12 [App     ] Depth map   9 filtered using 8 other images: 5691/58427 depths discarded (52ms)
+18:30:12 [App     ] Depth map  37 filtered using 8 other images: 25267/85462 depths discarded (61ms)
+18:30:12 [App     ] Depth map  52 filtered using 8 other images: 26900/110109 depths discarded (58ms)
+18:30:12 [App     ] Depth map  53 filtered using 8 other images: 5214/33602 depths discarded (33ms)
+18:30:12 [App     ] Depth map  10 filtered using 8 other images: 5504/89152 depths discarded (55ms)
+18:30:12 [App     ] Depth map  24 filtered using 8 other images: 20251/158666 depths discarded (68ms)
+18:30:12 [App     ] Depth map  11 filtered using 8 other images: 3771/93147 depths discarded (51ms)
+18:30:12 [App     ] Depth map  23 filtered using 8 other images: 16454/236653 depths discarded (93ms)
+18:30:12 [App     ] Depth map  40 filtered using 8 other images: 30646/142358 depths discarded (60ms)
+18:30:12 [App     ] Depth map  25 filtered using 8 other images: 12551/210388 depths discarded (58ms)
+18:30:12 [App     ] Depth map  12 filtered using 8 other images: 12119/156183 depths discarded (59ms)
+18:30:13 [App     ] Depth-maps fused and filtered: 46 depth-maps, 4290822 depths, 617376 points (14%%) (1s152ms)
+18:30:13 [App     ] Densifying point-cloud completed: 617376 points (1m53s263ms)
+18:30:13 [App     ] Point-cloud 'scene_dense.ply' saved: 617376 points (135ms)
+18:30:13 [App     ] Scene saved to interface format (9ms):
+	50 images (50 calibrated)
+	10411 points, 0 vertices, 0 faces
+18:30:13 [App     ] MEMORYINFO: {
+18:30:13 [App     ] 	VmPeak:	 1721476 kB
+18:30:13 [App     ] 	VmSize:	 1290100 kB
+18:30:13 [App     ] } ENDINFO
