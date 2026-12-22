@@ -293,7 +293,8 @@ def detacher(m, cams, G):
     if len(garde) > N['faces']: s = s.simplify_quadric_decimation(N['faces'], boundary_weight=3.0)
     V, F, tour = np.asarray(s.vertices), np.asarray(s.triangles), None
     if faire: F = bord.ebarber(V, F, C, y); C = C - LEVRE * vers_dehors(C); V, F, tour = bord.completer(V, F, C, y)
-    return trimesh.Trimesh(V, bord.boucher(V, F, tour), process=False), dict(C=C, y=y, faire=faire)
+    n = len(F); F = bord.boucher(V, F, tour); m = V[F[n:]].mean(1)      # les fentes refermées tout près du bord : une photo y montrerait le dehors de l'assiette
+    return trimesh.Trimesh(V, F, process=False), dict(C=C, y=y, faire=faire, fentes=m[np.abs(bord.vers_dedans(m, C, y)[0]) < 0.012] if faire and len(m) else np.zeros((0, 3)))
 
 
 def openmvs(cams, G):

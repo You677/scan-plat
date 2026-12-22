@@ -2,6 +2,7 @@
 de l'assiette et la table, là où les photos n'ont rien montré. On cherche donc le bord directement sur les photos : c'est la courbe fermée, en trois
 dimensions, qui tombe sur un contour net dans toutes les photos à la fois. Elle est juste au millimètre, même pour une assiette blanche sur une nappe blanche.
 Repère et vues : comme dans assiette.py (y vers le haut, en mètres, la table à y = 0)."""
+from concurrent.futures import ThreadPoolExecutor
 from heapq import heapify, heappop, heappush
 from itertools import product
 import numpy as np
@@ -83,13 +84,15 @@ def couleurs_table(v, P, visible):
 
 def nettete(vues, G, P, T, visible):
     """À quel point la courbe suit un contour des photos : pour chaque place essayée (P, et la direction T de la courbe), la moyenne sur les photos."""
-    somme, nb = np.zeros(P.shape[:-1], np.float32), np.zeros(P.shape[:-1], np.float32)
-    for v, g, vu in zip(vues, G, visible):
+    def une(v, g, vu):
         h, l = g.shape[:2]; k = l / v['taille'][0]; p, q = (projeter(X[vu].reshape(-1, 3), v) * k for X in (P, P + 0.003 * T)); ok = (p > 1).all(1) & (p[:, 0] < l - 2) & (p[:, 1] < h - 2)
         t = (q - p)[ok]; t /= np.linalg.norm(t, axis=1, keepdims=True) + 1e-9; p = p[ok]; i = p.astype(int); f = (p - i).astype(np.float32); i = i[:, 1] * l + i[:, 0]; g = g.reshape(-1, 6); fx, fy = f[:, :1], f[:, 1:]
         c = (g[i] * (1 - fx) + g[i + 1] * fx) * (1 - fy) + (g[i + l] * (1 - fx) + g[i + l + 1] * fx) * fy
         e = np.abs(t[:, 1:] * c[:, :3] - t[:, :1] * c[:, 3:]).max(1); un, x = np.zeros(len(ok), np.float32), np.zeros(len(ok), np.float32); un[ok] = 1
-        x[ok] = e / (e + 6); somme[vu] += x.reshape(-1, *P.shape[1:-1]); nb[vu] += un.reshape(-1, *P.shape[1:-1])      # un contour faible compte presque autant qu'un contour fort
+        x[ok] = e / (e + 6); return vu, x.reshape(-1, *P.shape[1:-1]), un.reshape(-1, *P.shape[1:-1])      # un contour faible compte presque autant qu'un contour fort
+    somme, nb = np.zeros(P.shape[:-1], np.float32), np.zeros(P.shape[:-1], np.float32)
+    with ThreadPoolExecutor() as fils:
+        for vu, x, un in fils.map(une, vues, G, visible): somme[vu] += x; nb[vu] += un
     return somme / np.maximum(nb, 1), nb
 
 
@@ -199,13 +202,17 @@ def chercher(V, F, vues, bien, S):
     for C in departs(Z, o):      # hauteur de départ : celle du plat juste à l'intérieur du contour
         h = lire(Z, o, C - vers_dehors(C) * np.arange(.002, .02, .001)[:, None, None]); h = np.nanpercentile(np.where(h > 0.003, h, np.nan), 60, axis=0); k = np.nonzero(~np.isnan(h))[0]
         if len(k): L.append((C, lisser(np.interp(np.arange(POINTS), k, h[k], period=POINTS), 3, 8), 0))
+    if not L: return None
     simples = differents([(simplifier(C), np.median(y), 0) for C, y, _ in L], lambda x: tracer(x[0])); hasard = np.random.default_rng(0)
     for etape, (reduit, flou, D, Y, plat) in enumerate(ETAPES):
-        G = [pentes(v, reduit, flou) for v in vues]; notes = lambda C, y, D, Y: noter(C, y, vues, G, D, Y, plat, Z, o, rayons)
-        L = sorted((ajuster(C, y, D, Y, notes(C, y, D, Y)) for C, y, _ in L), key=lambda x: -x[2]); L = differents([z for x in L for z in (x, (*raboter(*x[:2]), 0))], lambda x: np.c_[x[0], x[1]])
+        with ThreadPoolExecutor() as fils: G = list(fils.map(lambda v: pentes(v, reduit, flou), vues))
+        notes = lambda C, y, D, Y: noter(C, y, vues, G, D, Y, plat, Z, o, rayons); L = sorted((ajuster(C, y, D, Y, notes(C, y, D, Y)) for C, y, _ in L), key=lambda x: -x[2])
         for E in ([(D, Y)], [LARGE, (D, Y)], [])[etape]:      # sur les photos les plus fines, une forme simple n'accroche plus partout à la fois
-            simples = sorted((ajuster_forme(q, h, *E, notes(tracer(q), np.full(POINTS, h), *E), hasard) for q, h, _ in simples), key=lambda x: -x[2]); simples = [x for x in differents(simples, lambda x: tracer(x[0]))[:2] if x[2] > simples[0][2] - 0.2]
-    return assembler(max(L, key=lambda x: x[2]), simples[0]) if L else None
+            simples = sorted((ajuster_forme(q, h, *E, notes(tracer(q), np.full(POINTS, h), *E), hasard) for q, h, _ in simples), key=lambda x: -x[2])
+            simples = [x for x in differents(simples, lambda x: tracer(x[0]))[:2] if x[2] > simples[0][2] - 0.2]
+        # la suite part de la meilleure courbe, de la forme simple, et de la même courbe sans ses bosses
+        if etape < 2: L = differents([L[0], (tracer(simples[0][0]), np.full(POINTS, simples[0][1])), raboter(*L[0][:2]), *L[1:]], lambda x: np.c_[x[0], x[1]])[:3 - etape]; L = [(*x[:2], 0) for x in L]
+    return assembler(L[0], simples[0])
 
 
 def differents(L, points):
@@ -291,10 +298,17 @@ def completer(V, F, C, y, pas=0.0005):
     numero = np.r_[len(V) + np.arange(len(C)), L, len(V) + len(C) + np.arange(len(g))]; return np.r_[V, np.c_[C[:, 0], y, C[:, 1]], np.c_[g[:, 0], h[k:], g[:, 1]]], np.r_[F, numero[T]], numero[:len(C)]
 
 
+def trous(F):
+    """Les arêtes au bord d'un trou, dans le sens des faces : celles qu'aucune face ne parcourt dans l'autre sens. Mises bout à bout, elles font toujours des
+    tours complets, même là où le scan a plié la surface et où trois faces se partagent une arête."""
+    e = np.concatenate([F[:, [0, 1]], F[:, [1, 2]], F[:, [2, 0]]]); paires, k = np.unique(np.sort(e, 1), axis=0, return_inverse=True); reste = np.bincount(k.reshape(-1), np.where(e[:, 0] < e[:, 1], 1, -1)).astype(int)
+    return np.repeat(np.where(reste[:, None] > 0, paires, paires[:, ::-1]), np.abs(reste), axis=0)
+
+
 def boucher(V, F, tour=None):
     """Ferme les fentes qui restent dans la surface, avant de prendre les couleurs, en reliant toujours les deux points les plus proches, comme une
     fermeture éclair. Seul le tour du plat reste ouvert : les arêtes entre deux sommets de `tour`, ou sinon le plus long contour."""
-    e = aretes_libres(F)[0]; suite = {}; tours = []; neuves = []
+    e = trous(F); suite = {}; tours = []; neuves = []
     if tour is not None: e = e[~np.isin(e, tour).all(1)]
     for a, b in e.tolist(): suite.setdefault(a, []).append(b)
     while suite:
@@ -310,7 +324,7 @@ def boucher(V, F, tour=None):
             a = b
         if len(chemin) > 2: tours.append(chemin)
     for t in tours if tour is not None else sorted(tours, key=len)[:-1]:
-        if np.cross(V[t], np.roll(V[t], -1, 0))[:, 1].sum() / 2 < -1e-4 * (tour is not None): continue      # le tour d'un morceau qui dépasse du plat, pas un trou
+        if tour is not None and np.cross(V[t], np.roll(V[t], -1, 0))[:, 1].sum() / 2 < -1e-4 and np.median(cKDTree(V[tour]).query(V[t])[0]) < 0.006: continue      # le tour d'un morceau qui dépasse du plat, pas un trou
         n = len(t); avant, apres = [n - 1, *range(n - 1)], [*range(1, n), 0]; P = V[t]; loin = lambda i: float(np.linalg.norm(P[avant[i]] - P[apres[i]]))
         pile = [(loin(i), i) for i in range(n)]; heapify(pile); reste = n; mort = [False] * n
         while reste > 2 and pile:

@@ -135,6 +135,18 @@ def paroi(C, y, retrait, rond, etages=ETAGES):
     return np.stack(R)[..., [0, 2, 1]]
 
 
+def tours(R):
+    """Les faces qui relient les tours de la paroi, deux par case."""
+    G = np.arange(R.shape[0] * R.shape[1]).reshape(R.shape[:2]); D = np.roll(G, -1, 1)
+    return np.r_[np.c_[D[:-1].ravel(), G[:-1].ravel(), G[1:].ravel()], np.c_[D[:-1].ravel(), G[1:].ravel(), D[1:].ravel()]]
+
+
+def sous_la_paroi(P, R, pas=0.001):
+    """De combien chaque point est plus bas que la paroi (-1 : la paroi ne passe pas là)."""
+    W, f = R[1:].reshape(-1, 3), tours(R[1:]); ids, o = dessus(W, f, pas); q = np.clip(((P[:, [0, 2]] - o) / pas).astype(int), 0, np.array(ids.shape[::-1]) - 1); la = ids[q[:, 1], q[:, 0]]
+    return np.where(la >= 0, W[f[la], 1].mean(1) - P[:, 1], -1)
+
+
 def bas(C, y):
     """La petite bande qui ferme le bas d'un plat que le scan montre jusqu'à la table : elle part de l'intérieur du scan, un peu au-dessus de sa lisière."""
     dehors = vers_dehors(C); return np.stack([np.c_[C - d * dehors, h] for d, h in ((0.0015, y + 0.004), (0.0008, y + 0.0005), (0.0012, y / 2), (0.002, 0 * y))])[..., [0, 2, 1]]
@@ -154,7 +166,8 @@ def valider(vues, C, y):
 
 
 def mesurer(vues, V, C, y):
-    """La forme de la paroi : celle qui, ajoutée au scan (V), remplit le mieux les silhouettes prises d'assez bas pour la voir. Rend (retrait, rond)."""
+    """La forme de la paroi : celle qui, ajoutée au scan (V), remplit le mieux les silhouettes prises d'assez bas pour la voir, sans passer au-dessus
+    du fond de l'assiette. Rend (retrait, rond)."""
     demi = np.ptp(C, axis=0).min() / 2; defaut = min(0.3 * demi, 0.8 * float(np.median(y))), 1.3; L = []
     for v in vues:
         if v.get('mask') is None or v['C'][1] > 0.8 * np.linalg.norm(v['C']): continue
@@ -163,7 +176,7 @@ def mesurer(vues, V, C, y):
         s = nd.binary_closing(np.pad(s, 4), iterations=3)[4:-4, 4:-4]
         if (s & ~m).sum() < 0.1 * s.sum(): L.append((v, k, m, s))      # une silhouette mal détourée ne compte pas
     if len(L) < 3: return defaut
-    vus = {}
+    vus = {}; fond = V[::max(len(V) // 8000, 1)]
     def ecart(retrait, rond):
         if (retrait, rond) not in vus:
             R = paroi(C, y, retrait * demi, rond, 14); t = []
@@ -171,7 +184,7 @@ def mesurer(vues, V, C, y):
                 im = Image.fromarray(s); d = ImageDraw.Draw(im)
                 for r in R: d.polygon((projeter(r, v) / k).ravel().tolist(), fill=1)
                 t.append((np.asarray(im) ^ m).sum() / m.sum())
-            vus[retrait, rond] = np.mean(np.sort(t)[:max(3, int(0.8 * len(t)))])
+            vus[retrait, rond] = np.mean(np.sort(t)[:max(3, int(0.8 * len(t)))]) + 2 * max((sous_la_paroi(fond, R, 0.002) > -0.0005).mean() - 0.01, 0)
         return vus[retrait, rond]
     a, b = min(((r, n) for r in (0, .15, .3, .45, .6) for n in (1, 1.3, 1.7, 2.2)), key=lambda x: ecart(*x))
     if max(vus.values()) - vus[a, b] < 0.01: return defaut      # filmé d'en haut seulement : les photos ne disent rien de la paroi
@@ -215,16 +228,12 @@ def autour_du_bord(vues, C, R, bord, pres, V, F, teintes):
 
 
 # ---- l'assemblage ----
-def tours(R):
-    """Les faces qui relient les tours de la paroi, deux par case."""
-    G = np.arange(R.shape[0] * R.shape[1]).reshape(R.shape[:2]); D = np.roll(G, -1, 1)
-    return np.r_[np.c_[D[:-1].ravel(), G[:-1].ravel(), G[1:].ravel()], np.c_[D[:-1].ravel(), G[1:].ravel(), D[1:].ravel()]]
-
-
 def au_dessus(V, F, R):
     """Les faces du scan à garder : la paroi est le dessous du plat, ce que le scan montre plus bas qu'elle est la table. Sans les miettes que ça laisse."""
-    P, f = R[1:].reshape(-1, 3), tours(R[1:]); ids, o = dessus(P, f, 0.001); q = np.clip(((V[:, [0, 2]] - o) / 0.001).astype(int), 0, np.array(ids.shape[::-1]) - 1); la = ids[q[:, 1], q[:, 0]]
-    sous = np.where(la >= 0, P[f[la], 1].mean(1) - V[:, 1], -1); garde = (sous[F].max(1) < 0.003) & (sous[F].min(1) < 0.001)
+    sous = sous_la_paroi(V, R); bas = np.nonzero(sous > 0.001)[0]; loin = np.zeros(len(V))
+    # près du bord, une paroi raide et l'intérieur du bol se touchent presque : la vraie distance compte aussi
+    if len(bas): loin[bas] = scene(R[1:].reshape(-1, 3), tours(R[1:])).compute_distance(o3d.core.Tensor(V[bas].astype(np.float32))).numpy()
+    garde = (loin[F].max(1) < 0.003) & (loin[F].min(1) < 0.001)
     m = morceaux(F[garde], len(V))[F[garde][:, 0]]; garde[garde] = np.bincount(m)[m] >= 150; return garde
 
 

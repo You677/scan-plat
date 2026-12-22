@@ -34,7 +34,7 @@ def nettoyer_bord(couleurs, P, paroi):
 
 
 def refaire(m, sortie, vues, forme, S=2048):
-    """m : le plat coloré par OpenMVS, en mètres, posé sur la table (y = 0) ; vues, forme : les photos du film et le bord du plat (voir assiette.py).
+    """m : le plat coloré par OpenMVS, en mètres, posé sur la table (y = 0) ; vues, forme : les photos du film et le bord du plat (voir bord.py).
     Écrit le plat fini, avec une image de S x S pixels."""
     tex = m.visual.material; tex = np.asarray((getattr(tex, 'baseColorTexture', None) or tex.image).convert('RGB')).astype(np.float32)
     P, F = np.asarray(m.vertices), np.asarray(m.faces); fuv = np.asarray(m.visual.uv, np.float64)[F]      # la place de chaque coin dans l'ancienne image
@@ -42,8 +42,10 @@ def refaire(m, sortie, vues, forme, S=2048):
     _, inv = np.unique(np.round(P / (np.ptp(P, axis=0).max() * 1e-5)).astype(np.int64), axis=0, return_inverse=True); inv = inv.reshape(-1)
     V = np.zeros((inv.max() + 1, 3)); V[inv] = P; F = inv[F]; k = (F[:, 0] != F[:, 1]) & (F[:, 1] != F[:, 2]) & (F[:, 0] != F[:, 2]); F, fuv = F[k], fuv[k]
     V[:, 1] = np.maximum(V[:, 1], 0); teintes, milieu = lire(tex, fuv.mean(1)), V[F].mean(1)
-    # ce qu'aucune photo ne montre (un creux entre deux frites) prend la couleur des faces d'à côté
-    vide = np.abs(teintes - VIDE).max(1) < 40; connues, autour = teintes[~vide], cKDTree(milieu[~vide]); voisines = lambda P: connues[autour.query(P, k=12)[1]].mean(1)
+    # ce qu'aucune photo ne montre (un creux entre deux frites), et les fentes refermées au bord, prennent la couleur des faces d'à côté
+    vide = np.abs(teintes - VIDE).max(1) < 40
+    if len(forme['fentes']): vide |= cKDTree(forme['fentes']).query(milieu, distance_upper_bound=0.0002)[0] < 0.0002
+    connues, autour = teintes[~vide], cKDTree(milieu[~vide]); voisines = lambda P: connues[autour.query(P, k=12)[1]].mean(1)
     if vide.any(): teintes[vide] = voisines(milieu[vide]); print(f'faces sans photo : {vide.sum()}', flush=True)
     garde, paroi = fermer(V, F, teintes, vues, forme); F, fuv, vide = F[garde], fuv[garde], vide[garde]
 
