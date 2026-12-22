@@ -7,7 +7,8 @@
 <!-- Moteur de suivi 3D (SLAM) de 8th Wall, hébergé ici, sans compte ni clé. -->
 <script src="lib/8thwall/xr.js" async data-preload-chunks="slam"></script>
 <script src="lib/pinceau.js?v=6"></script>
-<script src="lib/ingredients.js?v=11"></script>
+<script src="lib/lettrage.js?v=1"></script>
+<script src="lib/ingredients.js?v=12"></script>
 <link rel="stylesheet" href="lib/fonts/fonts.css?v=6">
 <style>
   html,body{margin:0;height:100%;background:#000;color:#fff;font:16px/1.4 "Figtree",system-ui,sans-serif;overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none}
@@ -18,7 +19,7 @@
   #noms .ing-legende{bottom:calc(env(safe-area-inset-bottom) + 26px);pointer-events:auto;text-shadow:var(--ing-ombre)}
   .start{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:24px;text-align:center;background:#15161a url(lib/ardoise/ardoise.webp) 0 0/480px;z-index:5}
   .start img{width:min(78vw,330px);height:auto;margin:-10px 0 4px}
-  .start h1{font:800 26px/1.2 "Figtree",system-ui,sans-serif;letter-spacing:.12em;text-transform:uppercase;margin:0;text-wrap:balance}
+  .start h1{font:var(--g-nom,800) calc(26px*var(--k-nom,1))/1.2 var(--noms,"Figtree",system-ui,sans-serif);letter-spacing:var(--e-nom,.12em);text-transform:uppercase;margin:0;text-wrap:balance}
   .start p{color:#d3d4d8;max-width:32ch;margin:0}
   .start p:empty{display:none}
   .ico{width:20px;height:20px;flex:none;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
@@ -85,7 +86,7 @@ const SOUPLE = qs.get('echelle') === 'souple';
 const lienSimple = 'table-simple.html?p=' + encodeURIComponent(id);
 $('simple').href = lienSimple;
 // on revient d’où l’on vient (la carte ou la page du plat)
-$('retour').onclick = () => { if (document.referrer.startsWith(location.origin) && history.length > 1) history.back(); else location.href = 'voir.html?p=' + encodeURIComponent(id); };
+$('retour').onclick = () => { if (document.referrer.startsWith(location.origin) && history.length > 1) history.back(); else location.href = 'voir.html?p=' + encodeURIComponent(id) + Lettrage.suite; };
 let effacer = 0;
 const dire = (t, duree) => { clearTimeout(effacer); $('msg').classList.toggle('hide', !t); if (t) $('msgTxt').textContent = t; if (t && duree) effacer = setTimeout(() => $('msg').classList.add('hide'), duree); };
 const echec = (t) => {
@@ -99,7 +100,7 @@ let plat = null, modele = null;
 try {
   const plats = await (await fetch('plats/plats.json?' + Date.now(), { cache: 'no-store' })).json();
   plat = plats.find((x) => x.id === id);
-  if (plat) $('nom').textContent = plat.nom;
+  if (plat) Lettrage.ecrire($('nom'), plat.nom);
   if (plat && plat.vue) { $('photo').onload = () => $('photo').classList.remove('hide'); $('photo').src = 'plats/vignettes/' + encodeURIComponent(id) + '.webp'; }
 } catch {}
 if (!plat || !plat.modele) {
@@ -343,7 +344,7 @@ const module3D = {
   },
 };
 
-$('secoursBtn').onclick = () => { location.href = 'table.html?p=' + encodeURIComponent(id) + '&echelle=souple'; };
+$('secoursBtn').onclick = () => { location.href = 'table.html?p=' + encodeURIComponent(id) + '&echelle=souple' + Lettrage.suite; };
 $('deplacer').onclick = () => { if (vitrine) vitrine.remettre(); $('ingr').classList.add('hide'); $('pied').classList.add('hide'); place = false; vu = false; ouvreA = 0; ancre.visible = false; viseur.visible = false; dire('Vise l’endroit où poser le plat, puis touche l’écran.'); };
 
 let lance = false;

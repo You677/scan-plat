@@ -9,7 +9,8 @@
 <script type="module" src="lib/model-viewer.min.js"></script>
 <script src="lib/pinceau.js?v=6"></script>
 <script src="lib/plat-vivant.js?v=6"></script>
-<script src="lib/ingredients.js?v=11"></script>
+<script src="lib/lettrage.js?v=1"></script>
+<script src="lib/ingredients.js?v=12"></script>
 <style>
   /* même ardoise et même écriture que la carte */
   html{background:#1a1b20}
@@ -23,8 +24,8 @@
   .affiche.fini{opacity:0}
   #tour{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:pan-y;cursor:grab}
   .bas{padding:12px 24px calc(env(safe-area-inset-bottom) + 14px);width:100%;max-width:480px;margin:0 auto;box-sizing:border-box}
-  h1{margin:0;font:800 21px/1.15 "Figtree",system-ui,sans-serif;letter-spacing:.1em;text-transform:uppercase;display:flex;justify-content:space-between;gap:14px;align-items:baseline;text-wrap:balance}
-  h1 .prix{font-weight:400;letter-spacing:0;white-space:nowrap}
+  h1{margin:0;font:var(--g-nom,800) calc(20px*var(--k-nom,1.05))/1.15 var(--noms,"Figtree",system-ui,sans-serif);letter-spacing:var(--e-nom,.1em);text-transform:uppercase;display:flex;justify-content:space-between;gap:14px;align-items:baseline;text-wrap:balance}
+  h1 .prix{font:400 21px/1.15 "Figtree",system-ui,sans-serif;letter-spacing:0;white-space:nowrap}
   #desc{margin:8px 0 0;color:#d9dae0;line-height:1.45}
   #desc:empty{display:none}
   .ar{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;min-height:54px;margin-top:16px;border-radius:4px;background:#ffed00;color:#15161a;font-weight:700;font-size:17px}
@@ -63,7 +64,7 @@
   <div id="bientot" class="bientot hide"><div id="pctTxt">3D en préparation…</div><div class="barre"><i id="pctBar"></i></div></div>
 </div>
 <div class="bas">
-  <h1><span id="nom">Chargement…</span><span class="prix" id="prix"></span></h1><p id="desc"></p>
+  <h1><span class="lt-pose" id="nom">Chargement…</span><span class="prix" id="prix"></span></h1><p id="desc"></p>
   <button id="arBtn" class="ar hide"><svg class="ico" aria-hidden="true"><use href="#i-table"/></svg>Voir sur ma table</button>
   <button id="camSimple" class="lien hide"><span>Ça ne marche pas ? Essaie le mode caméra</span></button>
   <button id="gyro" class="lien hide"><svg class="ico" aria-hidden="true"><use href="#i-tel"/></svg><span>Tourner en bougeant mon téléphone</span></button>
@@ -75,7 +76,7 @@ document.documentElement.style.setProperty('--souligne',Pinceau.image(110,6));
 (async()=>{
   try{
     const p=(await (await fetch('plats/plats.json?'+Date.now(),{cache:'no-store'})).json()).find((x)=>x.id===id); if(!p) throw 0;
-    document.title=p.nom; $('nom').textContent=p.nom; $('desc').textContent=p.description||''; $('prix').textContent=p.prix||'';
+    document.title=p.nom; Lettrage.ecrire($('nom'),p.nom); $('desc').textContent=p.description||''; $('prix').textContent=p.prix||'';
     if(p.modele){
       const mv=$('mv'), aff=$('affiche'), C=p.vue&&PlatVivant.cadre(...p.vue); if(p.usdz) mv.setAttribute('ios-src',p.usdz);
       for(const i of ['mv','arBtn','camSimple']) $(i).classList.remove('hide'); if(matchMedia('(pointer:coarse)').matches) $('gyro').classList.remove('hide');
@@ -89,7 +90,7 @@ document.documentElement.style.setProperty('--souligne',Pinceau.image(110,6));
   }catch(e){ console.error(e); document.body.innerHTML='<p class="err">Ce plat est introuvable. Vérifie le lien ou le QR code.</p>'; }
 })();
 // AR du téléphone (Apple Quick Look / Google Scene Viewer) ; sinon notre mode caméra
-const camera=()=>{ location.href='table.html?p='+encodeURIComponent(id); };
+const camera=()=>{ location.href='table.html?p='+encodeURIComponent(id)+Lettrage.suite; };
 $('arBtn').onclick=async()=>{ const mv=$('mv'); if(mv.canActivateAR){ try{ await mv.activateAR(); return; }catch(e){} } camera(); };
 $('mv').addEventListener('ar-status',(e)=>{ if(e.detail.status==='failed') camera(); });
 $('camSimple').onclick=camera;
