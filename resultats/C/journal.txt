@@ -1,0 +1,49 @@
+[   2.7 s] 40 photos choisies : 2.7 s
+[   9.9 s] points de repère : 7.1 s
+[  18.8 s] comparaison de 420 paires : 8.9 s
+[  23.5 s] positions du téléphone (37 photos sur 40) : 4.7 s
+[0;93m2026-12-22 18:30:15.789878105 [W:onnxruntime:Default, device_discovery.cc:95 GetPciBusId] Skipping pci_bus_id for PCI path at "/sys/devices/LNXSYSTM:00/LNXSYBUS:00/ACPI0004:00/MSFT1000:00/5620e0c7-8062-4dce-aeb7-520c7ef76171" because filename "5620e0c7-8062-4dce-aeb7-520c7ef76171" did not match expected pattern of [0-9a-f]+:[0-9a-f]+:[0-9a-f]+[.][0-9a-f]+[m
+[  39.5 s] détourage : 16.0 s
+taille du plat 3.177 cubes 148562 hauteur 0.352
+[  41.3 s] silhouette : 1.8 s
+le plat occupe 27 % des photos
+[  43.0 s] préparation du relief : 1.7 s
+[  76.6 s] relief : 33.6 s
+[  80.0 s] surface : 3.4 s
+surface brute 120069 faces
+[  81.0 s] découpe : 1.0 s
+[('DensifyPointCloud-2612221830358B4DDB.log', 10790), ('InterfaceCOLMAP-2612221830358B4DDA.log', 1252), ('ReconstructMesh-2612221831088B5209.log', 1724), ('ReconstructMesh-2612221831128B520F.log', 1581), ('TextureMesh-2612221831138B5210.log', 1236), ('db.db', 26570752), ('dense', 4096), ('depth0000.dmap', 5328484), ('depth0001.dmap', 5328484), ('depth0002.dmap', 5328484), ('depth0003.dmap', 5328484), ('depth0004.dmap', 5328484), ('depth0005.dmap', 5328484), ('depth0006.dmap', 5328484), ('depth0007.dmap', 5328484), ('depth0008.dmap', 5328484), ('depth0009.dmap', 5328484), ('depth0010.dmap', 5328484), ('depth0011.dmap', 5328484), ('depth0012.dmap', 5328484), ('depth0013.dmap', 5328484), ('depth0014.dmap', 5328484), ('depth0015.dmap', 5328484), ('depth0016.dmap', 5328484), ('depth0017.dmap', 5328480), ('depth0018.dmap', 5328484), ('depth0019.dmap', 5328484), ('depth0022.dmap', 5328484), ('depth0023.dmap', 5328484), ('depth0025.dmap', 5328484), ('depth0026.dmap', 5328484), ('depth0027.dmap', 5328484), ('depth0029.dmap', 5328480), ('depth0030.dmap', 5328484), ('depth0032.dmap', 5328484), ('depth0033.dmap', 5328484), ('depth0034.dmap', 5328484), ('depth0035.dmap', 5328484), ('depth0036.dmap', 5328484), ('depth0037.dmap', 5328484), ('depth0038.dmap', 5328484), ('depth0039.dmap', 5328480), ('images', 4096), ('modele', 4096), ('paires.txt', 8399), ('plat.ply', 1143219), ('plat_brut.ply', 2177570), ('scene.mvs', 379036), ('scene_dense.mvs', 403134), ('scene_dense.ply', 14865941), ('scene_dense_mesh.ply', 2282368), ('sparse', 4096), ('zones', 4096)]
+> /opt/plat3d/bin/TextureMesh /tmp/plat-work/scene_dense.mvs --mesh-file /tmp/plat-work/plat.ply --export-type obj --max-texture-size 4096 -o /tmp/plat-work/couleurs.mvs -w /tmp/plat-work 
+ 18:31:13 [App     ] OpenMVS x64 v2.3.0
+18:31:13 [App     ] Build date: Dec 19 2026, 18:58:12
+18:31:13 [App     ] CPU: AMD EPYC 9V74 80-Core Processor                 (4 cores)
+18:31:13 [App     ] RAM: 15.61GB Physical Memory 3.00GB Virtual Memory
+18:31:13 [App     ] OS: Linux 7.0.0-1020-azure (x86_64)
+18:31:13 [App     ] Disk: 82.63GB (144.26GB) space
+18:31:13 [App     ] SSE & AVX compatible CPU & OS detected
+18:31:13 [App     ] Command line: TextureMesh /tmp/plat-work/scene_dense.mvs --mesh-file /tmp/plat-work/plat.ply --export-type obj --max-texture-size 4096 -o /tmp/plat-work/couleurs.mvs -w /tmp/plat-work
+18:31:13 [App     ] Camera model loaded: platform 0; camera  0; f 0.782x0.782; poses 37
+18:31:13 [App     ] Scene loaded from interface format (2ms):
+	37 images (37 calibrated) with a total of 9.40 MPixels (0.25 MPixels/image)
+	5924 points, 0 vertices, 0 faces
+18:31:13 [App     ] Mesh loaded: 30256 vertices, 59997 faces (4ms)
+
+Initialized views 5 (13.51%, 123ms, ETA 789ms)...
+Initialized views 14 (37.84%, 240ms, ETA 394ms)...
+Initialized views 22 (59.46%, 352ms, ETA 240ms)...
+Initialized views 29 (78.38%, 467ms, ETA 128ms)...
+Initialized views 37 (100.00%, 602ms, ETA 0ms)... 
+Initialized views 37 (100%, 603ms)               
+18:31:24 [App     ] Assigning the best view to each face completed: 59997 faces (11s458ms)
+18:31:25 [App     ] Generating texture atlas and image completed: 693 patches, 2048 image size, 1 textures (486ms)
+18:31:25 [App     ] Mesh texturing completed: 30256 vertices, 59997 faces (11s949ms)
+
+OpenMVS a échoué, on garde la sculpture : Command '('/opt/plat3d/bin/TextureMesh', '/tmp/plat-work/scene_dense.mvs', '--mesh-file', '/tmp/plat-work/plat.ply', '--export-type', 'obj', '--max-texture-size', '4096', '-o', '/tmp/plat-work/couleurs.mvs', '-w', '/tmp/plat-work')' died with <Signals.SIGSEGV: 11>.
+base nette : 7736 sommets posés sur la table resultats/C/plat.glb
+[  95.4 s] base.py : 14.3 s
+rebake.py ignoré : 'ColorVisuals' object has no attribute 'material'
+[  95.4 s] rebake.py : 0.0 s
+matières corrigées resultats/C/plat.glb
+usdz True /home/runner/work/scan-plat/scan-plat/resultats/C/plat.usdz 505700
+[  95.5 s] fichiers : 0.2 s
+ok resultats/C/plat.glb
