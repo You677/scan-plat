@@ -14,4 +14,7 @@ if os.path.exists(W + '/couleurs.ply'):
     for f in png:
         j = os.path.basename(f)[:-4] + '.jpg'; Image.open(f).convert('RGB').save(f'{D}/{j}', quality=93); b = b.replace(os.path.basename(f).encode(), j.encode())
     open(D + '/couleurs.ply', 'wb').write(b)
+if os.path.exists(W + '/scene_dense_mesh.ply'):      # la surface de toute la zone, table comprise, avant de découper le plat
+    import trimesh
+    m = trimesh.load(W + '/scene_dense_mesh.ply', process=False, force='mesh'); np.savez_compressed(D + '/zone.npz', V=np.asarray(m.vertices, np.float32), F=np.asarray(m.faces, np.int32))
 print(os.listdir(D))

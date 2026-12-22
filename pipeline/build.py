@@ -11,6 +11,7 @@ from PIL import Image
 from scipy import ndimage as nd
 from scipy.spatial import cKDTree
 from skimage import measure
+from skimage.morphology import convex_hull_image
 import open3d as o3d, pycolmap, trimesh
 
 ICI = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, ICI)
@@ -134,17 +135,20 @@ def projeter(P, c):
     return c['K'][0, 0] * Q[:, 0] / z + c['K'][0, 2], c['K'][1, 1] * Q[:, 1] / z + c['K'][1, 2], Q[:, 2]
 
 
-def dedans(P, cams):
-    """Pour chaque point : la part des silhouettes qui le contiennent, et le nombre de photos où il se voit."""
-    oui, vu = np.zeros(len(P)), np.zeros(len(P))
-    for c in cams:
-        if 'mask' not in c or c['mask'].sum() < 200: continue
-        u, v, z = projeter(P, c); i = np.where((u >= 0) & (u < c['L'] - 1) & (v >= 0) & (v < c['H'] - 1) & (z > 0))[0]
-        vu[i] += 1; oui[i] += c['mask'][v[i].astype(int), u[i].astype(int)]
+def dedans(P, cams, part=0):
+    """Pour chaque point : la part des silhouettes qui le contiennent, et le nombre de photos où il se voit.
+    `part` : on arrête de compter (0) dès qu'un point ne peut plus atteindre cette part-là."""
+    vues = [c for c in cams if 'mask' in c and c['mask'].sum() >= 200]; oui, vu, k = np.zeros(len(P)), np.zeros(len(P)), np.arange(len(P))
+    for c in vues:
+        u, v, z = projeter(P[k], c); i = np.where((u >= 0) & (u < c['L'] - 1) & (v >= 0) & (v < c['H'] - 1) & (z > 0))[0]
+        vu[k[i]] += 1; oui[k[i]] += c['mask'][v[i].astype(int), u[i].astype(int)]
+        if part: k = k[vu[k] - oui[k] <= (1 - part) * len(vues)]
+    if part: reste = np.zeros(len(P), bool); reste[k] = True; oui *= reste
     return oui / np.maximum(vu, 1), vu
 
 
-def sculpter(cams, pts):
+def centrer(cams):
+    """Le centre du plat, là où se croisent les regards vers le milieu de chaque silhouette, et sa taille."""
     vues = [c for c in cams if 'mask' in c and c['mask'].sum() >= 200]; rayons = []
     for c in vues:
         y, x = nd.center_of_mass(c['mask']); d = c['R'].T @ (np.linalg.inv(c['K']) @ [x, y, 1]); rayons.append((c['C'], d / np.linalg.norm(d)))
@@ -156,25 +160,65 @@ def sculpter(cams, pts):
     for _ in range(4):
         e = np.array([np.linalg.norm((np.eye(3) - np.outer(d, d)) @ (X0 - C)) for C, d in rayons])
         X0 = croiser([r for r, x in zip(rayons, e) if x <= np.percentile(e, 70)])
-    S = float(np.median([max(np.ptp(np.where(c['mask'])[1]), np.ptp(np.where(c['mask'])[0])) * (c['R'] @ X0 + c['t'])[2] / c['K'][0, 0] for c in vues]))
-    pres = pts[np.linalg.norm(pts - X0, axis=1) < 3 * S]
-    pl, _ = o3d.geometry.PointCloud(o3d.utility.Vector3dVector(pres if len(pres) > 50 else pts)).segment_plane(S * 0.03, 3, 3000)
-    n, d0 = np.array(pl[:3]), pl[3]
-    if np.median(np.array([c['C'] for c in cams]) @ n + d0) < 0: n, d0 = -n, -d0   # n va vers le haut, du côté du téléphone
-    haut = X0 @ n + d0; base = X0 - haut * n
-    if haut > S or haut < -S * 0.2: base = X0 - 0.5 * S * n   # table mal trouvée : on part du bas de l'objet
+    return X0, float(np.median([max(np.ptp(np.where(c['mask'])[1]), np.ptp(np.where(c['mask'])[0])) * (c['R'] @ X0 + c['t'])[2] / c['K'][0, 0] for c in vues]))
+
+
+def trouver_table(cams, pts, X0, S):
+    """Le plan de la table : n (vers le haut) et d, avec x . n + d = 0. La verticale vient du téléphone : on le tient droit en tournant autour du plat.
+    La hauteur vient des repères vus à côté du plat, car une pizza a souvent plus de repères que la table qui la porte."""
+    C, X = (np.array([c[k] if k == 'C' else c['R'][0] for c in cams]) for k in 'CR'); k = np.ones(len(X), bool)
+    for _ in range(4): _, w, v = np.linalg.svd(X[k], full_matrices=False); n = v[2]; x = np.abs(X @ n); k = x <= np.percentile(x, 75)      # sans les photos les plus penchées
+    part, vu = dedans(pts, cams); autour = (part < 0.4) & (vu >= 4) & (np.linalg.norm(pts - X0, axis=1) < 3 * S)
+    if w[1] < 0.25 * w[0] and autour.sum() > 50:      # filmé d'un seul côté : la verticale vient alors des repères eux-mêmes
+        n = np.array(o3d.geometry.PointCloud(o3d.utility.Vector3dVector(pts[autour])).segment_plane(S * 0.03, 3, 3000)[0][:3])
+    droit = n = n * np.sign(np.median((C - X0) @ n)); h = (pts - X0) @ n / S; loin = np.linalg.norm(pts - X0 - h[:, None] * S * n, axis=1) / S
+    k = autour & (loin < 2.2) & (h > -1.1) & (h < 0.25); P, poids = pts[k], 1 / (1 + loin[k] ** 2)
+    if len(P) < 12: return n, 0.1 * S - X0 @ n
+    H, b = np.histogram(h[k], bins=270, range=(-1.1, 0.25), weights=poids); d = -(X0 @ n) - (b[nd.gaussian_filter1d(H, 3).argmax()] + 0.0025) * S
+    for tol in (.06, .04, .025, .015, .01, .01):
+        i = np.abs(P @ n + d) < tol * S
+        if i.sum() < 12: break
+        c = np.average(P[i], axis=0, weights=poids[i]); q = np.linalg.svd((P[i] - c) * np.sqrt(poids[i])[:, None], full_matrices=False)[2][2]; q *= np.sign(q @ droit)
+        n = q if q @ droit > np.cos(np.radians(10)) else droit; d = -(n @ c)
+    print(f'table : {i.sum()} repères, à {np.degrees(np.arccos(min(n @ droit, 1))):.1f}° de la verticale du téléphone', flush=True)
+    return n, d
+
+
+def emprise(cams, base, e1, e2, n, S, N=200, portee=1.6):
+    """Le plat vu d'en haut, assiette comprise : les silhouettes, plus tout ce qui n'a pas les couleurs de la table autour. Il faut les deux :
+    le détourage oublie souvent une assiette blanche, et rien ne la distingue d'une nappe blanche. Rend la carte (N x N) et la taille d'une case."""
+    a = ((np.arange(N) + 0.5) / N * 2 - 1) * portee * S; A, B = np.meshgrid(a, a, indexing='ij'); r = np.hypot(A, B) / S; pas = 2 * portee / N
+    P = (base + A[..., None] * e1 + B[..., None] * e2).reshape(-1, 3); part = np.max([dedans(P + h * S * n, cams)[0] for h in (.02, .06, .1)], 0).reshape(N, N); C = []
+    for c in cams[::max(len(cams) // 24, 1)]:
+        im = Image.open(W + '/images/' + c['name']).convert('RGB'); im = np.asarray(im.resize((c['L'] // 2, c['H'] // 2), Image.BILINEAR)); u, v, z = projeter(P, c)
+        k = (u >= 0) & (v >= 0) & (u < c['L'] - 2) & (v < c['H'] - 2) & (z > 0); x = np.full(len(P), -1); q = im[(v[k] / 2).astype(int), (u[k] / 2).astype(int)] // 8
+        x[k] = q @ [1024, 32, 1]; C.append(x)
+    C = np.stack(C); vu = (C >= 0).sum(0).reshape(N, N); table = (part < 0.25) & (r > 0.8) & (vu >= 6)
+    if table.sum() < 1500: table = (part < 0.25) & (r > 0.55) & (vu >= 4)
+    x = C[:, table.ravel()]; H = nd.gaussian_filter(np.bincount(x[x >= 0], minlength=32768).reshape(32, 32, 32).astype(float), 1.2).ravel(); rare = -np.log(H / H.sum() + 1e-7)
+    x = np.where(C >= 0, rare[C], np.nan); x[:, (C >= 0).sum(0) == 0] = 0; x = nd.gaussian_filter(np.nanmedian(x, 0).reshape(N, N), 2)
+    m = np.median(x[table]); autre = (x - m) / max(1.48 * np.median(np.abs(x[table] - m)), 0.25) > 4
+    # ce qui est plus étroit que quatre centimètres (couverts, bord d'une serviette) ne fait pas partie du plat
+    rond = lambda m, r: nd.distance_transform_edt(m) * pas > r
+    plat = ~rond(~rond((autre | (part >= 0.5)) & (vu >= len(C) / 2), 0.08), 0.08); lab, k = nd.label(plat)
+    if not k: return part >= 0.5, pas
+    return nd.binary_fill_holes(lab == 1 + np.argmax(nd.sum((part >= 0.5) & (r < 0.6), lab, range(1, k + 1)))), pas
+
+
+def sculpter(cams, pts):
+    X0, S = centrer(cams); n, d = trouver_table(cams, pts, X0, S); base = X0 - (X0 @ n + d) * n; vues = [c for c in cams if 'mask' in c and c['mask'].sum() >= 200]
     # le devant du plat est le côté d'où part le tour
-    f = cams[0]['C'] - X0; f -= (f @ n) * n; f /= np.linalg.norm(f); e2 = -f; e1 = np.cross(e2, n)
-    half, vs = 0.8 * S, 1.6 * S / 150
-    a, h = np.arange(-half, half, vs), np.arange(vs / 2, 1.1 * S, vs)
-    A, B, H = np.meshgrid(a, a, h, indexing='ij'); P = (base + A[..., None] * e1 + B[..., None] * e2 + H[..., None] * n).reshape(-1, 3)
-    part, vu = dedans(P, cams)
-    plein = ((part >= 0.85) & (vu >= min(10, len(vues) // 3))).reshape(A.shape)
+    f = cams[0]['C'] - X0; f -= (f @ n) * n; f /= np.linalg.norm(f); e2 = -f; e1 = np.cross(e2, n); plat, pas = emprise(cams, base, e1, e2, n, S)
+    sol = nd.distance_transform_edt(~convex_hull_image(plat)) * pas < 0.1      # le plat et ses alentours
+    half, vs = max(0.8, np.abs((np.argwhere(sol) + 0.5) * pas - 1.6).max() + 0.02) * S, 1.6 * S / 150
+    a, h = np.arange(-half, half, vs), np.arange(vs / 2, 1.1 * S, vs); i = np.clip(((a / S + 1.6) / pas).astype(int), 0, len(plat) - 1); plat, sol = (x[np.ix_(i, i)] for x in (plat, sol))
+    A, B = np.nonzero(sol); part, vu = dedans((base + a[A][:, None] * e1 + a[B][:, None] * e2 + h[:, None, None] * n).reshape(-1, 3), cams, 0.85)
+    plein = np.zeros((*sol.shape, len(h)), bool); plein[A, B] = ((part >= 0.85) & (vu >= min(10, len(vues) // 3))).reshape(len(h), -1).T
     lab, k = nd.label(plein)
     if not k: sys.exit('objet introuvable')
     plein = lab == (np.argmax(nd.sum(plein, lab, range(1, k + 1))) + 1)
-    print('taille du plat', round(S, 3), 'cubes', int(plein.sum()), 'hauteur', round(np.where(plein)[2].max() * vs / S, 3), flush=True)
-    return dict(plein=plein, base=base, e1=e1, e2=e2, haut=n, half=half, vs=vs, S=S)
+    print('taille du plat', round(S, 3), 'cubes', int(plein.sum()), 'hauteur', round(np.where(plein)[2].max() * vs / S, 3), 'emprise', (np.ptp(np.argwhere(plat), 0) * vs / S).round(2), flush=True)
+    return dict(plein=plein, plat=plat, sol=sol, base=base, e1=e1, e2=e2, haut=n, half=half, vs=vs, S=S)
 
 
 def vers_glb(P, G, ref=None):
@@ -197,6 +241,16 @@ def repartir(cams, G, combien):
     return {cams[i]['name'] for i in garde}
 
 
+def decouper(m, cams, G):
+    """Du relief de toute la zone, on ne garde que le plat : ce qui dépasse de la table, là où les silhouettes et la carte vue d'en haut le placent."""
+    c = m.triangles_center - G['base']; i = np.clip(((c @ np.c_[G['e1'], G['e2']] + G['half']) / G['vs']).round().astype(int), 0, len(G['plat']) - 1)
+    garde = (c @ G['haut'] > 0.015 * G['S']) & (G['plat'][i[:, 0], i[:, 1]] | (dedans(m.triangles_center, cams)[0] >= 0.8))
+    if garde.sum() < 500: return None
+    m.update_faces(garde); m.merge_vertices(); morceaux = trimesh.graph.connected_components(m.face_adjacency, nodes=np.arange(len(m.faces)), min_len=1)
+    k = np.zeros(len(m.faces), bool); k[max(morceaux, key=len)] = True; m.update_faces(k); m.remove_unreferenced_vertices()
+    return m if len(m.faces) >= 5000 else None
+
+
 def openmvs(cams, G):
     B = os.environ['OPENMVS_BIN'].rstrip('/') + '/'
     garde = repartir(cams, G, N['relief']); plat = pycolmap.Reconstruction(W + '/modele')
@@ -206,8 +260,9 @@ def openmvs(cams, G):
     ordre = W + '/dense'; o = pycolmap.UndistortCameraOptions(); o.max_image_size = N['cote']
     pycolmap.undistort_images(ordre, W + '/choisies', W + '/images', image_names=sorted(garde), output_type='COLMAP', undistort_options=o)
     plat = pycolmap.Reconstruction(ordre + '/sparse'); plat.write_text(ordre + '/sparse')
-    # zone utile de chaque photo : la silhouette sculptée, un peu élargie
-    gros = nd.binary_dilation(G['plein'], iterations=5); ia, ib, ih = np.where(gros & ~nd.binary_erosion(gros, iterations=2))
+    # zone utile de chaque photo : la silhouette sculptée, et l'assiette avec un peu de table autour
+    gros = nd.binary_dilation(G['plein'], iterations=5); gros[:, :, :int(0.1 * G['S'] / G['vs'])] |= G['sol'][..., None]
+    ia, ib, ih = np.where(gros & ~nd.binary_erosion(gros, iterations=2))
     P = G['base'] + (ia[:, None] * G['vs'] - G['half']) * G['e1'] + (ib[:, None] * G['vs'] - G['half']) * G['e2'] + ((ih[:, None] + .5) * G['vs']) * G['haut']
     os.makedirs(W + '/zones'); part = []
     for c in cameras(plat):
@@ -223,12 +278,8 @@ def openmvs(cams, G):
     run(B + 'ReconstructMesh', W + '/scene_dense.mvs', '-w', W)
     etape('surface')
     m = trimesh.load(W + '/scene_dense_mesh.ply', process=False, force='mesh'); print('surface brute', len(m.faces), 'faces', flush=True)
-    # on ne garde que le plat : ce que presque toutes les silhouettes contiennent (la table autour n'est que dans celles d'en face), au-dessus de la table
-    c = m.triangles_center; garde = (dedans(c, cams)[0] >= 0.8) & ((c - G['base']) @ G['haut'] > 0.015 * G['S'])
-    if garde.sum() < 500: return None
-    m.update_faces(garde); m.merge_vertices(); morceaux = trimesh.graph.connected_components(m.face_adjacency, nodes=np.arange(len(m.faces)), min_len=1)
-    k = np.zeros(len(m.faces), bool); k[max(morceaux, key=len)] = True; m.update_faces(k); m.remove_unreferenced_vertices()
-    if len(m.faces) < 5000: return None
+    m = decouper(m, cams, G)
+    if m is None: return None
     # allégé avant les couleurs, par OpenMVS lui-même, qui nettoie en même temps le maillage
     trimesh.Trimesh(m.vertices, m.faces, process=False).export(W + '/plat_brut.ply')
     run(B + 'ReconstructMesh', W + '/scene_dense.mvs', '--mesh-file', W + '/plat_brut.ply', '-o', W + '/plat.mvs', '--target-face-num', str(min(N['faces'], len(m.faces))),
