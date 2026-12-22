@@ -1,0 +1,33 @@
+[   0.3 s] 72 photos choisies : 0.3 s
+[   8.5 s] points de repère : 8.2 s
+[  18.1 s] comparaison de 741 paires : 9.6 s
+photos mal placées, écartées : p_015.jpg
+[  26.8 s] positions du téléphone (67 photos sur 72) : 8.6 s
+[0;93m2026-12-22 23:18:47.967408024 [W:onnxruntime:Default, device_discovery.cc:95 GetPciBusId] Skipping pci_bus_id for PCI path at "/sys/devices/LNXSYSTM:00/LNXSYBUS:00/ACPI0004:00/MSFT1000:00/5620e0c7-8062-4dce-aeb7-520c7ef76171" because filename "5620e0c7-8062-4dce-aeb7-520c7ef76171" did not match expected pattern of [0-9a-f]+:[0-9a-f]+:[0-9a-f]+[.][0-9a-f]+[m
+[  33.6 s] détourage : 6.9 s
+table : 3079 repères, à 2.1° de la verticale du téléphone
+taille du plat 3.232 cubes 143923 hauteur 0.32 emprise [1.01 1.01]
+[  34.7 s] silhouette : 1.1 s
+le plat occupe 34 % des photos
+[  36.2 s] préparation du relief : 1.5 s
+[  68.2 s] relief : 32.1 s
+[  72.2 s] surface : 4.0 s
+surface brute 181502 faces
+courbe libre 0.74, forme simple 0.68
+bord du plat : à 5.0 cm de la table, netteté 0.74
+côtés du plat vus sur 3 % du tour
+[  76.0 s] découpe : 3.8 s
+[  86.9 s] couleurs : 10.9 s
+faces sans photo : 430
+silhouettes justes : 11
+paroi mesurée sur 10 silhouettes : écart 10.0 % (de 10.0 à 26.6 %)
+dehors du plat : [190. 157. 125.] sur les photos, [238. 216. 190.] au bord, donc la même
+paroi : bord à 5.0 cm, pied en retrait de 7.7 cm, arrondi 1.3
+points parasites corrigés : 0.0 % des pixels
+texture refaite : 73163 faces, 2048 x 2048
+[  91.8 s] finition : 4.9 s
+Warning: in _EnqueueDependency at line 145 of /opt/USD/pxr/usd/usdUtils/assetLocalization.cpp -- Failed to resolve reference @0/texture.jpg@ with computed asset path @0/texture.jpg@ found in layer @/tmp/tmpul7ria6i/plat.usdc@.
+matières corrigées, 2.4 Mo essais/resultats/film/fini.glb
+usdz True /home/runner/work/scan-plat/scan-plat/essais/resultats/film/fini.usdz 2116396
+[  92.5 s] fichiers : 0.7 s
+ok essais/resultats/film/fini.glb
