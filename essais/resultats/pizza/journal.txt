@@ -1,30 +1,30 @@
 [   0.5 s] 72 photos choisies : 0.5 s
-[  10.6 s] points de repère : 10.2 s
-[  23.4 s] comparaison de 713 paires : 12.8 s
-[  49.5 s] positions du téléphone (72 photos sur 72) : 26.1 s
-[  64.2 s] détourage : 14.7 s
-table : 5595 repères, à 0.7° de la verticale du téléphone
-taille du plat 3.739 cubes 78630 hauteur 0.224 emprise [1.37 1.11]
-[  65.7 s] silhouette : 1.4 s
+[  10.8 s] points de repère : 10.3 s
+[  23.6 s] comparaison de 713 paires : 12.8 s
+[  50.7 s] positions du téléphone (72 photos sur 72) : 27.1 s
+[  59.1 s] détourage : 8.4 s
+table : 5610 repères, à 0.7° de la verticale du téléphone
+taille du plat 3.739 cubes 78611 hauteur 0.224 emprise [1.37 1.11]
+[  60.7 s] silhouette : 1.5 s
 le plat occupe 55 % des photos
-[  67.2 s] préparation du relief : 1.5 s
-[ 128.2 s] relief : 61.1 s
-[ 139.2 s] surface : 10.9 s
-surface brute 391736 faces
+[  62.2 s] préparation du relief : 1.5 s
+[ 123.7 s] relief : 61.5 s
+[ 136.2 s] surface : 12.5 s
+surface brute 391571 faces
 /opt/plat3d/py/numpy/lib/_nanfunctions_impl.py:1593: RuntimeWarning: All-NaN slice encountered
   return fnb._ureduce(a,
-courbe libre 0.79, forme simple 0.75
-bord du plat : à 1.6 cm de la table, netteté 0.79
+courbe libre 0.80, forme simple 0.75
+bord du plat : à 1.5 cm de la table, netteté 0.80
 côtés du plat vus sur 90 % du tour
-[ 146.3 s] découpe : 7.1 s
-[ 157.9 s] couleurs : 11.6 s
-faces sans photo : 5
-dessous fermé : lisière à 0.7 cm
+[ 141.3 s] découpe : 5.1 s
+[ 152.3 s] couleurs : 11.0 s
+faces sans photo : 18
+dessous fermé : lisière à 0.5 cm
 points parasites corrigés : 0.0 % des pixels
-texture refaite : 62084 faces, 2048 x 2048
-[ 162.0 s] finition : 4.1 s
-Warning: in _EnqueueDependency at line 145 of /opt/USD/pxr/usd/usdUtils/assetLocalization.cpp -- Failed to resolve reference @0/texture.jpg@ with computed asset path @0/texture.jpg@ found in layer @/tmp/tmp52iecix_/plat.usdc@.
-matières corrigées, 2.4 Mo essais/resultats/pizza/fini.glb
-usdz True /home/runner/work/scan-plat/scan-plat/essais/resultats/pizza/fini.usdz 2386058
-[ 162.9 s] fichiers : 0.9 s
+texture refaite : 62109 faces, 2048 x 2048
+[ 156.6 s] finition : 4.3 s
+Warning: in _EnqueueDependency at line 145 of /opt/USD/pxr/usd/usdUtils/assetLocalization.cpp -- Failed to resolve reference @0/texture.jpg@ with computed asset path @0/texture.jpg@ found in layer @/tmp/tmp7xhkgk08/plat.usdc@.
+matières corrigées, 2.3 Mo essais/resultats/pizza/fini.glb
+usdz True /home/runner/work/scan-plat/scan-plat/essais/resultats/pizza/fini.usdz 2367336
+[ 157.5 s] fichiers : 0.9 s
 ok essais/resultats/pizza/fini.glb
