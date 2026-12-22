@@ -287,7 +287,7 @@ def detacher(m, cams, G):
     r = bord.chercher(V, F, photos(cams, G), bien, taille_cm / 100)
     if r is None: return None, None
     C, y, note = r; k = taille_cm / 100 / bord.longueur(C); o = (C.min(0) + C.max(0)) / 2 * k; C, y = C * k - o, y * k; G['ref'] = k * G['ref'][0], np.array([o[0], 0, o[1]]); V = vers_glb(m.vertices, G)
-    print(f'bord du plat : à {np.median(y) * 100:.1f} cm de la table, netteté {note:.2f}', flush=True); garde, faire = bord.garder(V, F, bien, C, y)
+    print(f'bord du plat : à {np.median(y) * 100:.1f} cm de la table, netteté {note:.2f}', flush=True); garde, faire = bord.garder(V, F, bien, C, y, note > 0.5)
     # allégé avant les couleurs, puis complété jusqu'au bord exact
     s = o3d.geometry.TriangleMesh(o3d.utility.Vector3dVector(V), o3d.utility.Vector3iVector(F[garde])); s.remove_unreferenced_vertices()
     if len(garde) > N['faces']: s = s.simplify_quadric_decimation(N['faces'], boundary_weight=3.0)
@@ -331,7 +331,7 @@ def openmvs(cams, G):
     run(B + 'ReconstructMesh', W + '/scene_dense.mvs', '--mesh-file', W + '/plat_brut.ply', '-o', W + '/plat.mvs', '--remove-spurious', '0', '--remove-spikes', '0', '--close-holes', '0', '--smooth', '0', '--crop-to-roi', '0', '-w', W)
     etape('découpe')
     # une seule image de couleurs, au format PLY : OpenMVS 2.3 plante en écrivant un OBJ qui n'a qu'une image
-    run(B + 'TextureMesh', W + '/scene_dense.mvs', '--mesh-file', W + '/plat.ply', '--export-type', 'ply', '--max-texture-size', '8192',
+    run(B + 'TextureMesh', W + '/scene_dense.mvs', '--mesh-file', W + '/plat.ply', '--export-type', 'ply', '--max-texture-size', '8192', '--empty-color', str(0xFF00FF),
         '-o', W + '/couleurs.mvs', '-w', W)
     m = trimesh.load(W + '/couleurs.ply', process=False, force='mesh')
     m.vertices = vers_glb(m.vertices, G)

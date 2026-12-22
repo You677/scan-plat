@@ -7,6 +7,7 @@ Une vue = une photo du film : M (matrice 3 x 4, du plat vers les pixels), C (pla
 import numpy as np
 from PIL import Image, ImageDraw
 from scipy import ndimage as nd
+from scipy.cluster.vq import kmeans2
 from scipy.interpolate import CubicSpline
 from scipy.sparse import coo_matrix
 from scipy.sparse.csgraph import connected_components
@@ -179,10 +180,11 @@ def mesurer(vues, V, C, y):
     return a * demi, b
 
 
-def autour_du_bord(vues, C, R, bord, V, F, teintes):
-    """Ce que les photos montrent autour du plat. Rend le rapport entre la couleur du dehors de l'assiette et celle de son bord (rouge, vert,
-    bleu ; 1 si c'est la même), et la couleur de la table à côté de chaque colonne. R : les tours de la paroi ; bord : la couleur la plus courante du bord.
-    Une paroi blanche paraît grise sur les photos, parce qu'elle est à l'ombre : on ne la grise pas une deuxième fois, la 3D a déjà ses ombres."""
+def autour_du_bord(vues, C, R, bord, pres, V, F, teintes):
+    """Ce que les photos montrent autour du plat. Rend la couleur du dehors de l'assiette, la même tout autour, et la couleur de la table à côté
+    de chaque colonne. R : les tours de la paroi ; bord : la couleur du bord à chaque colonne ; pres : les couleurs des faces du bord.
+    La sauce touche souvent le bord par endroits : on sépare ses couleurs en deux groupes, et on garde celui qui ressemble au dehors. Une paroi blanche
+    paraît grise sur les photos, parce qu'elle est à l'ombre : on ne la grise pas une deuxième fois, la 3D a déjà ses ombres."""
     K = len(C); n = normales(np.gradient(R, axis=0), np.roll(R, -1, 1) - np.roll(R, 1, 1)); n *= np.sign((n * (R - R.mean((0, 1)))).sum()); R, n = R[6:].reshape(-1, 3), n[6:].reshape(-1, 3)
     k = slice(None, None, max(len(F) // 6000, 1)); T = V[F[k]]; clair = teintes[k]; dessus = normales(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0]); T = T.mean(1)
     q = C + 0.02 * vers_dehors(C); table = np.c_[q[:, 0], np.zeros(K), q[:, 1]]; autres, tables = [], []
@@ -198,15 +200,18 @@ def autour_du_bord(vues, C, R, bord, V, F, teintes):
         if len(c) < 200: continue
         gain = np.median((clair[vus] + 8) / (c + 8), axis=0); c, vus = lire(table, np.array([[0, 1, 0]]), 0.1, vide)      # toutes les photos à la lumière du scan
         x = np.full((K, 3), np.nan); x[vus] = c * gain; tables.append(x); c, vus = lire(R, n, 0.35, plein)
-        if v['C'][1] < 0.8 * np.linalg.norm(v['C']) and len(c) > 30: autres.append(c * gain / np.maximum(bord, 20))
-    table = np.tile(0.5 * bord, (K, 1))
+        if v['C'][1] < 0.8 * np.linalg.norm(v['C']) and len(c) > 30: autres.append(c * gain)
+    table = 0.5 * bord
     if tables:
         x = np.stack(tables); k = ~np.isnan(x[..., 0]).all(0)
         if k.sum() > K / 4: m = np.nanmedian(x[:, k], axis=0); i = np.nonzero(k)[0]; table = lisser(np.stack([np.interp(np.arange(K), i, m[:, c], period=K) for c in range(3)], 1), 2, 6)
-    if len(autres) < 2: return np.ones(3), table
-    r = np.median(np.concatenate(autres), axis=0) / 0.6; clarte = r.mean(); autre = np.clip(max((0.65 - clarte) / 0.2, (np.abs(r / clarte - 1).max() - 0.15) / 0.1), 0, 1)
-    print('dehors du plat : couleur du bord x', r.round(2), 'donc une autre couleur' if autre > 0.5 else 'donc la même', flush=True)
-    return 1 + autre * (np.minimum(r, 1.3) - 1), table
+    clair = pres.sum(1); deux, groupe = kmeans2(pres.astype(float), pres[[clair.argmin(), clair.argmax()]].astype(float), minit='matrix'); nb = np.bincount(groupe, minlength=2)
+    if len(autres) < 2: return np.median(pres[groupe == nb.argmax()], axis=0), table
+    teinte = lambda c: c / np.maximum(c.mean(-1, keepdims=True), 1); vu = np.median(np.concatenate(autres), axis=0) / 0.6
+    dehors = np.median(pres[groupe == (np.abs(teinte(deux) - teinte(vu)).max(1) + (nb < 0.15 * nb.sum())).argmin()], axis=0)
+    r = vu / np.maximum(dehors, 20); clarte = r.mean(); autre = np.clip(max((0.65 - clarte) / 0.2, (np.abs(r / clarte - 1).max() - 0.15) / 0.1), 0, 1)
+    print('dehors du plat :', vu.round(), 'sur les photos,', dehors.round(), 'au bord, donc', 'une autre couleur' if autre > 0.5 else 'la même', flush=True)
+    return dehors * (1 + autre * (np.minimum(r, 1.3) - 1)), table
 
 
 # ---- l'assemblage ----
@@ -241,8 +246,8 @@ def fermer(V, F, teintes, vues, forme):
     bord = np.c_[C[:, 0], y, C[:, 1]]; m = V[F].mean(1); loin = cKDTree(bord).query(m)[0]; k = np.nonzero((loin > 0.0015) & (loin < 0.005))[0]
     couleur = lisser(np.median(teintes[k[cKDTree(m[k][:, [0, 2]]).query(C, k=min(30, len(k)))[1]]], axis=1), 4, 10)
     # juste sous l'arrondi, la paroi prend la couleur du dehors, la même tout autour : la sauce qui touche le bord ne coule pas dehors
-    commune = np.median(couleur, axis=0); rapport, table = autour_du_bord(vues, C, paroi(C, y, retrait, rond, 28) if faire else R, commune, V, F, teintes)
-    h = np.linspace(0, 1, 48)[:, None, None]; t = np.clip((h - 0.065) / 0.035, 0, 1); image = (couleur * (1 - t) + commune * rapport * t) * (1 - 0.25 * h)      # un peu plus sombre vers la table
+    dehors, table = autour_du_bord(vues, C, paroi(C, y, retrait, rond, 28) if faire else R, couleur, teintes[k], V, F, teintes)
+    h = np.linspace(0, 1, 48)[:, None, None]; t = np.clip((h - 0.065) / 0.035, 0, 1); image = (couleur * (1 - t) + dehors * t) * (1 - 0.25 * h)      # un peu plus sombre vers la table
     print(f'paroi : bord à {np.median(y) * 100:.1f} cm, pied en retrait de {retrait * 100:.1f} cm, arrondi {rond:.1f}' if faire else f'dessous fermé : lisière à {np.median(y) * 100:.1f} cm', flush=True)
     # les tours reliés entre eux, et un point au milieu pour fermer le dessous
     N = len(R); c = C.mean(0); W = np.r_[R.reshape(-1, 3), [[c[0], 0, c[1]]]]; haut = np.r_[0, .01, .02, .04, .067, np.linspace(.1, 1, N - 5)] if faire else np.linspace(0, 1, N)

@@ -11,6 +11,7 @@ from assiette import fermer
 from brillance import texture_gltf
 from deplier import CASE, deplier
 
+VIDE = 255, 0, 255      # la couleur qu'OpenMVS donne aux faces qu'aucune photo ne montre (voir build.py)
 BANDE = 5      # hauteur de la bande de la paroi, en cases de 8 pixels (voir deplier.py)
 
 
@@ -40,7 +41,11 @@ def refaire(m, sortie, vues, forme, S=2048):
     # sommets soudés par position : les coutures de l'ancienne image disparaissent
     _, inv = np.unique(np.round(P / (np.ptp(P, axis=0).max() * 1e-5)).astype(np.int64), axis=0, return_inverse=True); inv = inv.reshape(-1)
     V = np.zeros((inv.max() + 1, 3)); V[inv] = P; F = inv[F]; k = (F[:, 0] != F[:, 1]) & (F[:, 1] != F[:, 2]) & (F[:, 0] != F[:, 2]); F, fuv = F[k], fuv[k]
-    V[:, 1] = np.maximum(V[:, 1], 0); garde, paroi = fermer(V, F, lire(tex, fuv.mean(1)), vues, forme); F, fuv = F[garde], fuv[garde]
+    V[:, 1] = np.maximum(V[:, 1], 0); teintes, milieu = lire(tex, fuv.mean(1)), V[F].mean(1)
+    # ce qu'aucune photo ne montre (un creux entre deux frites) prend la couleur des faces d'à côté
+    vide = np.abs(teintes - VIDE).max(1) < 40; connues, autour = teintes[~vide], cKDTree(milieu[~vide]); voisines = lambda P: connues[autour.query(P, k=12)[1]].mean(1)
+    if vide.any(): teintes[vide] = voisines(milieu[vide]); print(f'faces sans photo : {vide.sum()}', flush=True)
+    garde, paroi = fermer(V, F, teintes, vues, forme); F, fuv, vide = F[garde], fuv[garde], vide[garde]
 
     # 1) la nouvelle image : où va chaque face, et quelle face couvre chaque pixel
     vmap, Fn, place, ids = deplier(V, F, S, BANDE)
@@ -50,8 +55,9 @@ def refaire(m, sortie, vues, forme, S=2048):
     den = v0[:, 0] * v1[:, 1] - v1[:, 0] * v0[:, 1]; den[np.abs(den) < 1e-12] = 1e-12
     l1, l2 = (v2[:, 0] * v1[:, 1] - v1[:, 0] * v2[:, 1]) / den, (v0[:, 0] * v2[:, 1] - v2[:, 0] * v0[:, 1]) / den
     L = np.clip(np.stack([1 - l1 - l2, l1, l2], 1), 0.02, 1); L /= L.sum(1, keepdims=True)      # un peu à l'intérieur de la face
-    c = lire(tex, (fuv[f] * L[:, :, None]).sum(1))
-    nettoyer_bord(c, (V[F[f]] * L[:, :, None]).sum(1), paroi)
+    c, ici = lire(tex, (fuv[f] * L[:, :, None]).sum(1)), (V[F[f]] * L[:, :, None]).sum(1); k = vide[f]
+    if k.any(): c[k] = voisines(ici[k])
+    nettoyer_bord(c, ici, paroi)
     out = np.zeros((S, S, 3), np.float32); out[ys, xs] = c
     # 3) marges : chaque pixel vide prend la couleur du pixel plein le plus proche
     _, (iy, ix) = ndimage.distance_transform_edt(ids < 0, return_indices=True); out = out[iy, ix]
