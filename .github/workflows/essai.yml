@@ -1,0 +1,54 @@
+name: Essai de vitesse
+on:
+  push:
+    branches: [essai-calcul]
+    paths: ['.github/workflows/essai.yml', 'pipeline/build.py']
+permissions:
+  contents: write
+jobs:
+  essai:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {nom: A, niveau: rapide, reglages: '{}'}
+          - {nom: B, niveau: rapide, reglages: '{"points":4000,"paires":12,"dense":["--iters","2","--geometric-iters","0"]}'}
+          - {nom: C, niveau: rapide, reglages: '{"photos":40,"points":4000,"paires":14,"dense":["--iters","2","--geometric-iters","0"]}'}
+          - {nom: D, niveau: fin, reglages: '{"photos":54,"vues":4,"dense":["--geometric-iters","1"]}'}
+          - {nom: E, niveau: fin, reglages: '{"photos":72}'}
+          - {nom: F, niveau: fin, reglages: '{}'}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Outils
+        run: |
+          sudo mkdir -p /opt/plat3d && sudo chown "$USER" /opt/plat3d
+          time (curl -sSfL https://github.com/${{ github.repository }}/releases/download/outils-v1/outils-plat3d.tar.zst | tar --zstd -x -C /opt)
+      - name: Calcul
+        env:
+          OPENMVS_BIN: /opt/plat3d/bin
+          U2NET: /opt/plat3d/u2net.onnx
+          PYTHONPATH: /opt/plat3d/py
+          REGLAGES: ${{ matrix.reglages }}
+        run: |
+          R=resultats/${{ matrix.nom }}; mkdir -p $R
+          python3 pipeline/build.py scans/couscous-s9sf $R/plat.glb 25 ${{ matrix.niveau }} 2>&1 | tee $R/journal.txt
+          cp /tmp/plat-work/*.log $R/ || true; cp /tmp/plat-work/plat.ply $R/ || true
+          rm -f $R/*.usdz
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ${{ matrix.nom }}
+          path: resultats
+  rassembler:
+    needs: essai
+    if: always()
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: {path: resultats, merge-multiple: true}
+      - run: |
+          git config user.name "calcul-3d"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -f resultats && git commit -q -m "Résultats de l’essai" && git pull -q --rebase && git push -q

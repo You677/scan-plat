@@ -13,10 +13,11 @@ from skimage import measure
 import open3d as o3d, pycolmap, trimesh
 
 ICI = os.path.dirname(os.path.abspath(__file__))
-# photos : nombre gardé ; cote : grand côté en pixels ; vues : photos voisines comparées pour le relief
+# photos : nombre gardé ; cote : grand côté en pixels ; points : repères par photo ; paires : photos comparées à chacune ;
+# masques : photos détourées ; vues : photos voisines comparées pour le relief ; faces : triangles du modèle
 NIVEAUX = {
-    'rapide': dict(photos=54, cote=1200, points=6000, vues=5, faces=60000, texture=2048),
-    'fin': dict(photos=108, cote=1600, points=8000, vues=6, faces=80000, texture=4096),
+    'rapide': dict(photos=54, cote=1200, points=6000, paires=20, masques=24, vues=4, dense=['--geometric-iters', '1'], faces=60000, texture=4096),
+    'fin': dict(photos=108, cote=1600, points=8000, paires=20, masques=30, vues=6, dense=[], faces=80000, texture=4096),
 }
 source, sortie = sys.argv[1], sys.argv[2]
 taille_cm = float(sys.argv[3]) if len(sys.argv) > 3 and sys.argv[3] else 25.0
@@ -35,7 +36,9 @@ def etape(nom):
 
 
 def run(*a):
-    r = subprocess.run(a, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors='replace')
+    # les bibliothèques d'OpenMVS voyagent avec lui (voir .github/workflows/outils.yml)
+    env = dict(os.environ, LD_LIBRARY_PATH=os.path.join(os.path.dirname(os.path.dirname(a[0])), 'lib')) if os.path.isabs(a[0]) else None
+    r = subprocess.run(a, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors='replace')
     if r.returncode:
         print('>', ' '.join(a), '\n', r.stdout[-4000:], flush=True); raise subprocess.CalledProcessError(r.returncode, a)
 
@@ -108,7 +111,7 @@ def cameras(rec):
 
 
 # ---- 3. Détourage : quelques photos suffisent pour sculpter la silhouette ----
-def detourer(cams, combien=30):
+def detourer(cams, combien):
     import onnxruntime as ort
     modele = os.environ.get('U2NET') or os.path.expanduser('~/.u2net/u2net.onnx')
     s = ort.InferenceSession(modele, providers=['CPUExecutionProvider']); entree = s.get_inputs()[0].name
@@ -192,7 +195,7 @@ def openmvs(rec, G):
     run(B + 'InterfaceCOLMAP', '-i', ordre, '-o', W + '/scene.mvs', '--image-folder', ordre + '/images', '-w', W)
     etape('préparation du relief')
     run(B + 'DensifyPointCloud', W + '/scene.mvs', '--resolution-level', str(N.get('niveau', 1)), '--number-views', str(N['vues']),
-        '--mask-path', W + '/zones', '--ignore-mask-label', '0', '--estimate-roi', '0', '--crop-to-roi', '0', '-w', W, *N.get('dense', []))
+        '--min-resolution', '320', '--mask-path', W + '/zones', '--ignore-mask-label', '0', '--estimate-roi', '0', '--crop-to-roi', '0', '-w', W, *N['dense'])
     etape('relief')
     run(B + 'ReconstructMesh', W + '/scene_dense.mvs', '-w', W)
     etape('surface')
@@ -204,14 +207,14 @@ def openmvs(rec, G):
     if garde.sum() < 500: return None
     m.update_faces(garde); m.merge_vertices(); morceaux = trimesh.graph.connected_components(m.face_adjacency, nodes=np.arange(len(m.faces)), min_len=1)
     k = np.zeros(len(m.faces), bool); k[max(morceaux, key=len)] = True; m.update_faces(k); m.remove_unreferenced_vertices()
-    o = o3d.geometry.TriangleMesh(o3d.utility.Vector3dVector(m.vertices), o3d.utility.Vector3iVector(m.faces)); n0 = len(m.faces)
-    if n0 > N['faces']: o = o.simplify_quadric_decimation(N['faces'])
-    o.remove_degenerate_triangles(); o.remove_non_manifold_edges(); o.remove_unreferenced_vertices()
-    if len(o.triangles) < 5000: return None
-    trimesh.Trimesh(np.asarray(o.vertices), np.asarray(o.triangles), process=False).export(W + '/plat.ply'); print('plat', n0, 'faces, gardées', len(o.triangles), flush=True)
+    if len(m.faces) < 5000: return None
+    # allégé avant les couleurs, par OpenMVS lui-même : son étape des couleurs plante sur un maillage qu'il n'a pas nettoyé
+    trimesh.Trimesh(m.vertices, m.faces, process=False).export(W + '/plat_brut.ply')
+    run(B + 'ReconstructMesh', W + '/scene_dense.mvs', '--mesh-file', W + '/plat_brut.ply', '-o', W + '/plat.mvs', '--target-face-num', str(min(N['faces'], len(m.faces))),
+        '--remove-spurious', '0', '--remove-spikes', '0', '--close-holes', '0', '--smooth', '0', '--crop-to-roi', '0', '-w', W)
     etape('découpe')
     run(B + 'TextureMesh', W + '/scene_dense.mvs', '--mesh-file', W + '/plat.ply', '--export-type', 'obj', '--max-texture-size', str(N['texture']),
-        '-o', W + '/scene_texture.mvs', '-w', W, *N.get('texturer', []))
+        '-o', W + '/scene_texture.mvs', '-w', W)
     m = trimesh.load(glob.glob(W + '/scene_texture*.obj')[0], process=False, force='mesh')
     m.vertices = vers_glb(m.vertices, G)
     etape('couleurs')
@@ -252,13 +255,13 @@ def finir(script, *a):
 
 shutil.rmtree(W, ignore_errors=True); os.makedirs(W + '/images')
 L = choisir_photos(); etape(f'{len(L)} photos choisies')
-rec = positions(L, N['points'], 0, 20)
+rec = positions(L, N['points'], 0, N['paires'])
 if rec is None or rec.num_reg_images() < 0.7 * len(L):   # photos difficiles : on cherche plus finement
     r2 = positions(L, 8000, -1, 40)
     if r2 is not None and (rec is None or r2.num_reg_images() > rec.num_reg_images()): rec = r2
 if rec is None: sys.exit('photos impossibles à relier entre elles')
 os.makedirs(W + '/modele'); rec.write(W + '/modele'); cams = cameras(rec)
-detourer(cams); etape('détourage')
+detourer(cams, N['masques']); etape('détourage')
 G = sculpter(cams, np.array([p.xyz for p in rec.points3D.values()])); etape('silhouette')
 m = None
 if os.environ.get('OPENMVS_BIN'):
