@@ -46,21 +46,5 @@
    0.1352,
    0.0497
   ]
- },
- {
-  "id": "d-q39sdsyk",
-  "nom": "Plat de démo",
-  "description": "",
-  "prix": "",
-  "taille": 26,
-  "statut": "pret",
-  "demo": "x2fkzkxs",
-  "cree": "2026-12-22T20:02:19.312Z",
-  "modele": "plats/d-q39sdsyk.glb",
-  "usdz": "plats/d-q39sdsyk.usdz",
-  "vue": [
-   0.1589,
-   0.0435
-  ]
  }
 ]
