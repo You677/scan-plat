@@ -1,26 +1,26 @@
 [   0.5 s] 72 photos choisies : 0.5 s
-[  10.5 s] points de repère : 10.0 s
-[  19.1 s] comparaison de 645 paires : 8.6 s
-[  43.2 s] positions du téléphone (72 photos sur 72) : 24.2 s
-[0;93m2026-12-22 21:04:38.691144362 [W:onnxruntime:Default, device_discovery.cc:95 GetPciBusId] Skipping pci_bus_id for PCI path at "/sys/devices/LNXSYSTM:00/LNXSYBUS:00/ACPI0004:00/MSFT1000:00/5620e0c7-8062-4dce-aeb7-520c7ef76171" because filename "5620e0c7-8062-4dce-aeb7-520c7ef76171" did not match expected pattern of [0-9a-f]+:[0-9a-f]+:[0-9a-f]+[.][0-9a-f]+[m
-[  56.7 s] détourage : 13.5 s
-table : 7095 repères, à 0.7° de la verticale du téléphone
-taille du plat 2.622 cubes 103556 hauteur 0.437 emprise [1.59 1.25]
-[  58.1 s] silhouette : 1.4 s
-le plat occupe 39 % des photos
-[  60.0 s] préparation du relief : 1.8 s
-[ 113.9 s] relief : 53.9 s
-[ 121.8 s] surface : 7.9 s
-surface brute 206312 faces
-[ 123.1 s] découpe : 1.2 s
-[ 134.8 s] couleurs : 11.8 s
-dehors du plat : couleur du bord x [1.98 2.66 2.82] donc une autre couleur
-dessous fermé : lisière à 0.3 cm
+[  10.3 s] points de repère : 9.8 s
+[  20.3 s] comparaison de 703 paires : 10.0 s
+[  36.9 s] positions du téléphone (72 photos sur 72) : 16.6 s
+[0;93m2026-12-22 21:28:27.350907353 [W:onnxruntime:Default, device_discovery.cc:95 GetPciBusId] Skipping pci_bus_id for PCI path at "/sys/devices/LNXSYSTM:00/LNXSYBUS:00/ACPI0004:00/MSFT1000:00/5620e0c7-8062-4dce-aeb7-520c7ef76171" because filename "5620e0c7-8062-4dce-aeb7-520c7ef76171" did not match expected pattern of [0-9a-f]+:[0-9a-f]+:[0-9a-f]+[.][0-9a-f]+[m
+[  50.3 s] détourage : 13.4 s
+table : 7109 repères, à 0.7° de la verticale du téléphone
+taille du plat 2.848 cubes 58723 hauteur 0.405 emprise [1.85 1.21]
+[  51.7 s] silhouette : 1.5 s
+le plat occupe 46 % des photos
+[  53.5 s] préparation du relief : 1.7 s
+[ 118.6 s] relief : 65.2 s
+[ 128.8 s] surface : 10.2 s
+surface brute 283985 faces
+[ 130.3 s] découpe : 1.5 s
+[ 140.6 s] couleurs : 10.3 s
+dehors du plat : couleur du bord x [1.69 1.73 1.82] donc la même
+dessous fermé : lisière à 0.4 cm
 points parasites corrigés : 0.0 % des pixels
-texture refaite : 72381 faces, 2048 x 2048
-[ 141.1 s] finition : 6.3 s
-Warning: in _EnqueueDependency at line 145 of /opt/USD/pxr/usd/usdUtils/assetLocalization.cpp -- Failed to resolve reference @0/texture.jpg@ with computed asset path @0/texture.jpg@ found in layer @/tmp/tmpbdojig91/plat.usdc@.
+texture refaite : 72344 faces, 2048 x 2048
+[ 147.1 s] finition : 6.5 s
+Warning: in _EnqueueDependency at line 145 of /opt/USD/pxr/usd/usdUtils/assetLocalization.cpp -- Failed to resolve reference @0/texture.jpg@ with computed asset path @0/texture.jpg@ found in layer @/tmp/tmpg901okx_/plat.usdc@.
 matières corrigées, 2.8 Mo essais/resultats/burger/fini.glb
-usdz True /home/runner/work/scan-plat/scan-plat/essais/resultats/burger/fini.usdz 2668481
-[ 142.2 s] fichiers : 1.0 s
+usdz True /home/runner/work/scan-plat/scan-plat/essais/resultats/burger/fini.usdz 2714149
+[ 148.1 s] fichiers : 1.0 s
 ok essais/resultats/burger/fini.glb

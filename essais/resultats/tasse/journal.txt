@@ -1,24 +1,25 @@
-[   0.5 s] 72 photos choisies : 0.5 s
-[   8.7 s] points de repère : 8.2 s
-[  14.8 s] comparaison de 644 paires : 6.1 s
-[  30.7 s] positions du téléphone (72 photos sur 72) : 15.9 s
-[  39.0 s] détourage : 8.3 s
-table : 3652 repères, à 0.6° de la verticale du téléphone
-taille du plat 2.459 cubes 178310 hauteur 0.917 emprise [1.13 1.14]
-[  40.2 s] silhouette : 1.2 s
-le plat occupe 30 % des photos
-[  41.6 s] préparation du relief : 1.4 s
-[  78.6 s] relief : 37.0 s
-[  83.0 s] surface : 4.4 s
-surface brute 176913 faces
-[  84.2 s] découpe : 1.1 s
-[  91.6 s] couleurs : 7.4 s
+[   0.4 s] 72 photos choisies : 0.4 s
+[   9.6 s] points de repère : 9.2 s
+[  17.7 s] comparaison de 672 paires : 8.1 s
+[  29.9 s] positions du téléphone (72 photos sur 72) : 12.2 s
+[0;93m2026-12-22 21:27:34.479576696 [W:onnxruntime:Default, device_discovery.cc:95 GetPciBusId] Skipping pci_bus_id for PCI path at "/sys/devices/LNXSYSTM:00/LNXSYBUS:00/ACPI0004:00/MSFT1000:00/5620e0c7-8062-4dce-aeb7-520c7ef76171" because filename "5620e0c7-8062-4dce-aeb7-520c7ef76171" did not match expected pattern of [0-9a-f]+:[0-9a-f]+:[0-9a-f]+[.][0-9a-f]+[m
+[  43.3 s] détourage : 13.4 s
+table : 3658 repères, à 0.6° de la verticale du téléphone
+taille du plat 2.438 cubes 184098 hauteur 0.928 emprise [1.14 1.26]
+[  44.5 s] silhouette : 1.2 s
+le plat occupe 32 % des photos
+[  46.2 s] préparation du relief : 1.7 s
+[  94.5 s] relief : 48.3 s
+[ 100.0 s] surface : 5.5 s
+surface brute 183992 faces
+[ 101.7 s] découpe : 1.7 s
+[ 110.2 s] couleurs : 8.6 s
 dessous fermé : lisière à 0.2 cm
 points parasites corrigés : 0.0 % des pixels
-texture refaite : 72387 faces, 2048 x 2048
-[  97.2 s] finition : 5.7 s
-Warning: in _EnqueueDependency at line 145 of /opt/USD/pxr/usd/usdUtils/assetLocalization.cpp -- Failed to resolve reference @0/texture.jpg@ with computed asset path @0/texture.jpg@ found in layer @/tmp/tmphggyzvxx/plat.usdc@.
+texture refaite : 72388 faces, 2048 x 2048
+[ 115.9 s] finition : 5.7 s
+Warning: in _EnqueueDependency at line 145 of /opt/USD/pxr/usd/usdUtils/assetLocalization.cpp -- Failed to resolve reference @0/texture.jpg@ with computed asset path @0/texture.jpg@ found in layer @/tmp/tmpbisftegt/plat.usdc@.
 matières corrigées, 2.5 Mo essais/resultats/tasse/fini.glb
-usdz True /home/runner/work/scan-plat/scan-plat/essais/resultats/tasse/fini.usdz 2360975
-[  98.1 s] fichiers : 0.8 s
+usdz True /home/runner/work/scan-plat/scan-plat/essais/resultats/tasse/fini.usdz 2334329
+[ 116.8 s] fichiers : 0.9 s
 ok essais/resultats/tasse/fini.glb
