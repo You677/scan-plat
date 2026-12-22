@@ -1,6 +1,8 @@
 """Calcule la 3D des plats qui viennent d'arriver (statut « calcul » dans plats/plats.json), avec leurs ingrédients
 et leur petite version pour la carte. Chaque fichier est écrit à sa place, et la liste va dans /tmp/resultats.json pour apply.py.
-Usage : run_pending.py [avant.json]   avec la version précédente de plats.json, on ne prend que les plats arrivés depuis."""
+Usage : run_pending.py [avant.json]           avec la version précédente de plats.json, on ne prend que les plats arrivés depuis
+        run_pending.py --liste [avant.json]   écrit seulement les films à télécharger
+        run_pending.py --echec [avant.json]   note que ces plats n'ont pas pu être calculés"""
 import json, os, shutil, subprocess, sys, time
 
 W = '/tmp/plat-work'
@@ -21,12 +23,19 @@ def lancer(nom, *a, **env):
 
 
 source = lambda p: p.get('images') or p.get('video') or ''
-deja = {p['id'] for p in lire(sys.argv[1]) if p.get('statut') == 'calcul'} if len(sys.argv) > 1 else set()
-a_faire = [p for p in lire('plats/plats.json') if p.get('statut') == 'calcul' and p['id'] not in deja and os.path.exists(source(p) or ' ')]
+marque = lambda p: (p['id'], p.get('essai', 0))      # « essai » augmente quand on relance le calcul d'un plat
+avant = [a for a in sys.argv[1:] if not a.startswith('--')]
+deja = {marque(p) for p in lire(avant[0]) if p.get('statut') == 'calcul'} if avant else set()
+a_faire = [p for p in lire('plats/plats.json') if p.get('statut') == 'calcul' and marque(p) not in deja and source(p)]
+if '--liste' in sys.argv:
+    print(''.join(f'/{source(p)}\n' for p in a_faire), end=''); sys.exit()
+if '--echec' in sys.argv:
+    json.dump({p['id']: None for p in a_faire}, open('/tmp/resultats.json', 'w')); json.dump({}, open('/tmp/paquets.json', 'w')); sys.exit()
 resultats = {}
 for p in a_faire:
     i = p['id']; glb = f'plats/{i}.glb'; petit = f'plats/vignettes/{i}.glb'; zones = f'plats/etiquettes/{i}.json'
     print('=== plat', i, flush=True); os.makedirs('plats/vignettes', exist_ok=True); env = {}
+    if not os.path.exists(source(p)): print('film introuvable', source(p)); resultats[i] = None; continue
     if p.get('touches'):
         json.dump(p['touches'], open('/tmp/touches.json', 'w')); env['TOUCHES'] = '/tmp/touches.json'
     if not lancer('modèle', sys.executable, 'pipeline/build.py', source(p), glb, p.get('taille') or 25, WORK=W, **env) or not os.path.exists(glb):
@@ -39,5 +48,5 @@ for p in a_faire:
         if lancer('image détourée', 'node', 'pipeline/vignette.js', '.', i): fichiers.append(f'plats/vignettes/{i}.webp')
     resultats[i] = [f for f in fichiers if os.path.exists(f)]
 json.dump(resultats, open('/tmp/resultats.json', 'w'))
-json.dump({p['id']: p['images'] for p in a_faire if p.get('images') and any(f.endswith('.tar') for f in os.listdir(p['images']))}, open('/tmp/paquets.json', 'w'))
+json.dump({p['id']: p['images'] for p in a_faire if os.path.isdir(p.get('images') or '') and any(f.endswith('.tar') for f in os.listdir(p['images']))}, open('/tmp/paquets.json', 'w'))
 print(json.dumps(resultats, indent=1), flush=True)

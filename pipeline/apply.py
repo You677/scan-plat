@@ -10,8 +10,9 @@ paquets = json.load(open('/tmp/paquets.json')) if os.path.exists('/tmp/paquets.j
 for p in plats:
     i = p['id']
     if i not in resultats: continue
-    r = resultats[i]; p.pop('touches', None)
-    if not r: p['statut'] = 'echec'; continue
+    r = resultats[i]
+    if not r: p['statut'] = 'echec'; continue      # le film et les ingrédients touchés restent là, pour pouvoir relancer
+    p.pop('touches', None); p.pop('essai', None)
     p['modele'] = r[0]; p['statut'] = 'pret'
     if f'plats/{i}.usdz' in r: p['usdz'] = f'plats/{i}.usdz'
     if i in vues: p['vue'] = vues[i]

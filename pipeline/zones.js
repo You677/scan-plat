@@ -2,7 +2,8 @@
 // avec la même recherche que la page Flèches, et on écrit plats/etiquettes/<id>.json.
 // Usage : node pipeline/zones.js plat.glb ingredients.json sortie.json
 const fs = require('fs'), path = require('path'), sharp = require('sharp');
-const { Morceaux } = require('../lib/morceaux.js');
+require('../lib/morceaux.js');
+const { Morceaux } = globalThis;      // le fichier est fait pour les pages : il se range dans l'espace commun
 
 const [glb, entree, sortie] = process.argv.slice(2);
 const PHOTO = 768;                       // comme lirePhoto() dans lib/ingredients.js
@@ -23,14 +24,17 @@ function lireGlb(fichier) {
 }
 
 (async () => {
-  const liste = JSON.parse(fs.readFileSync(entree, 'utf8')).slice(0, 8), g = lireGlb(glb);
+  // un long morceau est touché en plusieurs points (le doigt glisse dessus) : ils portent le même nom
+  const groupes = new Map();
+  for (const { nom, pos } of JSON.parse(fs.readFileSync(entree, 'utf8'))) { const k = simple(nom); if (!groupes.has(k)) groupes.set(k, { nom, pts: [] }); groupes.get(k).pts.push(pos); }
+  const g = lireGlb(glb);
   const d = await sharp(g.image).resize(PHOTO, PHOTO, { fit: 'fill' }).ensureAlpha().raw().toBuffer();
   const M = Morceaux.maillage(g.pos, g.idx, g.uv, { l: PHOTO, h: PHOTO, d: new Uint8ClampedArray(d) });
-  const zones = liste.map(({ nom, pos }) => {
-    const r = Morceaux.proposer(M, { pts: [pos], moins: [], r: 0.03, etale: false });
+  const zones = [...groupes.values()].slice(0, 8).map(({ nom, pts }) => {
+    const r = Morceaux.proposer(M, { pts, moins: [], r: 0.03, etale: false });
     const etale = ETALE.test(simple(nom)) || r.note < 0.3;
     console.log(nom, etale ? 'étalé' : `${Math.round(r.r * 1000)} mm, note ${r.note}`);
-    return { nom, pts: [pos], r: etale ? 0.022 : r.r, ...(etale ? { etale } : {}) };
+    return etale ? { nom, pts: [pts[pts.length >> 1]], r: 0.022, etale } : { nom, pts, r: r.r };
   });
   fs.mkdirSync(path.dirname(sortie), { recursive: true });
   fs.writeFileSync(sortie, JSON.stringify(zones, null, 1) + '\n');

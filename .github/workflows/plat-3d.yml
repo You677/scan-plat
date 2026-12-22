@@ -13,7 +13,7 @@ env:
 jobs:
   calcul:
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
         with:      # seulement ce qui sert au calcul : les films et les modèles des autres plats restent où ils sont
@@ -33,13 +33,7 @@ jobs:
         run: |
           echo '[]' > /tmp/avant.json
           if [ -n "$AVANT" ] && git fetch -q --depth=1 --filter=blob:none origin "$AVANT" 2>/dev/null; then git show FETCH_HEAD:plats/plats.json > /tmp/avant.json || echo '[]' > /tmp/avant.json; fi
-          python3 - <<'PY' > /tmp/sources.txt
-          import json
-          lire = lambda f: json.load(open(f))
-          deja = {p['id'] for p in lire('/tmp/avant.json') if p.get('statut') == 'calcul'}
-          for p in lire('plats/plats.json'):
-              if p.get('statut') == 'calcul' and p['id'] not in deja: print('/' + (p.get('images') or p.get('video') or ''))
-          PY
+          python3 pipeline/run_pending.py --liste /tmp/avant.json > /tmp/sources.txt
           cat /tmp/sources.txt; echo "n=$(wc -l < /tmp/sources.txt)" >> "$GITHUB_OUTPUT"
       - name: Film du plat et outils, en même temps
         if: steps.liste.outputs.n != '0'
@@ -56,28 +50,12 @@ jobs:
           U2NET: /opt/plat3d/u2net.onnx
           PYTHONPATH: /opt/plat3d/py
         run: python3 pipeline/run_pending.py /tmp/avant.json
-      - name: Garder de quoi regarder (essai)
-        if: always() && steps.liste.outputs.n != '0'
-        run: |
-          mkdir -p /tmp/garde/brut && cd /tmp/plat-work && cp -r modele crop.npz couleurs* scene_dense_mesh.ply plat.ply ingredients.json /tmp/garde/brut/ || true
-          rm -f /tmp/garde/brut/*.mvs; ls -la /tmp/garde/brut
       - name: Enregistrer
         if: steps.liste.outputs.n != '0'
+        run: pipeline/enregistrer.sh "Plat en 3D"
+      # si une étape casse, la page le dit au lieu d'attendre pour rien
+      - name: Noter l'échec
+        if: failure() && steps.liste.outputs.n != '0'
         run: |
-          git config user.name "calcul-3d"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          cp pipeline/apply.py /tmp/apply.py
-          python3 -c "import json;print('\n'.join(f for r in json.load(open('/tmp/resultats.json')).values() for f in r or []))" > /tmp/fichiers.txt
-          tar -cf /tmp/sortie.tar -T /tmp/fichiers.txt
-          for i in 1 2 3 4 5 6; do      # on recommence si le site a bougé entre-temps
-            git fetch -q --depth=1 --filter=blob:none origin "$GITHUB_REF_NAME"
-            git checkout -q -f --detach FETCH_HEAD
-            tar -xf /tmp/sortie.tar; cp -r /tmp/garde/brut . && git add --sparse -f brut
-            python3 /tmp/apply.py
-            git add --sparse plats/plats.json; [ ! -s /tmp/fichiers.txt ] || git add --sparse --pathspec-from-file=/tmp/fichiers.txt
-            while read -r d; do git rm -r -q --cached --sparse --ignore-unmatch "$d"; done < /tmp/a_retirer.txt
-            git commit -q -m "Plat en 3D" || exit 0
-            git push -q origin "HEAD:$GITHUB_REF_NAME" && exit 0
-            sleep $((i * 2))
-          done
-          exit 1
+          python3 pipeline/run_pending.py --echec /tmp/avant.json
+          pipeline/enregistrer.sh "Le calcul d'un plat a échoué"
