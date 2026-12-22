@@ -1,101 +1,61 @@
 name: Calcul 3D des plats
+# Se lance quand un plat arrive dans plats/plats.json avec le statut « calcul » : environ trois minutes entre l'envoi du film et le plat en 3D.
+# Les programmes sont déjà prêts dans une « release » du dépôt (voir outils.yml) : rien à installer ici.
 on:
   push:
     branches: [main]
     paths: ['plats/plats.json']
   workflow_dispatch:
-concurrency:
-  group: plat-3d
-  cancel-in-progress: false
 permissions:
   contents: write
+env:
+  OUTILS: outils-v1
 jobs:
   calcul:
     runs-on: ubuntu-24.04
-    timeout-minutes: 240
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
-      - name: Y a-t-il un plat à calculer ?
-        id: check
-        run: |
-          n=$(python3 -c "import json;print(sum(1 for p in json.load(open('plats/plats.json')) if p.get('statut')=='calcul'))")
-          echo "n=$n" >> "$GITHUB_OUTPUT"
-      - name: Outils
-        if: steps.check.outputs.n != '0'
-        run: |
-          sudo apt-get update -q
-          sudo apt-get install -y -q colmap ffmpeg
-          python3 -m venv /tmp/v
-          /tmp/v/bin/pip install -q open3d "rembg[cpu]" scikit-image trimesh scipy pillow usd-core xatlas
-          sudo apt-get install -y -q build-essential cmake git libpng-dev libjpeg-dev libtiff-dev libeigen3-dev libcgal-dev \
-            libboost-iostreams-dev libboost-program-options-dev libboost-system-dev libboost-serialization-dev libboost-thread-dev \
-            libopencv-dev libgmp-dev libmpfr-dev zlib1g-dev libnanoflann-dev libjxl-dev pkg-config
-      - uses: actions/cache@v4
-        if: steps.check.outputs.n != '0'
-        with:
-          path: ~/.u2net
-          key: u2net-v1
-      - name: OpenMVS en cache
-        if: steps.check.outputs.n != '0'
-        id: omvs
-        uses: actions/cache@v4
-        with:
-          path: /opt/openmvs
-          key: openmvs-v2.3.0-ubuntu24-nofortify
-      - name: Compiler OpenMVS (seulement la 1re fois)
-        if: steps.check.outputs.n != '0' && steps.omvs.outputs.cache-hit != 'true'
-        continue-on-error: true
-        run: |
-          git clone -q --depth 1 https://github.com/cdcseacave/VCG.git /tmp/vcglib
-          git clone -q --depth 1 --branch v2.3.0 https://github.com/cdcseacave/openMVS.git /tmp/openMVS
-          cmake -S /tmp/openMVS -B /tmp/omvs-build -DCMAKE_BUILD_TYPE=Release -DVCG_ROOT=/tmp/vcglib \
-            -DCMAKE_INSTALL_PREFIX=/opt/openmvs -DOpenMVS_USE_CUDA=OFF -DOpenMVS_USE_PYTHON=OFF -DOpenMVS_USE_BREAKPAD=OFF \
-            -DOpenMVS_BUILD_VIEWER=OFF -DOpenMVS_ENABLE_TESTS=OFF -DOpenMVS_ENABLE_IPO=OFF \
-            -DCMAKE_CXX_FLAGS='-U_FORTIFY_SOURCE -D_FORTIFY_SOURCE=0' -DCMAKE_C_FLAGS='-U_FORTIFY_SOURCE -D_FORTIFY_SOURCE=0'
-          cmake --build /tmp/omvs-build -j4
-          sudo cmake --install /tmp/omvs-build
-          ls -R /opt/openmvs/bin | head -30
-      - name: Calcul
-        if: steps.check.outputs.n != '0'
+        with:      # seulement ce qui sert au calcul : les films et les modèles des autres plats restent où ils sont
+          filter: blob:none
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /pipeline/
+            /lib/morceaux.js
+            /lib/model-viewer.min.js
+            /lib/plat-vivant.js
+            /plats/plats.json
+            /plats/etiquettes/
+      - name: Quels plats sont arrivés ?
+        id: liste
         env:
-          OPENMVS_BIN: /opt/openmvs/bin/OpenMVS
-        run: /tmp/v/bin/python pipeline/run_pending.py
-      - name: Petite 3D et image détourée du plat (pour la carte)
-        if: steps.check.outputs.n != '0'
-        continue-on-error: true
+          AVANT: ${{ github.event.before }}
         run: |
-          ids=$(python3 -c "import json;print(' '.join(k for k,v in json.load(open('/tmp/resultats.json')).items() if v))")
-          mkdir -p plats/vignettes
-          for id in $ids; do   # petite 3D légère, qui tourne en direct sur la carte
-            VUES=/tmp/vues.json /tmp/v/bin/python pipeline/mini.py "plats/$id.glb" "/tmp/$id-mini.glb"
-            npx --yes @gltf-transform/cli@4 webp "/tmp/$id-mini.glb" "/tmp/$id-mini.glb" --quality 80
-            npx --yes @gltf-transform/cli@4 meshopt "/tmp/$id-mini.glb" "plats/vignettes/$id.glb" --level medium
-          done
-          npm i --no-save --silent playwright@1.49.1
-          npx playwright install --with-deps chromium
-          node pipeline/vignette.js . $ids
-      - name: Garder le maillage brut (pour vérifier)
-        if: always() && steps.check.outputs.n != '0'
-        continue-on-error: true
-        uses: actions/upload-artifact@v4
-        with:
-          name: brut
-          path: |
-            /tmp/plat-work/scene_texture*
-            /tmp/plat-work/crop.npz
-          retention-days: 3
+          echo '[]' > /tmp/avant.json
+          if [ -n "$AVANT" ] && git fetch -q --depth=1 --filter=blob:none origin "$AVANT" 2>/dev/null; then git show FETCH_HEAD:plats/plats.json > /tmp/avant.json || echo '[]' > /tmp/avant.json; fi
+          python3 pipeline/run_pending.py --liste /tmp/avant.json > /tmp/sources.txt
+          cat /tmp/sources.txt; echo "n=$(wc -l < /tmp/sources.txt)" >> "$GITHUB_OUTPUT"
+      - name: Film du plat et outils, en même temps
+        if: steps.liste.outputs.n != '0'
+        run: |
+          sudo mkdir -p /opt/plat3d && sudo chown "$USER" /opt/plat3d
+          (curl -sSfL --retry 3 "https://github.com/${{ github.repository }}/releases/download/$OUTILS/outils-plat3d.tar.zst" | tar --zstd -x -C /opt) & outils=$!
+          git sparse-checkout add --stdin < /tmp/sources.txt
+          wait $outils
+          command -v ffmpeg > /dev/null || ! grep -qE '\.(mp4|mov|webm)$' /tmp/sources.txt || sudo apt-get install -y -q ffmpeg
+      - name: Calcul
+        if: steps.liste.outputs.n != '0'
+        env:
+          OPENMVS_BIN: /opt/plat3d/bin
+          U2NET: /opt/plat3d/u2net.onnx
+          PYTHONPATH: /opt/plat3d/py
+        run: python3 pipeline/run_pending.py /tmp/avant.json
       - name: Enregistrer
-        if: steps.check.outputs.n != '0'
+        if: steps.liste.outputs.n != '0'
+        run: pipeline/enregistrer.sh "Plat en 3D"
+      # si une étape casse, la page le dit au lieu d'attendre pour rien
+      - name: Noter l'échec
+        if: failure() && steps.liste.outputs.n != '0'
         run: |
-          git config user.name "calcul-3d"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          for i in 1 2 3 4 5; do
-            git fetch -q origin main && git reset -q --mixed origin/main && git checkout -q origin/main -- plats/plats.json
-            python3 pipeline/apply.py
-            git add plats/vignettes 2>/dev/null || true
-            git add plats/plats.json $(python3 -c "import json;import os;print(' '.join(f for v in json.load(open('/tmp/resultats.json')).values() if v for f in (v, v[:-4]+'.usdz') if os.path.exists(f)))")
-            git commit -q -m "3D calculée" || exit 0
-            git push -q origin HEAD:main && exit 0
-            sleep 5
-          done
-          exit 1
+          python3 pipeline/run_pending.py --echec /tmp/avant.json
+          pipeline/enregistrer.sh "Le calcul d'un plat a échoué"

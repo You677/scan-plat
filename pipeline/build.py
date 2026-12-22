@@ -1,238 +1,340 @@
-"""Vidéo d'un plat -> modèle 3D (GLB) avec couleurs.
-Étapes : images de la vidéo -> COLMAP (position du téléphone) -> détourage (rembg)
--> sculpture par silhouettes -> maillage coloré -> GLB.
-Usage : python build.py VIDEO SORTIE.glb [taille_cm]
-"""
-import os, sys, subprocess, glob, shutil
+"""Photos (ou vidéo) d'un plat -> modèle 3D (GLB et USDZ), en deux minutes environ sur une machine de GitHub.
+Étapes : choix des photos -> position du téléphone (COLMAP) -> détourage -> sculpture par silhouettes
+-> relief et couleurs calculés seulement sur le plat (OpenMVS) -> finitions.
+Usage : python build.py SOURCE SORTIE.glb [taille_cm]
+SOURCE : un dossier de photos (.jpg, ou paquets .tar envoyés par le téléphone) ou une vidéo.
+Variables : OPENMVS_BIN (dossier des programmes OpenMVS), WORK (dossier de travail), REGLAGES (JSON qui remplace des réglages),
+TOUCHES (commande qui donne les ingrédients touchés sur les photos : [{nom, img, x, y}], x et y de 0 à 1) -> WORK/ingredients.json."""
+import json, os, runpy, shlex, shutil, subprocess, sys, tarfile, time
 import numpy as np
 from PIL import Image
 from scipy import ndimage as nd
 from scipy.spatial import cKDTree
 from skimage import measure
-import open3d as o3d, trimesh
+import open3d as o3d, pycolmap, trimesh
 
-video, out_glb = sys.argv[1], sys.argv[2]
+ICI = os.path.dirname(os.path.abspath(__file__))
+# photos : nombre gardé pour retrouver les positions ; relief : parmi elles, celles qui servent au relief et aux couleurs ; cote : grand côté
+# en pixels ; points : repères par photo ; paires : photos comparées à chacune ; masques : photos détourées ; vues : photos voisines comparées
+# pour le relief ; faces : triangles du modèle. Essayé sur le couscous : davantage de photos et de passes prend 10 minutes pour le même rendu.
+N = dict(photos=72, relief=40, cote=1200, points=4000, paires=12, masques=20, vues=4, dense=['--iters', '2', '--geometric-iters', '0'], faces=60000)
+N.update(json.loads(os.environ.get('REGLAGES', '{}')))
+BAS = 0.25      # part de la hauteur coupée net en bas, là où la caméra voit mal (voir base.py)
+source, sortie = sys.argv[1], sys.argv[2]
 taille_cm = float(sys.argv[3]) if len(sys.argv) > 3 and sys.argv[3] else 25.0
 W = os.environ.get('WORK', '/tmp/plat-work')
-shutil.rmtree(W, ignore_errors=True); os.makedirs(W + '/images'); os.makedirs(W + '/sparse')
-env = dict(os.environ, QT_QPA_PLATFORM='offscreen')
+pycolmap.logging.minloglevel = 2
+debut = chrono = time.time()
+
+
+def etape(nom):
+    """Note le temps passé depuis l'étape précédente."""
+    global chrono
+    t = time.time(); print(f'[{t - debut:6.1f} s] {nom} : {t - chrono:.1f} s', flush=True); chrono = t
+
+
 def run(*a):
-    print('>', ' '.join(a), flush=True)
+    # les bibliothèques d'OpenMVS voyagent avec lui (voir .github/workflows/outils.yml)
+    env = dict(os.environ, LD_LIBRARY_PATH=os.path.join(os.path.dirname(os.path.dirname(a[0])), 'lib')) if os.path.isabs(a[0]) else None
     r = subprocess.run(a, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors='replace')
     if r.returncode:
-        print(r.stdout[-4000:], flush=True); raise subprocess.CalledProcessError(r.returncode, a)
+        print('>', ' '.join(a), '\n', r.stdout[-4000:], flush=True); raise subprocess.CalledProcessError(r.returncode, a)
 
-# 1. images (une vidéo, ou un dossier d'images déjà extraites par le téléphone)
-if os.path.isdir(video):
-    fr = sorted(f for f in os.listdir(video) if f.lower().endswith(('.jpg', '.jpeg', '.png')))
-    for i, f in enumerate(fr):
-        Image.open(os.path.join(video, f)).convert('RGB').save(W + '/images/f_%04d.jpg' % (i + 1), quality=95)
-else:
-  dur = float(subprocess.check_output(['ffprobe', '-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', video]).strip() or 40)
-  fps = min(5, max(1, 110 / dur))
-  run('ffmpeg', '-loglevel', 'error', '-i', video, '-vf', f'fps={fps:.3f},scale=\'if(gt(iw,ih),min(1600,iw),-2)\':\'if(gt(iw,ih),-2,min(1600,ih))\'', '-q:v', '2', W + '/images/f_%04d.jpg')
-print('images', len(os.listdir(W + '/images')))
 
-# 2. COLMAP
-db = W + '/db.db'
-run('colmap', 'feature_extractor', '--database_path', db, '--image_path', W + '/images',
-    '--ImageReader.single_camera', '1', '--ImageReader.camera_model', 'SIMPLE_RADIAL',
-    '--SiftExtraction.use_gpu', '0', '--SiftExtraction.peak_threshold', '0.0015', '--SiftExtraction.edge_threshold', '15',
-    '--SiftExtraction.max_num_features', '8000')
-run('colmap', 'sequential_matcher', '--database_path', db, '--SiftMatching.use_gpu', '0',
-    '--SequentialMatching.overlap', '25', '--SequentialMatching.quadratic_overlap', '1')
-run('colmap', 'mapper', '--database_path', db, '--image_path', W + '/images', '--output_path', W + '/sparse',
-    '--Mapper.init_min_num_inliers', '30', '--Mapper.abs_pose_min_num_inliers', '15', '--Mapper.init_min_tri_angle', '4')
-best = max(glob.glob(W + '/sparse/*'), key=lambda d: os.path.getsize(d + '/images.bin'))
-os.makedirs(W + '/txt'); run('colmap', 'model_converter', '--input_path', best, '--output_path', W + '/txt', '--output_type', 'TXT')
+# ---- 1. Photos : réparties sur tout le tour, la plus nette de chaque intervalle ----
+def choisir_photos():
+    if not os.path.isdir(source):
+        dur = float(subprocess.check_output(['ffprobe', '-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', source]).strip() or 40)
+        run('ffmpeg', '-loglevel', 'error', '-i', source, '-vf', f"fps={min(5, max(1, 110 / dur)):.3f},scale='if(gt(iw,ih),min(1600,iw),-2)':'if(gt(iw,ih),-2,min(1600,ih))'", '-q:v', '2', W + '/video_%04d.jpg')
+        dossier, L = W, sorted(f for f in os.listdir(W) if f.startswith('video_'))
+    else:
+        dossier = source; paquets = sorted(f for f in os.listdir(source) if f.endswith('.tar'))
+        if paquets:
+            dossier = W + '/film'; os.makedirs(dossier)
+            for f in paquets:
+                with tarfile.open(os.path.join(source, f)) as t: t.extractall(dossier, filter='data')
+        L = sorted(f for f in os.listdir(dossier) if f.lower().endswith(('.jpg', '.jpeg', '.png')))
+    def nettete(f):
+        im = Image.open(os.path.join(dossier, f)); im.draft('L', (400, 400)); return nd.laplace(np.asarray(im.convert('L'), np.float32)).var()
+    if len(L) > N['photos']:
+        garde = {max(g, key=nettete) for g in np.array_split(L, N['photos'])}
+        L = [f for f in L if f in garde]
+    for f in L:
+        im = Image.open(os.path.join(dossier, f)).convert('RGB')
+        if max(im.size) > N['cote']: im.thumbnail((N['cote'], N['cote']), Image.LANCZOS)
+        im.save(f'{W}/images/{os.path.splitext(f)[0]}.jpg', quality=95)
+    return [os.path.splitext(f)[0] + '.jpg' for f in L]
 
-def qmat(q):
-    w, x, y, z = q
-    return np.array([[1-2*(y*y+z*z), 2*(x*y-z*w), 2*(x*z+y*w)], [2*(x*y+z*w), 1-2*(x*x+z*z), 2*(y*z-x*w)], [2*(x*z-y*w), 2*(y*z+x*w), 1-2*(x*x+y*y)]])
-L = [l for l in open(W + '/txt/images.txt') if not l.startswith('#')]
-cams = []
-for i in range(0, len(L), 2):
-    t = L[i].split(); R = qmat(np.array(list(map(float, t[1:5])))); tr = np.array(list(map(float, t[5:8])))
-    cams.append(dict(name=t[9], R=R, t=tr, C=-R.T @ tr))
-c = [l for l in open(W + '/txt/cameras.txt') if not l.startswith('#')][0].split()
-IW, IH = int(c[2]), int(c[3])
-K = np.array([[float(c[4]), 0, float(c[5])], [0, float(c[4]), float(c[6])], [0, 0, 1]]); Ki = np.linalg.inv(K)
-print('cameras', len(cams), flush=True)
-pts = []
-for l in open(W + '/txt/points3D.txt'):
-    if not l.startswith('#'): pts.append(list(map(float, l.split()[1:4])))
-pts = np.array(pts)
 
-# 3. détourage
-from rembg import new_session, remove
-sess = new_session('u2net')
-for cm in cams:
-    im = Image.open(W + '/images/' + cm['name']).convert('RGB'); cm['img'] = np.asarray(im)
-    m = np.asarray(remove(im, session=sess, only_mask=True)) > 127
-    lab, k = nd.label(m)
-    if k > 1:  # garder la tache la plus grosse
-        m = lab == (np.argmax(nd.sum(m, lab, range(1, k + 1))) + 1)
-    cm['mask'] = nd.binary_dilation(nd.binary_fill_holes(m), iterations=2)
+# ---- 2. Position du téléphone pour chaque photo ----
+def positions(L, points, octave, voisines):
+    db = W + '/db.db'
+    if os.path.exists(db): os.remove(db)
+    ex = pycolmap.FeatureExtractionOptions(); ex.use_gpu = False
+    ex.sift.max_num_features = points; ex.sift.peak_threshold = 0.0015; ex.sift.edge_threshold = 15; ex.sift.first_octave = octave
+    lecture = pycolmap.ImageReaderOptions(); lecture.camera_model = 'SIMPLE_RADIAL'
+    pycolmap.extract_features(db, W + '/images', image_names=L, camera_mode=pycolmap.CameraMode.SINGLE, reader_options=lecture, extraction_options=ex, device=pycolmap.Device.cpu)
+    etape('points de repère')
+    # Quelles photos se ressemblent ? On compare d'abord les 500 plus gros repères de chacune, puis tout seulement pour ces paires.
+    d = pycolmap.Database.open(db); I = sorted(d.read_all_images(), key=lambda i: i.name); D = []
+    for i in I:
+        k, x = d.read_keypoints(i.image_id), d.read_descriptors(i.image_id)
+        x = np.asarray(getattr(x, 'data', x) if not isinstance(x, np.ndarray) else x)
+        gros = np.argsort(-np.hypot(k[:, 2], k[:, 3]) if k.shape[1] >= 6 else -k[:, 2])[:500]
+        x = x[gros].astype(np.float32); D.append(x / np.maximum(np.linalg.norm(x, axis=1, keepdims=True), 1e-9))
+    d.close(); n = len(I); S = np.zeros((n, n), int)
+    for a in range(n):
+        for b in range(a + 1, n):
+            m = D[a] @ D[b].T; r = np.arange(len(m)); j = m.argmax(1); un = m[r, j].copy(); m[r, j] = -1
+            S[a, b] = S[b, a] = (np.arccos(np.clip(un, -1, 1)) < .8 * np.arccos(np.clip(m.max(1), -1, 1))).sum()
+    P = {(a, a + k) for a in range(n) for k in range(1, 6) if a + k < n}
+    for a in range(n): P |= {(min(a, b), max(a, b)) for b in np.argsort(-S[a])[:voisines] if S[a, b] >= 8}
+    open(W + '/paires.txt', 'w').write('\n'.join(f'{I[a].name} {I[b].name}' for a, b in sorted(P)))
+    ap = pycolmap.FeatureMatchingOptions(); ap.use_gpu = False
+    li = pycolmap.ImportedPairingOptions(); li.match_list_path = W + '/paires.txt'
+    ge = pycolmap.TwoViewGeometryOptions(); ge.ransac.max_num_trials = 2000
+    pycolmap.match_image_pairs(db, matching_options=ap, pairing_options=li, verification_options=ge, device=pycolmap.Device.cpu)
+    etape(f'comparaison de {len(P)} paires')
+    o = pycolmap.IncrementalPipelineOptions(); o.mapper.init_min_num_inliers = 30; o.mapper.abs_pose_min_num_inliers = 15; o.mapper.init_min_tri_angle = 4
+    shutil.rmtree(W + '/sparse', ignore_errors=True); os.makedirs(W + '/sparse')
+    R = pycolmap.incremental_mapping(db, W + '/images', W + '/sparse', o)
+    r = max(R.values(), key=lambda x: x.num_reg_images()) if R else None
+    etape(f'positions du téléphone ({r.num_reg_images() if r else 0} photos sur {n})')
+    return r
 
-# 4. centre de l'objet, table, taille
-def solve(rays):
-    A = np.zeros((3, 3)); b = np.zeros(3)
-    for C, d in rays: P = np.eye(3) - np.outer(d, d); A += P; b += P @ C
-    return np.linalg.solve(A, b)
-rays = []
-for cm in cams:
-    if cm['mask'].sum() < 200: continue
-    y, x = nd.center_of_mass(cm['mask']); d = cm['R'].T @ (Ki @ [x, y, 1]); rays.append((cm['C'], d / np.linalg.norm(d)))
-X0 = solve(rays)
-for _ in range(4):
-    res = np.array([np.linalg.norm((np.eye(3) - np.outer(d, d)) @ (X0 - C)) for C, d in rays])
-    X0 = solve([r for r, e in zip(rays, res) if e <= np.percentile(res, 70)])
-sizes = []
-for cm in cams:
-    ys, xs = np.where(cm['mask'])
-    if len(xs) < 200: continue
-    depth = (cm['R'] @ X0 + cm['t'])[2]; sizes.append(max(np.ptp(xs), np.ptp(ys)) * depth / K[0, 0])
-S = float(np.median(sizes)); print('taille objet (unités)', S, flush=True)
-pc = o3d.geometry.PointCloud(o3d.utility.Vector3dVector(pts))
-near = pts[np.linalg.norm(pts - X0, axis=1) < 3 * S]
-pcn = o3d.geometry.PointCloud(o3d.utility.Vector3dVector(near if len(near) > 50 else pts))
-pl, _ = pcn.segment_plane(S * 0.03, 3, 3000); n = np.array(pl[:3]); d0 = pl[3]
-Cs = np.array([cm['C'] for cm in cams])
-if np.median(Cs @ n + d0) < 0: n, d0 = -n, -d0  # n = vers le haut (côté du téléphone)
-base = X0 - (X0 @ n + d0) * n
-if (X0 @ n + d0) > S or (X0 @ n + d0) < -S * 0.2:  # table mal trouvée : on part du bas de l'objet
-    base = X0 - 0.5 * S * n
-up = n; e1 = np.cross(up, [1, 0, 0] if abs(up[0]) < 0.9 else [0, 1, 0]); e1 /= np.linalg.norm(e1); e2 = np.cross(up, e1)
 
-# 5. sculpture
-half = 0.8 * S; Hm = 1.1 * S; vs = 2 * half / 150
-a = np.arange(-half, half, vs); h = np.arange(vs / 2, Hm, vs)
-A_, B_, H_ = np.meshgrid(a, a, h, indexing='ij'); shp = A_.shape
-P = (base + A_[..., None] * e1 + B_[..., None] * e2 + H_[..., None] * up).reshape(-1, 3)
-inm = np.zeros(len(P), np.int16); vis = np.zeros(len(P), np.int16)
-for cm in cams:
-    Q = P @ cm['R'].T + cm['t']; u = K[0, 0] * Q[:, 0] / Q[:, 2] + K[0, 2]; v = K[1, 1] * Q[:, 1] / Q[:, 2] + K[1, 2]
-    ok = (u >= 0) & (u < IW - 1) & (v >= 0) & (v < IH - 1) & (Q[:, 2] > 0)
-    idx = np.where(ok)[0]; vis[idx] += 1; inm[idx[cm['mask'][v[ok].astype(int), u[ok].astype(int)]]] += 1
-occ = ((inm / np.maximum(vis, 1) >= 0.85) & (vis >= 10)).reshape(shp)
-lab, k = nd.label(occ)
-if k == 0: sys.exit('objet introuvable')
-occ = lab == (np.argmax(nd.sum(occ, lab, range(1, k + 1))) + 1)
-hull = occ.copy()
-print('voxels', occ.sum(), 'hauteur', np.where(occ)[2].max() * vs / S, flush=True)
+def cameras(rec):
+    """Rotation, translation et centre de chaque photo, plus la focale (sans la déformation de l'objectif)."""
+    C = []
+    for i in rec.images.values():
+        if not i.has_pose: continue
+        p = i.cam_from_world(); c = rec.cameras[i.camera_id]; R, t = p.rotation.matrix(), p.translation
+        K = c.calibration_matrix(); C.append(dict(name=i.name, R=R, t=t, C=-R.T @ t, K=K, L=c.width, H=c.height, camera=c))
+    return sorted(C, key=lambda c: c['name'])
 
-# 5b. Hauteur : une vidéo filmée surtout d'en haut ne dit pas bien la hauteur (la forme
-# s'étire vers le haut). On prend l'empreinte près de la table, puis un relief arrondi
-# plafonné à HAUT x largeur, sans jamais dépasser ce que la sculpture autorise.
-HAUT = float(os.environ.get('HAUT', '0.3'))
-k0 = max(1, int(0.08 * S / vs))
-foot = nd.binary_fill_holes(occ[:, :, :k0 + 1].any(2))
-lab, k = nd.label(foot)
-if k > 1: foot = lab == (np.argmax(nd.sum(foot, lab, range(1, k + 1))) + 1)
-ys_, xs_ = np.where(foot); larg = max(np.ptp(ys_), np.ptp(xs_)) * vs
-hmax = HAUT * larg; dt = nd.distance_transform_edt(foot) * vs
-hm = nd.gaussian_filter(hmax * np.sqrt(np.clip(dt / (0.15 * larg), 0, 1)), 1.5) * foot
-occ = occ & (h[None, None, :] < hm[..., None])
-occ[:, :, 0] |= foot
-print('relief : largeur', larg, 'hauteur max', hmax, flush=True)
 
-# 6. maillage + couleurs
-vol = nd.gaussian_filter(np.pad(occ.astype(np.float32), 2), 1.0)
-v, f, _, _ = measure.marching_cubes(vol, 0.5)
-v = (v - 2) * vs; v[:, 0] -= half; v[:, 1] -= half
-m = o3d.geometry.TriangleMesh(o3d.utility.Vector3dVector(v), o3d.utility.Vector3iVector(f[:, ::-1].copy()))
-m = m.simplify_quadric_decimation(60000); m.remove_unreferenced_vertices(); m.compute_vertex_normals()
-lv = np.asarray(m.vertices); ln = np.asarray(m.vertex_normals); faces = np.asarray(m.triangles)
-Wp = base + lv[:, :1] * e1 + lv[:, 1:2] * e2 + lv[:, 2:3] * up
-Nw = ln[:, :1] * e1 + ln[:, 1:2] * e2 + ln[:, 2:3] * up
-acc = np.zeros((len(Wp), 3)); wsum = np.zeros(len(Wp))
-for cm in cams:
-    Q = Wp @ cm['R'].T + cm['t']; u = K[0, 0] * Q[:, 0] / Q[:, 2] + K[0, 2]; vv = K[1, 1] * Q[:, 1] / Q[:, 2] + K[1, 2]
-    vd = cm['C'] - Wp; vd /= np.linalg.norm(vd, axis=1)[:, None]; cs = (vd * Nw).sum(1)
-    ok = (u >= 1) & (u < IW - 1) & (vv >= 1) & (vv < IH - 1) & (cs > 0.2)
-    ui = u[ok].astype(int); vi = vv[ok].astype(int); ok2 = cm['mask'][vi, ui]
-    idx = np.where(ok)[0][ok2]; w = cs[idx] ** 4
-    acc[idx] += cm['img'][vi[ok2], ui[ok2]] * w[:, None]; wsum[idx] += w
-col = acc / np.maximum(wsum, 1e-9)[:, None]; seen = wsum > 0
-if (~seen).any() and seen.any():
-    _, j = cKDTree(lv[seen]).query(lv[~seen]); col[~seen] = col[seen][j] * 0.9
-# 7. export : Y vers le haut, en mètres
-V = np.c_[lv[:, 0], lv[:, 2], -lv[:, 1]]
-sc = (taille_cm / 100) / max(np.ptp(V[:, 0]), np.ptp(V[:, 2]))
-V = V * sc; V[:, [0, 2]] -= (V[:, [0, 2]].max(0) + V[:, [0, 2]].min(0)) / 2; V[:, 1] -= V[:, 1].min()
-# glTF attend des couleurs de sommets « linéaires » : sans cette conversion, les sombres ressortent délavés
-cl = np.clip(col / 255, 0, 1); cl = np.where(cl <= 0.04045, cl / 12.92, ((cl + 0.055) / 1.055) ** 2.4)
-tm = trimesh.Trimesh(V, faces, vertex_colors=np.c_[cl * 255, np.full(len(col), 255)].round().astype(np.uint8), process=False)
-carved = tm
+# ---- 3. Détourage : quelques photos suffisent pour sculpter la silhouette ----
+def detourer(cams, combien):
+    import onnxruntime as ort
+    modele = os.environ.get('U2NET') or os.path.expanduser('~/.u2net/u2net.onnx')
+    s = ort.InferenceSession(modele, providers=['CPUExecutionProvider']); entree = s.get_inputs()[0].name
+    for c in [cams[k] for k in np.unique(np.linspace(0, len(cams) - 1, min(combien, len(cams))).round().astype(int))]:
+        im = Image.open(W + '/images/' + c['name']).convert('RGB'); a = np.asarray(im.resize((320, 320), Image.LANCZOS), np.float32); a /= max(a.max(), 1e-6)
+        a = ((a - (.485, .456, .406)) / (.229, .224, .225)).transpose(2, 0, 1)[None].astype(np.float32)
+        m = s.run(None, {entree: a})[0][0, 0]; m = (m - m.min()) / max(np.ptp(m), 1e-6)
+        m = np.asarray(Image.fromarray((m * 255).astype(np.uint8), 'L').resize(im.size, Image.LANCZOS)) > 127
+        lab, k = nd.label(m)
+        if k > 1: m = lab == (np.argmax(nd.sum(m, lab, range(1, k + 1))) + 1)   # la tache la plus grosse
+        c['mask'] = nd.binary_dilation(nd.binary_fill_holes(m), iterations=2)
 
-# 8. OpenMVS (si disponible) : vrai relief + vraie texture, découpé avec la silhouette
-def openmvs():
-    img = os.environ.get('OPENMVS_IMAGE'); binp = os.environ.get('OPENMVS_BIN')
-    if not img and not binp: return None
-    def mvs(*a):
-        if binp: run(*a)
-        else: run('docker', 'run', '--rm', '-v', f'{W}:{W}', '-w', W, img, *a)
-    run('colmap', 'image_undistorter', '--image_path', W + '/images', '--input_path', best,
-        '--output_path', W + '/dense', '--output_type', 'COLMAP', '--max_image_size', '1600')
-    run('colmap', 'model_converter', '--input_path', W + '/dense/sparse', '--output_path', W + '/dense/sparse', '--output_type', 'TXT')
-    B = (binp.rstrip('/') + '/') if binp else '/usr/local/bin/OpenMVS/'
-    mvs(B + 'InterfaceCOLMAP', '-i', W + '/dense', '-o', W + '/scene.mvs', '--image-folder', W + '/dense/images', '-w', W)
-    mvs(B + 'DensifyPointCloud', W + '/scene.mvs', '--resolution-level', '1', '--number-views', '6', '-w', W)
-    mvs(B + 'ReconstructMesh', W + '/scene_dense.mvs', '-w', W)
-    meshf = W + '/scene_dense_mesh.ply'
-    print('fichiers', sorted(os.listdir(W)), flush=True)
-    mvs(B + 'TextureMesh', W + '/scene_dense.mvs', '--mesh-file', meshf, '--export-type', 'obj',
-        '--max-texture-size', '4096', '-o', W + '/scene_texture.mvs', '-w', W)
-    np.savez(W + '/crop.npz', hull=hull, base=base, e1=e1, e2=e2, up=up, half=half, vs=vs, S=S, taille=taille_cm)
-    objs = glob.glob(W + '/*texture*.obj')
-    if not objs: return None
-    mm = trimesh.load(objs[0], process=False, force='mesh')
-    print('openmvs maillage', len(mm.vertices), len(mm.faces), flush=True)
-    # découpe : faces dont le centre est dans la silhouette (un peu élargie) et au-dessus de la table
-    big = nd.binary_dilation(hull, iterations=4)
-    cen = mm.triangles_center - base
-    la, lb, lh = cen @ e1, cen @ e2, cen @ up
-    ia = np.floor((la + half) / vs).astype(int); ib = np.floor((lb + half) / vs).astype(int); ih = np.floor(lh / vs).astype(int)
-    ok = (ia >= 0) & (ia < big.shape[0]) & (ib >= 0) & (ib < big.shape[1]) & (ih >= 0) & (ih < big.shape[2]) & (lh > 0.015 * S)
-    keep = np.zeros(len(cen), bool); keep[ok] = big[ia[ok], ib[ok], ih[ok]]
-    if keep.sum() < 500: return None
-    mm.update_faces(keep); mm.remove_unreferenced_vertices()
-    # garder le plus gros morceau
-    # les sommets sont dédoublés par la texture : on calcule les morceaux sur une copie « soudée »
-    wm = trimesh.Trimesh(mm.vertices.copy(), mm.faces.copy(), process=False); wm.merge_vertices(merge_tex=True, merge_norm=True)
-    cc = trimesh.graph.connected_components(wm.face_adjacency, nodes=np.arange(len(wm.faces)), min_len=1)
-    big_cc = max(cc, key=len); km = np.zeros(len(mm.faces), bool); km[big_cc] = True
-    mm.update_faces(km); mm.remove_unreferenced_vertices()
-    P = mm.vertices - base
-    V = np.c_[P @ e1, P @ up, -(P @ e2)]
-    sc = (taille_cm / 100) / max(np.ptp(V[:, 0]), np.ptp(V[:, 2]))
-    V = V * sc; V[:, [0, 2]] -= (V[:, [0, 2]].max(0) + V[:, [0, 2]].min(0)) / 2; V[:, 1] -= V[:, 1].min()
-    mm.vertices = V
-    print('openmvs gardé', len(mm.faces), 'faces', flush=True)
-    if len(mm.faces) < 5000: return None
-    return mm
 
-final = carved
-try:
-    m2 = openmvs()
-    if m2 is not None: final = m2
-except Exception as e:
-    print('OpenMVS a échoué, on garde la sculpture :', e, flush=True)
-final.export(out_glb)
-# allègement : moins de triangles et texture 2048 px (s'ouvre vite sur un téléphone)
-if final is not carved:
-    try:
-        run('npx', '--yes', '@gltf-transform/cli@4', 'weld', out_glb, out_glb)
-        run('npx', '--yes', '@gltf-transform/cli@4', 'simplify', out_glb, out_glb, '--ratio', '0.25', '--error', '0.0005')
-        run('npx', '--yes', '@gltf-transform/cli@4', 'resize', out_glb, out_glb, '--width', '2048', '--height', '2048')
-    except Exception as e: print('allègement ignoré :', e, flush=True)
-# matières compatibles iPhone/Android, puis fichier spécial iPhone (USDZ)
-here = os.path.dirname(os.path.abspath(__file__))
-try: run(sys.executable, os.path.join(here, 'base.py'), out_glb)  # dessous net et plat
-except Exception as e: print('base ignorée :', e, flush=True)
-try: run(sys.executable, os.path.join(here, 'rebake.py'), out_glb)  # texture propre + paroi nette
-except Exception as e: print('texture propre ignorée :', e, flush=True)
-run(sys.executable, os.path.join(here, 'fixmat.py'), out_glb)
-try: run(sys.executable, os.path.join(here, 'usdz.py'), out_glb, out_glb[:-4] + '.usdz')
+# ---- 4. Centre du plat, table, puis sculpture : ce qui est dans presque toutes les silhouettes ----
+def projeter(P, c):
+    Q = P @ c['R'].T + c['t']; z = np.where(np.abs(Q[:, 2]) < 1e-9, 1e-9, Q[:, 2])
+    return c['K'][0, 0] * Q[:, 0] / z + c['K'][0, 2], c['K'][1, 1] * Q[:, 1] / z + c['K'][1, 2], Q[:, 2]
+
+
+def dedans(P, cams):
+    """Pour chaque point : la part des silhouettes qui le contiennent, et le nombre de photos où il se voit."""
+    oui, vu = np.zeros(len(P)), np.zeros(len(P))
+    for c in cams:
+        if 'mask' not in c or c['mask'].sum() < 200: continue
+        u, v, z = projeter(P, c); i = np.where((u >= 0) & (u < c['L'] - 1) & (v >= 0) & (v < c['H'] - 1) & (z > 0))[0]
+        vu[i] += 1; oui[i] += c['mask'][v[i].astype(int), u[i].astype(int)]
+    return oui / np.maximum(vu, 1), vu
+
+
+def sculpter(cams, pts):
+    vues = [c for c in cams if 'mask' in c and c['mask'].sum() >= 200]; rayons = []
+    for c in vues:
+        y, x = nd.center_of_mass(c['mask']); d = c['R'].T @ (np.linalg.inv(c['K']) @ [x, y, 1]); rayons.append((c['C'], d / np.linalg.norm(d)))
+    def croiser(L):
+        A = np.zeros((3, 3)); b = np.zeros(3)
+        for C, d in L: P = np.eye(3) - np.outer(d, d); A += P; b += P @ C
+        return np.linalg.solve(A, b)
+    X0 = croiser(rayons)
+    for _ in range(4):
+        e = np.array([np.linalg.norm((np.eye(3) - np.outer(d, d)) @ (X0 - C)) for C, d in rayons])
+        X0 = croiser([r for r, x in zip(rayons, e) if x <= np.percentile(e, 70)])
+    S = float(np.median([max(np.ptp(np.where(c['mask'])[1]), np.ptp(np.where(c['mask'])[0])) * (c['R'] @ X0 + c['t'])[2] / c['K'][0, 0] for c in vues]))
+    pres = pts[np.linalg.norm(pts - X0, axis=1) < 3 * S]
+    pl, _ = o3d.geometry.PointCloud(o3d.utility.Vector3dVector(pres if len(pres) > 50 else pts)).segment_plane(S * 0.03, 3, 3000)
+    n, d0 = np.array(pl[:3]), pl[3]
+    if np.median(np.array([c['C'] for c in cams]) @ n + d0) < 0: n, d0 = -n, -d0   # n va vers le haut, du côté du téléphone
+    haut = X0 @ n + d0; base = X0 - haut * n
+    if haut > S or haut < -S * 0.2: base = X0 - 0.5 * S * n   # table mal trouvée : on part du bas de l'objet
+    # le devant du plat est le côté d'où part le tour
+    f = cams[0]['C'] - X0; f -= (f @ n) * n; f /= np.linalg.norm(f); e2 = -f; e1 = np.cross(e2, n)
+    half, vs = 0.8 * S, 1.6 * S / 150
+    a, h = np.arange(-half, half, vs), np.arange(vs / 2, 1.1 * S, vs)
+    A, B, H = np.meshgrid(a, a, h, indexing='ij'); P = (base + A[..., None] * e1 + B[..., None] * e2 + H[..., None] * n).reshape(-1, 3)
+    part, vu = dedans(P, cams)
+    plein = ((part >= 0.85) & (vu >= min(10, len(vues) // 3))).reshape(A.shape)
+    lab, k = nd.label(plein)
+    if not k: sys.exit('objet introuvable')
+    plein = lab == (np.argmax(nd.sum(plein, lab, range(1, k + 1))) + 1)
+    print('taille du plat', round(S, 3), 'cubes', int(plein.sum()), 'hauteur', round(np.where(plein)[2].max() * vs / S, 3), flush=True)
+    return dict(plein=plein, base=base, e1=e1, e2=e2, haut=n, half=half, vs=vs, S=S)
+
+
+def vers_glb(P, G, ref=None):
+    """Repère des photos -> repère du modèle : Y vers le haut, en mètres, centré, posé sur la table.
+    `ref` garde l'échelle et le centrage, pour y replacer ensuite les ingrédients touchés sur la photo."""
+    Q = P - G['base']; V = np.c_[Q @ G['e1'], Q @ G['haut'], -(Q @ G['e2'])]
+    if ref is None:
+        s = (taille_cm / 100) / max(np.ptp(V[:, 0]), np.ptp(V[:, 2])); mi, ma = V.min(0) * s, V.max(0) * s
+        ref = G['ref'] = (s, np.array([(mi[0] + ma[0]) / 2, mi[1], (mi[2] + ma[2]) / 2]))
+    return V * ref[0] - ref[1]
+
+
+# ---- 5. Relief et couleurs, seulement sur le plat : la pièce et la table coûtaient les trois quarts du temps ----
+def repartir(cams, G, combien):
+    """Des photos prises de tous les côtés et à toutes les hauteurs : chacune est la plus éloignée de celles déjà gardées."""
+    D = np.array([c['C'] - G['base'] for c in cams]); D /= np.linalg.norm(D, axis=1, keepdims=True)
+    garde = [0]; loin = np.linalg.norm(D - D[0], axis=1)
+    while len(garde) < min(combien, len(cams)):
+        garde.append(int(loin.argmax())); loin = np.minimum(loin, np.linalg.norm(D - D[garde[-1]], axis=1))
+    return {cams[i]['name'] for i in garde}
+
+
+def openmvs(cams, G):
+    B = os.environ['OPENMVS_BIN'].rstrip('/') + '/'
+    garde = repartir(cams, G, N['relief']); plat = pycolmap.Reconstruction(W + '/modele')
+    for i in list(plat.images.values()):
+        if i.has_pose and i.name not in garde: plat.deregister_frame(i.frame_id)
+    os.makedirs(W + '/choisies'); plat.write(W + '/choisies')
+    ordre = W + '/dense'; o = pycolmap.UndistortCameraOptions(); o.max_image_size = N['cote']
+    pycolmap.undistort_images(ordre, W + '/choisies', W + '/images', image_names=sorted(garde), output_type='COLMAP', undistort_options=o)
+    plat = pycolmap.Reconstruction(ordre + '/sparse'); plat.write_text(ordre + '/sparse')
+    # zone utile de chaque photo : la silhouette sculptée, un peu élargie
+    gros = nd.binary_dilation(G['plein'], iterations=5); ia, ib, ih = np.where(gros & ~nd.binary_erosion(gros, iterations=2))
+    P = G['base'] + (ia[:, None] * G['vs'] - G['half']) * G['e1'] + (ib[:, None] * G['vs'] - G['half']) * G['e2'] + ((ih[:, None] + .5) * G['vs']) * G['haut']
+    os.makedirs(W + '/zones'); part = []
+    for c in cameras(plat):
+        q = 8; g = np.zeros((c['H'] // q + 1, c['L'] // q + 1), bool); u, v, z = projeter(P, c); k = (z > 0) & (u >= 0) & (v >= 0) & (u < c['L']) & (v < c['H'])
+        g[(v[k] / q).astype(int), (u[k] / q).astype(int)] = True; g = nd.binary_fill_holes(nd.binary_closing(np.pad(g, 6), iterations=4)[6:-6, 6:-6]); part.append(g.mean())
+        Image.fromarray(g.astype(np.uint8) * 255).resize((c['L'], c['H']), Image.NEAREST).save(f"{W}/zones/{os.path.splitext(c['name'])[0]}.mask.png", compress_level=1)
+    print(f'le plat occupe {np.mean(part) * 100:.0f} % des photos', flush=True)
+    run(B + 'InterfaceCOLMAP', '-i', ordre, '-o', W + '/scene.mvs', '--image-folder', ordre + '/images', '-w', W)
+    etape('préparation du relief')
+    run(B + 'DensifyPointCloud', W + '/scene.mvs', '--resolution-level', '1', '--number-views', str(N['vues']),
+        '--min-resolution', '320', '--mask-path', W + '/zones', '--ignore-mask-label', '0', '--estimate-roi', '0', '--crop-to-roi', '0', '-w', W, *N['dense'])
+    etape('relief')
+    run(B + 'ReconstructMesh', W + '/scene_dense.mvs', '-w', W)
+    etape('surface')
+    m = trimesh.load(W + '/scene_dense_mesh.ply', process=False, force='mesh'); print('surface brute', len(m.faces), 'faces', flush=True)
+    # on ne garde que le plat : ce que presque toutes les silhouettes contiennent (la table autour n'est que dans celles d'en face), au-dessus de la table
+    c = m.triangles_center; garde = (dedans(c, cams)[0] >= 0.8) & ((c - G['base']) @ G['haut'] > 0.015 * G['S'])
+    if garde.sum() < 500: return None
+    m.update_faces(garde); m.merge_vertices(); morceaux = trimesh.graph.connected_components(m.face_adjacency, nodes=np.arange(len(m.faces)), min_len=1)
+    k = np.zeros(len(m.faces), bool); k[max(morceaux, key=len)] = True; m.update_faces(k); m.remove_unreferenced_vertices()
+    if len(m.faces) < 5000: return None
+    # allégé avant les couleurs, par OpenMVS lui-même, qui nettoie en même temps le maillage
+    trimesh.Trimesh(m.vertices, m.faces, process=False).export(W + '/plat_brut.ply')
+    run(B + 'ReconstructMesh', W + '/scene_dense.mvs', '--mesh-file', W + '/plat_brut.ply', '-o', W + '/plat.mvs', '--target-face-num', str(min(N['faces'], len(m.faces))),
+        '--remove-spurious', '0', '--remove-spikes', '0', '--close-holes', '0', '--smooth', '0', '--crop-to-roi', '0', '-w', W)
+    etape('découpe')
+    # une seule image de couleurs, au format PLY : OpenMVS 2.3 plante en écrivant un OBJ qui n'a qu'une image
+    run(B + 'TextureMesh', W + '/scene_dense.mvs', '--mesh-file', W + '/plat.ply', '--export-type', 'ply', '--max-texture-size', '8192',
+        '-o', W + '/couleurs.mvs', '-w', W)
+    m = trimesh.load(W + '/couleurs.ply', process=False, force='mesh')
+    m.vertices = vers_glb(m.vertices, G)
+    etape('couleurs')
+    return m
+
+
+# ---- 6. Secours si OpenMVS échoue : la sculpture, avec une couleur par sommet ----
+def secours(cams, G):
+    S, vs, plein = G['S'], G['vs'], G['plein']; h = np.arange(plein.shape[2]) * vs + vs / 2
+    # une vidéo filmée d'en haut étire la forme vers le haut : relief arrondi, plafonné à 0,3 x la largeur
+    pied = nd.binary_fill_holes(plein[:, :, :max(1, int(0.08 * S / vs)) + 1].any(2)); lab, k = nd.label(pied)
+    if k > 1: pied = lab == (np.argmax(nd.sum(pied, lab, range(1, k + 1))) + 1)
+    y, x = np.where(pied); large = max(np.ptp(y), np.ptp(x)) * vs; bord = nd.distance_transform_edt(pied) * vs
+    plafond = nd.gaussian_filter(0.3 * large * np.sqrt(np.clip(bord / (0.15 * large), 0, 1)), 1.5) * pied
+    plein = plein & (h[None, None, :] < plafond[..., None]); plein[:, :, 0] |= pied
+    v, f, _, _ = measure.marching_cubes(nd.gaussian_filter(np.pad(plein.astype(np.float32), 2), 1.0), 0.5)
+    v = (v - 2) * vs; v[:, :2] -= G['half']
+    o = o3d.geometry.TriangleMesh(o3d.utility.Vector3dVector(v), o3d.utility.Vector3iVector(f[:, ::-1].copy())).simplify_quadric_decimation(60000)
+    o.remove_unreferenced_vertices(); o.compute_vertex_normals(); v, nv = np.asarray(o.vertices), np.asarray(o.vertex_normals)
+    M = np.array([G['e1'], G['e2'], G['haut']]); P, Nm = G['base'] + v @ M, nv @ M; som = np.zeros((len(P), 3)); poids = np.zeros(len(P))
+    for c in cams:
+        if 'mask' not in c: continue
+        u, w, z = projeter(P, c); d = c['C'] - P; d /= np.linalg.norm(d, axis=1)[:, None]; cs = (d * Nm).sum(1)
+        i = np.where((u >= 1) & (u < c['L'] - 1) & (w >= 1) & (w < c['H'] - 1) & (cs > 0.2) & (z > 0))[0]; i = i[c['mask'][w[i].astype(int), u[i].astype(int)]]
+        im = np.asarray(Image.open(W + '/images/' + c['name']).convert('RGB')); som[i] += im[w[i].astype(int), u[i].astype(int)] * cs[i, None] ** 4; poids[i] += cs[i] ** 4
+    coul = som / np.maximum(poids, 1e-9)[:, None]; vu = poids > 0
+    if (~vu).any() and vu.any(): coul[~vu] = coul[vu][cKDTree(v[vu]).query(v[~vu])[1]] * 0.9
+    l = np.clip(coul / 255, 0, 1); l = np.where(l <= 0.04045, l / 12.92, ((l + 0.055) / 1.055) ** 2.4)   # glTF attend des couleurs « linéaires »
+    return trimesh.Trimesh(vers_glb(P, G), np.asarray(o.triangles), vertex_colors=np.c_[l * 255, np.full(len(l), 255)].round().astype(np.uint8), process=False)
+
+
+# ---- 7. Ingrédients touchés du doigt sur une photo : le même endroit sur le modèle fini ----
+def reporter(t, cams):
+    """La photo touchée n'a pas de position : les repères qu'elle partage avec une autre photo disent où le doigt tombe sur celle-ci."""
+    d = pycolmap.Database.open(W + '/db.db'); I = {i.name: i for i in d.read_all_images()}; mieux = None
+    if t['img'] in I:
+        a = I[t['img']]; ka = d.read_keypoints(a.image_id)[:, :2]; c = d.read_camera(a.camera_id); p = np.array([t['x'] * c.width, t['y'] * c.height])
+        for c in cams:
+            b = I[c['name']].image_id; m = np.asarray(d.read_two_view_geometry(a.image_id, b).inlier_matches)
+            if len(m) < 12: continue
+            A, B = ka[m[:, 0]], d.read_keypoints(b)[m[:, 1], :2]; loin = np.linalg.norm(A - p, axis=1); pres = np.argsort(loin)[:12]
+            X = np.c_[A[pres] - p, np.ones(len(pres))]; M = np.linalg.lstsq(X, B[pres], rcond=None)[0]
+            note = loin[pres].mean() + 6 * np.linalg.norm(X @ M - B[pres], axis=1).mean()      # des repères proches du doigt, et d'accord entre eux
+            if mieux is None or note < mieux[0]: mieux = note, c, dict(t, x=M[2, 0] / c['L'], y=M[2, 1] / c['H'])
+    d.close(); return mieux[1:] if mieux else (None, t)
+
+
+def retrouver(touches, cams, G, bas):
+    """Chaque doigt posé sur une photo devient un point sur le modèle."""
+    m = trimesh.load(sortie, force='mesh', process=False); scene = o3d.t.geometry.RaycastingScene(); trouves = []
+    scene.add_triangles(o3d.core.Tensor(np.asarray(m.vertices, np.float32)), o3d.core.Tensor(np.asarray(m.faces, np.uint32)))
+    for t in touches:
+        t['img'] = os.path.splitext(t['img'])[0] + '.jpg'; c = next((c for c in cams if c['name'] == t['img']), None)
+        if c is None: c, t = reporter(t, cams)
+        if c is None: print('photo sans position :', t['img'], flush=True); continue
+        x, y = np.ravel(c['camera'].cam_from_img(np.array([t['x'] * c['L'], t['y'] * c['H']])))[:2]
+        o, p = vers_glb(np.array([c['C'], c['C'] + c['R'].T @ [x, y, 1]]), G, G['ref']) - [0, bas, 0]
+        d = p - o; d /= np.linalg.norm(d); loin = scene.cast_rays(o3d.core.Tensor(np.r_[o, d][None].astype(np.float32)))['t_hit'].item(); ici = o + d * loin
+        if not np.isfinite(loin):      # le doigt a touché juste à côté du modèle : l'endroit le plus proche, à moins de 2 cm
+            v = m.vertices - o; ecart = np.linalg.norm(v - (v @ d)[:, None] * d, axis=1); ici = m.vertices[ecart.argmin()]
+            if ecart.min() > 0.02: print('à côté du plat :', t['nom'], flush=True); continue
+        trouves.append(dict(nom=t['nom'], pos=[round(float(v), 4) for v in ici]))
+    json.dump(trouves, open(W + '/ingredients.json', 'w'), ensure_ascii=False)
+    print(len(trouves), 'ingrédients replacés sur', len(touches), flush=True)
+
+
+def finir(script, *a):
+    """Lance une finition dans ce même programme, pour ne pas recharger les bibliothèques à chaque fois."""
+    av = sys.argv; sys.argv = [script, *a]
+    try: runpy.run_path(os.path.join(ICI, script), run_name='__main__')
+    finally: sys.argv = av
+
+
+shutil.rmtree(W, ignore_errors=True); os.makedirs(W + '/images')
+L = choisir_photos(); etape(f'{len(L)} photos choisies')
+rec = positions(L, N['points'], 0, N['paires'])
+if rec is None or rec.num_reg_images() < 0.7 * len(L):   # photos difficiles : on cherche plus finement
+    r2 = positions(L, 8000, -1, 40)
+    if r2 is not None and (rec is None or r2.num_reg_images() > rec.num_reg_images()): rec = r2
+if rec is None: sys.exit('photos impossibles à relier entre elles')
+os.makedirs(W + '/modele'); rec.write(W + '/modele'); cams = cameras(rec)
+detourer(cams, N['masques']); etape('détourage')
+G = sculpter(cams, np.array([p.xyz for p in rec.points3D.values()])); etape('silhouette')
+m = None
+if os.environ.get('OPENMVS_BIN'):
+    try: m = openmvs(cams, G)
+    except Exception as e: print('OpenMVS a échoué, on garde la sculpture :', e, flush=True)
+m = m or secours(cams, G); bas = BAS * np.ptp(m.vertices[:, 1]); m.export(sortie)
+for script, a in (('base.py', [sortie, sortie, str(BAS)]), ('rebake.py', [sortie, sortie])):   # dessous net et plat, texture propre
+    try: finir(script, *a)
+    except Exception as e: print(script, 'ignoré :', e, flush=True)
+    etape(script)
+finir('fixmat.py', sortie)
+if os.environ.get('TOUCHES'):
+    try: retrouver(json.loads(subprocess.check_output(shlex.split(os.environ['TOUCHES']))), cams, G, bas)
+    except Exception as e: print('ingrédients ignorés :', e, flush=True)
+    etape('ingrédients')
+try: finir('usdz.py', sortie, sortie[:-4] + '.usdz')   # fichier spécial iPhone
 except Exception as e: print('usdz ignoré :', e, flush=True)
-print('ok', out_glb, flush=True)
+etape('fichiers')
+print('ok', sortie, flush=True)

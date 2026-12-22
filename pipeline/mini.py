@@ -1,14 +1,15 @@
 """Petite version d'un plat, pour qu'il tourne en direct sur la carte : même allure à cette taille,
-une douzaine de fois plus légère. On réduit le maillage, on le redéplie (xatlas) et on recopie les
+une douzaine de fois plus légère. On réduit le maillage, on le redéplie (deplier.py) et on recopie les
 couleurs du modèle d'origine point par point. Le modèle complet n'est pas touché.
 Usage : mini.py entree.glb sortie.glb [triangles] [taille_texture]   (VUES=fichier.json pour noter ses mesures)"""
 import json, os, sys
 import numpy as np
-import open3d as o3d, trimesh, xatlas
-from PIL import Image, ImageDraw
+import open3d as o3d, trimesh
+from PIL import Image
 from scipy import ndimage
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from brillance import texture_gltf
+from deplier import deplier
 
 src, dst = sys.argv[1], sys.argv[2]
 N = int(sys.argv[3]) if len(sys.argv) > 3 else 30000
@@ -29,15 +30,9 @@ o = o3d.geometry.TriangleMesh(o3d.utility.Vector3dVector(V), o3d.utility.Vector3
 if len(Fw) > N: o = o.simplify_quadric_decimation(N)
 o.remove_unreferenced_vertices(); Vs, Fs = np.asarray(o.vertices), np.asarray(o.triangles)
 
-opts = xatlas.PackOptions(); opts.resolution = S; opts.padding = 3; opts.bilinear = True
-atlas = xatlas.Atlas(); atlas.add_mesh(Vs.astype(np.float32), Fs.astype(np.uint32)); atlas.generate(pack_options=opts)
-vmap, Fn, uv = atlas[0]; Vn = Vs[vmap]
-
-# quel triangle couvre chaque pixel
-pix = uv[Fn] * [S, S]; pix[..., 1] = S - pix[..., 1]
-ids = Image.new('I', (S, S), 0); d = ImageDraw.Draw(ids)
-for i, t in enumerate(pix): d.polygon([tuple(p) for p in t], fill=i + 1)
-ids = np.asarray(ids).astype(np.int64) - 1; ys, xs = np.nonzero(ids >= 0); f = ids[ys, xs]
+# où va chaque triangle dans la petite texture, et lequel couvre chaque pixel
+vmap, Fn, place, ids = deplier(Vs, Fs, S); Vn = Vs[vmap]; pix = place[Fn]; uv = np.c_[place[:, 0] / S, 1 - place[:, 1] / S]
+ys, xs = np.nonzero(ids >= 0); f = ids[ys, xs]
 a, b, c = pix[f, 0], pix[f, 1], pix[f, 2]; v0, v1 = b - a, c - a
 den = v0[:, 0] * v1[:, 1] - v1[:, 0] * v0[:, 1]; den[np.abs(den) < 1e-12] = 1e-12
 

@@ -1,0 +1,11 @@
+# Versions fixées : un changement de version ne doit jamais changer le rendu d'un plat sans qu'on l'ait vérifié.
+pycolmap==4.2.1
+onnxruntime==1.32.0
+open3d-cpu==0.19.0
+numpy
+scipy
+scikit-image
+pillow
+trimesh
+xatlas
+usd-core
