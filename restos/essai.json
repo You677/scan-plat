@@ -10,7 +10,8 @@
   "accent": "#ffed00",
   "police_titre": "Figtree",
   "police_texte": "Figtree",
-  "fond_image": ""
+  "fond_image": "",
+  "style_noms": "street"
  },
  "categories": [
   {
@@ -50,11 +51,21 @@
    "listes": [
     {
      "titre": "Accompagnement",
-     "items": ["Pois chiches", "Raisins secs", "Oignons confits", "Légumes grillés"]
+     "items": [
+      "Pois chiches",
+      "Raisins secs",
+      "Oignons confits",
+      "Légumes grillés"
+     ]
     },
     {
      "titre": "Nos sauces",
-     "items": ["Harissa maison", "Sauce tomate", "Sauce citron", "Sauce yaourt"]
+     "items": [
+      "Harissa maison",
+      "Sauce tomate",
+      "Sauce citron",
+      "Sauce yaourt"
+     ]
     }
    ],
    "mention": "*Tout supplément sauce +1€   *Tout accompagnement +2€"

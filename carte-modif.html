@@ -5,7 +5,8 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Ma carte</title>
 <script src="lib/qrcode.js"></script>
-<link rel="stylesheet" href="lib/fonts/fonts.css?v=6">
+<script src="lib/lettrage.js?v=2"></script>
+<link rel="stylesheet" href="lib/fonts/fonts.css?v=7">
 <link rel="stylesheet" href="lib/admin.css?v=5">
 <style>
   .reprise{background:var(--surface);border-radius:12px;padding:18px 18px 16px;margin:18px 0 0}
@@ -22,6 +23,13 @@
   .couleurs{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px}
   .couleurs label{display:flex;align-items:center;gap:10px;margin:0;color:var(--texte);background:var(--surface);border-radius:10px;padding:6px 10px;min-height:48px}
   .couleurs input{width:36px;height:32px;padding:0;border:0;background:none;flex:none}
+  /* chaque choix est écrit dans son style, sur le fond et avec les couleurs de la carte */
+  .styles{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:14px 10px}
+  .styles label{margin:0;color:var(--texte);font-size:15px;line-height:1.3;cursor:pointer}
+  .styles input{position:absolute;opacity:0;width:1px;height:1px}
+  .styles .essai{display:grid;place-items:center;height:92px;margin-bottom:7px;border-radius:10px;overflow:hidden;font:var(--g-nom) calc(25px*var(--k-nom))/1.1 var(--noms);letter-spacing:var(--e-nom);text-transform:var(--casse-nom);box-shadow:inset 0 0 0 1px var(--ligne)}
+  .styles input:checked+.essai{box-shadow:0 0 0 2px var(--fond),0 0 0 4px var(--accent)}
+  .styles input:focus-visible+.essai{outline:2px solid var(--texte);outline-offset:6px}
   .image{display:flex;align-items:center;gap:12px;min-height:56px}
   .image img{width:64px;height:48px;object-fit:contain;background:var(--surface);border-radius:8px}
   .image .bouton{position:relative;overflow:hidden}.image input[type=file],.ajout input[type=file]{position:absolute;inset:0;opacity:0;cursor:pointer;padding:0}
@@ -99,6 +107,10 @@
 <label>Couleurs</label>
 <div class="couleurs" id="couleurs"></div>
 
+<h2 id="standing">Le plat en 3D</h2>
+<p class="sous">Choisis l’écriture des noms d’ingrédients et des flèches selon ton restaurant. Ta carte garde sa police.</p>
+<div class="styles" id="styles" role="radiogroup" aria-labelledby="standing"></div>
+
 <h2>Rubriques et plats</h2>
 <div id="rubs"></div>
 <button id="addRub" type="button" style="margin-top:12px">Ajouter une rubrique</button>
@@ -163,7 +175,17 @@ function dessinerStyle(){
   sel.value=origine&&!t.sans_cadre?'origine':t.cadres||(t.style==='ardoise'?'pinceau':'fin'); $('police').value=t.police_titre||'Figtree';
   $('fondType').value=t.fond_image?'image':t.style==='ardoise'?'ardoise':'uni'; $('fondImg').classList.toggle('hide',$('fondType').value!=='image');
   choix($('fondImg'),t.fond_image,1300,(s)=>{ t.fond_image=s; dessinerStyle(); },()=>{ t.fond_image=''; dessinerStyle(); });
-  $('couleurs').replaceChildren(...COUL.map(([k,lib])=>el('label',{},el('input',{type:'color',value:t[k]||t.texte||'#ffffff',oninput(){ t[k]=this.value; touche(); }}),lib)));
+  $('couleurs').replaceChildren(...COUL.map(([k,lib])=>el('label',{},el('input',{type:'color',value:t[k]||t.texte||'#ffffff',oninput(){ t[k]=this.value; touche(); dessinerNoms(); }}),lib)));
+  dessinerNoms();
+}
+function dessinerNoms(){
+  const t=resto.theme, choisi=Lettrage.STYLES[t.style_noms]?t.style_noms:Lettrage.DEFAUT;
+  $('styles').replaceChildren(...Object.entries(Lettrage.STYLES).map(([id,s])=>{
+    const essai=el('span',{class:'essai'}), i=el('input',{type:'radio',name:'style_noms',value:id,checked:id===choisi,onchange(){ t.style_noms=id; touche(); }});
+    const papier=t.fond||'#15161a', accent=t.accent||'#ffed00'; Lettrage.habiller(essai,id,{papier,accent}); Lettrage.ecrire(essai,'Poulet',id);
+    essai.style.color=Lettrage.or(id,{papier,accent})||t.texte||'#ffffff'; essai.style.background=t.fond_image?`${papier} url("${encodeURI(vue(t.fond_image))}") 50%/cover`:t.style==='ardoise'?`${papier} url(lib/ardoise/ardoise.webp) 50%/300px`:papier;
+    return el('label',{},i,essai,s.nom);
+  }));
 }
 function bouge(L,i,d){ const j=i+d; if(j<0||j>=L.length) return; [L[i],L[j]]=[L[j],L[i]]; touche(); dessiner(); }
 function dessiner(){
@@ -209,7 +231,7 @@ $('addRub').onclick=()=>{ const c={nom:'',plats:[{nom:'',prix:''}]}; resto.categ
 $('nom').oninput=()=>{ resto.nom=$('nom').value; touche(); }; $('infos').oninput=()=>{ resto.infos=$('infos').value; touche(); };
 $('cadres').onchange=()=>{ const v=$('cadres').value, t=resto.theme; if(v==='origine') delete t.sans_cadre; else { t.cadres=v; if(resto.categories.some((c)=>c.cadre)) t.sans_cadre=true; } touche(); };
 $('police').onchange=()=>{ resto.theme.police_titre=resto.theme.police_texte=$('police').value; touche(); };
-$('fondType').onchange=()=>{ const v=$('fondType').value, t=resto.theme; t.style=v==='ardoise'?'ardoise':''; if(v!=='image') t.fond_image=''; $('fondImg').classList.toggle('hide',v!=='image'); touche(); };
+$('fondType').onchange=()=>{ const v=$('fondType').value, t=resto.theme; t.style=v==='ardoise'?'ardoise':''; if(v!=='image') t.fond_image=''; $('fondImg').classList.toggle('hide',v!=='image'); touche(); dessinerNoms(); };
 
 // ---- Import du PDF ----
 const simple=(s)=>(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
@@ -217,7 +239,7 @@ const proche=(a,b)=>{ const A=new Set(simple(a).split(' ').filter((x)=>x.length>
 async function importer(fichier){
   const E=$('etat'), fil=el('i'), txt=el('span',{},'J’ouvre le PDF…'); E.replaceChildren(txt,el('div',{class:'fil'},fil)); $('pdfBtn').textContent='Lecture en cours…'; let pas=0;
   try{
-    const M=await import('./lib/importe-pdf.js?v=5');
+    const M=await import('./lib/importe-pdf.js?v=6');
     const o=await M.lireCarte(new Uint8Array(await fichier.arrayBuffer()),(t)=>{ txt.textContent=t; pas+=(94-pas)*.12; fil.style.width=pas+'%'; }); fil.style.width='100%';
     // les images prennent leur adresse définitive ; elles partent sur le site à l'enregistrement
     const dossier=`restos/${R}/${Date.now().toString(36)}/`; o.fichiers.forEach((b,n)=>neufs.set(dossier+n,{blob:b,url:URL.createObjectURL(b)}));

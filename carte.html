@@ -8,12 +8,12 @@
 <link rel="preload" href="lib/ardoise/ardoise.webp" as="image" type="image/webp">
 <link rel="preload" href="lib/fonts/figtree-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="lib/fonts/figtree-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="lib/fonts/fonts.css?v=6">
+<link rel="stylesheet" href="lib/fonts/fonts.css?v=7">
 <script>self.ModelViewerElement={meshoptDecoderLocation:'data:text/javascript,'}</script>
 <script type="module" src="lib/model-viewer.min.js"></script>
 <script src="lib/pinceau.js?v=6"></script>
-<script src="lib/lettrage.js?v=1"></script>
-<script src="lib/ingredients.js?v=12"></script>
+<script src="lib/lettrage.js?v=2"></script>
+<script src="lib/ingredients.js?v=13"></script>
 <script src="lib/plat-vivant.js?v=6"></script>
 <style>
   /* Couleurs et polices : restos/<id>.json (thème du restaurant).
@@ -77,7 +77,7 @@
   .cadre-pdf.trace{-webkit-mask-image:conic-gradient(from -58deg,#000 var(--tour),transparent calc(var(--tour) + 7deg));mask-image:conic-gradient(from -58deg,#000 var(--tour),transparent calc(var(--tour) + 7deg));animation:tour 1.25s cubic-bezier(.45,.05,.3,1) .1s forwards}
   @property --tour{syntax:"<angle>";inherits:false;initial-value:0deg}
   @keyframes tour{to{--tour:360deg}}
-  .cadre.fin{border:1px solid color-mix(in srgb,var(--texte) 45%,transparent);border-top:0}
+  .cadre.fin .pinceau{fill:none;stroke:color-mix(in srgb,var(--texte) 45%,transparent)}
   .cadre.nu{padding:0}.cadre.nu h2{margin-left:0}
   .centre .cadre h2{justify-content:center;margin-left:0}
   .pinceau{position:absolute;left:0;top:0;width:100%;height:100%;overflow:visible;pointer-events:none}
@@ -163,7 +163,7 @@
   .ingr[aria-pressed="false"]{color:var(--doux);background-size:0 6px}
   .fermer{width:44px;height:44px;border-radius:50%;background:rgba(0,0,0,.5);color:#fff;display:grid;place-items:center}
   .bas-fiche{padding:12px 24px calc(env(safe-area-inset-bottom) + 14px)}
-  .bas-fiche .ligne .nom{font:var(--g-nom,700) calc(20px*var(--k-nom,1.05))/1.15 var(--noms,var(--titre));letter-spacing:var(--e-nom,.12em);text-transform:uppercase}
+  .bas-fiche .ligne .nom{font:var(--g-nom,700) calc(20px*var(--k-nom,1.05))/1.15 var(--noms,var(--titre));letter-spacing:var(--e-nom,.12em);text-transform:var(--casse-nom,uppercase)}
   .bas-fiche .prix{font-size:20px}
   .bas-fiche .desc{margin:8px 0 18px;font-size:16px;line-height:1.4;max-width:none;padding:0}
   .table{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;min-height:54px;border-radius:5px;background:var(--accent);color:var(--sur-accent);font-weight:700;font-size:17px}
@@ -245,7 +245,7 @@ function theme(t={}){
   if(t.centre) document.body.classList.add('centre'); if(t.prix_dessous) document.body.classList.add('dessous'); document.body.classList.toggle('clair',clair);
   if(t.fond_image){ r.setProperty('--photo',`url("${encodeURI(t.fond_image)}")`); document.body.classList.add('st-photo'); }
   else if(t.style==='ardoise') document.body.classList.add('st-ardoise');
-  Lettrage.regler({police:t.police_noms,effet:t.effet_noms,papier:t.fond,accent:t.accent});
+  Lettrage.regler({style:t.style_noms,papier:t.fond,accent:t.accent,encre:t.texte});
   document.querySelector('meta[name=theme-color]').content=t.fond||'#121316';
 }
 // « Plat (2 broches) » : ce qui est entre parenthèses s’écrit en petit, comme sur la carte imprimée.
@@ -260,7 +260,7 @@ function rubrique(c,ci,plats,premiere){
   const t=resto.theme||{}, genre=c.cadre&&c.cadre.src&&!t.sans_cadre?'pdf':t.cadres||(t.style==='ardoise'?'pinceau':'fin');   // d'origine, au pinceau, fin ou aucun
   const cadre=el('div','cadre'+(genre==='fin'?' fin':genre==='aucun'?' nu':'')); cadre.dataset.genre=genre;
   if(genre==='pdf'){ const d=el('div','cadre-pdf'), k=c.cadre; d.style.cssText=`--coin:${k.coin/k.ech}px;--coupe:${k.coin}${k.uni?' fill':''};--src:url("${encodeURI(k.src)}");visibility:hidden`; d.dataset.haut=k.haut; cadre.append(d); }
-  else if(genre==='pinceau'){ const svg=document.createElementNS('http://www.w3.org/2000/svg','svg'); svg.setAttribute('class','pinceau'); svg.setAttribute('aria-hidden','true'); cadre.append(svg); }
+  else if(genre==='pinceau'||genre==='fin'){ const svg=document.createElementNS('http://www.w3.org/2000/svg','svg'); svg.setAttribute('class','pinceau'); svg.setAttribute('aria-hidden','true'); cadre.append(svg); }
   const h2=el('h2'); h2.id='h-'+ci; h2.append(el('span','',c.nom)); if(c.nom_petit) h2.append(' ',el('small','',c.nom_petit)); cadre.append(h2);
   const ul=el('ul'), T=c.tailles||[], prix=(x)=>{ const V=String(x||'').split(/\s+\/\s+/); if(T.length<2||V.length!==T.length) return el('span','prix',x); const p=el('span','prix cols'); V.forEach((v)=>p.append(el('span','',v))); return p; };
   if(T.length>1){ const d=el('div','tailles'); T.forEach((x)=>d.append(el('span','',x))); cadre.append(d); cadre.style.setProperty('--col',Math.max(...(c.plats||[]).flatMap((e)=>String(e.prix||'').split(/\s+\/\s+/).map((v)=>v.length*8)),...T.map((x)=>x.length*6.4))+9+'px'); }
@@ -330,6 +330,7 @@ function peindre(sec,ci){
     if(pdf){ const f=parseFloat(getComputedStyle(h2).fontSize); pdf.style.top=(h2.offsetTop+f*(.86+ +pdf.dataset.haut)-2)+'px'; pdf.style.visibility=''; pdf.classList.toggle('trace',!!anim&&!calme); return; }
     if(!svg) return;
     const fin=h2.lastElementChild.getBoundingClientRect().right-cadre.getBoundingClientRect().left, fs=parseFloat(getComputedStyle(h2).fontSize);
+    if(genre==='fin'){ const y=Math.round(h2.offsetTop+fs*.5)+.5; svg.innerHTML=`<path d="M${fin+12} ${y}H${w-.5}V${h-.5}H.5V${Math.round(h2.offsetTop+fs*1.35)}"/>`; return; }
     Pinceau.encadrer(svg,{x0:1.5,x1:w-1.5,y0:h2.offsetTop+fs*.57,y1:h-1.5,depart:Math.min(w-30,Math.max(w*.41,fin+14))},{graine:ci+3,peindre:anim});
   };
   new IntersectionObserver((e,io)=>{ if(!e.some((x)=>x.isIntersecting)) return; io.disconnect(); vu=true; tracer(true); },{threshold:0,rootMargin:'0px 0px -12% 0px'}).observe(cadre);
