@@ -1,6 +1,7 @@
 """Où finit le plat ? La surface d'OpenMVS montre le plat et la table autour, reliés par des bouche-trous : de grands triangles tendus entre le bord
 de l'assiette et la table, là où les photos n'ont rien montré. On cherche donc le bord directement sur les photos : c'est la courbe fermée, en trois
-dimensions, qui tombe sur un contour net dans toutes les photos à la fois. Elle est juste au millimètre, même pour une assiette blanche sur une nappe blanche.
+dimensions, qui tombe sur un contour net dans toutes les photos à la fois. Elle est juste au millimètre ; à quelques millimètres près si rien ne ressort sur
+les photos, comme une assiette blanche sur une nappe blanche.
 Repère et vues : comme dans assiette.py (y vers le haut, en mètres, la table à y = 0)."""
 from concurrent.futures import ThreadPoolExecutor
 from heapq import heapify, heappop, heappush
@@ -20,6 +21,7 @@ from assiette import aire, aretes_libres, dessus, lisser, morceaux, normales, pr
 POINTS = 180        # points de la courbe
 CASE = 0.001        # une case de la carte vue d'en haut (mètres)
 COUPE = 0.0025      # le scan s'arrête à cette distance du bord : plus près, il s'arrondit vers la table (mètres)
+CLAIR = 0.5         # à partir de cette note, le bord se voit clairement sur les photos
 COUT = 50           # ce que coûte un écart d’un mètre d’un point au suivant : plus il est fort, plus la courbe est régulière
 # recherche de plus en plus fine : réduction des photos, flou (pixels), décalages et hauteurs essayés autour de la courbe (mètres), et ce que coûte un mètre
 # d'écart avec la hauteur moyenne du bord : là où les photos ne disent rien, le bord reste à niveau (au début, on ne connaît pas encore cette hauteur)
@@ -212,7 +214,7 @@ def chercher(V, F, vues, bien, S):
             simples = [x for x in differents(simples, lambda x: tracer(x[0]))[:2] if x[2] > simples[0][2] - 0.2]
         # la suite part de la meilleure courbe, de la forme simple, et de la même courbe sans ses bosses
         if etape < 2: L = differents([L[0], (tracer(simples[0][0]), np.full(POINTS, simples[0][1])), raboter(*L[0][:2]), *L[1:]], lambda x: np.c_[x[0], x[1]])[:3 - etape]; L = [(*x[:2], 0) for x in L]
-    return assembler(L[0], simples[0])
+    return assembler(L[0], simples[0], lambda P: lire(Z, o, P))
 
 
 def differents(L, points):
@@ -224,12 +226,15 @@ def differents(L, points):
     return [x for _, x in gardes]
 
 
-def assembler(libre, simple):
+def assembler(libre, simple, hauteur):
     """Presque toutes les assiettes ont une forme simple, mais jamais tout à fait. Si les photos sont claires, on part de la forme simple et on suit la courbe
-    libre là où elle s'en écarte vraiment ; si elles ne le sont pas (une assiette blanche sur une nappe blanche), on garde la forme simple.
+    libre là où elle s'en écarte vraiment ; si elles ne le sont pas (une assiette blanche sur une nappe blanche), on garde la forme simple, à la hauteur
+    du relief juste à l'intérieur. hauteur : celle du relief, à une place (x, z).
     Un plat d'une autre forme (une tasse et son anse) garde la courbe libre."""
     C, y, note = libre; q, h, autre = simple; S = tracer(q); n = vers_dehors(S); print(f'courbe libre {note:.2f}, forme simple {autre:.2f}', flush=True)
-    if note < 0.5: return S, np.full(POINTS, h), autre
+    if note < CLAIR:
+        r = hauteur(S - 0.005 * n)
+        return S, np.full(POINTS, max(h, np.nanmedian(r)) if np.isfinite(r).mean() > 0.3 else h), autre
     if autre < note - 0.15: return libre
     c, u = serrer(C, y, 10); k = cKDTree(c).query(S)[1]; e = np.c_[((c[k] - S) * n).sum(1), u[k] - h]; e = lisser(nd.median_filter(e, (9, 1), mode='wrap'), 3, 8); return S + n * e[:, :1], h + e[:, 1], note
 
@@ -257,22 +262,28 @@ def vers_dedans(V, C, y):
     c, h = serrer(C, y, 10); dans, case, _ = masque(C); loin, k = cKDTree(c).query(V[:, [0, 2]]); return np.where(dans[case(V[:, [0, 2]])], loin, -loin), V[:, 1] - h[k], k // 10
 
 
-def ebarber(V, F, C, y):
+def marges(note):
+    """Où couper le scan : à quelle distance à l'intérieur du bord, et à partir de quelle hauteur au-dessus de lui on garde ce qui le dépasse, comme une
+    frite. Si le bord n'est pas clair sur les photos, le relief ne l'est pas non plus tout autour : on en retire davantage, et `completer` le refait lisse."""
+    return (COUPE, 0.003) if note > CLAIR else (0.008, 0.01)
+
+
+def ebarber(V, F, C, y, coupe, depasse):
     """Le scan allégé a de petites pointes le long de la coupe : on les retire."""
-    loin, haut, _ = vers_dedans(V, C, y); return F[~((loin[F] < COUPE - 0.0005) & (haut[F] < 0.003)).any(1)]
+    loin, haut, _ = vers_dedans(V, C, y); return F[~((loin[F] < coupe - 0.0005) & (haut[F] < depasse)).any(1)]
 
 
-def garder(V, F, bien, C, y, net=True):
+def garder(V, F, bien, C, y, coupe, depasse):
     """Les faces du plat, et s'il faut lui faire une paroi. Une tasse ou un burger sans assiette descendent jusqu'à la table et les photos l'ont vu : on garde
-    leurs côtés. Sinon on coupe juste à l'intérieur du bord, et on retire les bouche-trous qui descendent jusqu'à la table : `completer` fera mieux.
-    net : le bord est clair sur les photos ; sinon, ce qui le dépasse de peu peut être l'assiette elle-même."""
+    leurs côtés. Sinon on coupe juste à l'intérieur du bord (voir `marges`), et on retire les bouche-trous qui descendent jusqu'à la table : `completer`
+    fera mieux."""
     T = V[F]; m = T.mean(1); n = normales(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0])[:, 1]; dans, case, _ = masque(C); loin, haut, k = vers_dedans(V, C, y); loin, haut, k = loin[F].min(1), haut[F].mean(1), k[F[:, 0]]
     cote = bien & (np.abs(n) < 0.5) & (np.abs(loin) < 0.015) & (m[:, 1] > 0.2 * y[k]) & (m[:, 1] < 0.6 * y[k]); vus = np.bincount(k[cote] * 60 // len(C), minlength=60) >= 3
     print(f'côtés du plat vus sur {vus.mean() * 100:.0f} % du tour', flush=True); table = m[:, 1] < 0.0035
     if vus.mean() > 0.75:      # autour, une anse se garde, mais pas la table qui remonte au pied du plat
         autour = (loin < -0.0025) & ~table; q = morceaux(F[autour], len(V)); monte = np.zeros(q.max() + 1); np.maximum.at(monte, q[F[autour][:, 0]], m[autour][:, 1]); autour[autour] = monte[q[F[autour][:, 0]]] < max(0.02, np.median(y) + 0.003)
         garde = np.nonzero((loin > -0.06) & ~table & ~autour)[0]; return garde[sans_dents(F[garde])], False
-    ici = loin > COUPE; dehors = bien & (haut > (0.003 if net else 0.008)) & ~ici; vues = np.zeros(dans.shape, bool); vues[case(m[dehors | ici][:, [0, 2]])] = True; vues = nd.binary_closing(vues)      # dehors : ce qui dépasse du bord, comme une frite,
+    ici = loin > coupe; dehors = bien & (haut > depasse) & ~ici; vues = np.zeros(dans.shape, bool); vues[case(m[dehors | ici][:, [0, 2]])] = True; vues = nd.binary_closing(vues)      # dehors : ce qui dépasse du bord, comme une frite,
     ici |= dehors & nd.binary_dilation(nd.binary_erosion(vues, iterations=2), iterations=3)[case(m[:, [0, 2]])]      # mais pas les éclats
     faux = ici & ~bien & (haut < 0); q = morceaux(F[faux], len(V)); bas = np.zeros(q.max() + 1, bool); bas[q[F[ici & table]]] = True
     faux[faux] = bas[q[F[faux][:, 0]]]; ici &= ~table & ~(faux & (m[:, 1] < 0.6 * y[k])); garde = np.nonzero(ici)[0]

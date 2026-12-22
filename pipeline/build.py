@@ -287,12 +287,13 @@ def detacher(m, cams, G):
     r = bord.chercher(V, F, photos(cams, G), bien, taille_cm / 100)
     if r is None: return None, None
     C, y, note = r; k = taille_cm / 100 / bord.longueur(C); o = (C.min(0) + C.max(0)) / 2 * k; C, y = C * k - o, y * k; G['ref'] = k * G['ref'][0], np.array([o[0], 0, o[1]]); V = vers_glb(m.vertices, G)
-    print(f'bord du plat : à {np.median(y) * 100:.1f} cm de la table, netteté {note:.2f}', flush=True); garde, faire = bord.garder(V, F, bien, C, y, note > 0.5)
+    print(f'bord du plat : à {np.median(y) * 100:.1f} cm de la table, netteté {note:.2f}', flush=True)
+    marges = bord.marges(note); garde, faire = bord.garder(V, F, bien, C, y, *marges)
     # allégé avant les couleurs, puis complété jusqu'au bord exact
     s = o3d.geometry.TriangleMesh(o3d.utility.Vector3dVector(V), o3d.utility.Vector3iVector(F[garde])); s.remove_unreferenced_vertices()
     if len(garde) > N['faces']: s = s.simplify_quadric_decimation(N['faces'], boundary_weight=3.0)
     V, F, tour = np.asarray(s.vertices), np.asarray(s.triangles), None
-    if faire: F = bord.ebarber(V, F, C, y); C = C - LEVRE * vers_dehors(C); V, F, tour = bord.completer(V, F, C, y)
+    if faire: F = bord.ebarber(V, F, C, y, *marges); C = C - LEVRE * vers_dehors(C); V, F, tour = bord.completer(V, F, C, y)
     n = len(F); F = bord.boucher(V, F, tour); m = V[F[n:]].mean(1)      # les fentes refermées tout près du bord : une photo y montrerait le dehors de l'assiette
     return trimesh.Trimesh(V, F, process=False), dict(C=C, y=y, faire=faire, fentes=m[np.abs(bord.vers_dedans(m, C, y)[0]) < 0.012] if faire and len(m) else np.zeros((0, 3)))
 
