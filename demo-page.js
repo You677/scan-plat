@@ -202,7 +202,7 @@ const garnir = () => { const n = nomResto(); if (scene) scene.nom(n || 'Nom du r
 const veiller = () => { if (scene) scene.dormir(occupee || !!document.querySelector('dialog[open]')); };
 async function animer() {
   if (lancee) return; lancee = true;
-  try { const { creer } = await import('./lib/braise.js?v=3'); scene = creer($('toile'), { prise: $('prise'), champ: $('nom'), entree: $('scene'), vue: $('vue'), large: LARGE }); }
+  try { const { creer } = await import('./lib/braise.js?v=4'); scene = creer($('toile'), { prise: $('prise'), champ: $('nom'), entree: $('scene'), vue: $('vue'), large: LARGE }); }
   catch (e) { console.error(e); $('scene').classList.add('sans'); $('toile').replaceChildren(el('img', { src: 'lib/braise.webp', alt: '' })); return garnir(); }
   garnir(); veiller(); new ResizeObserver(() => scene.mesurer()).observe(document.querySelector('.travail')); for (const d of document.querySelectorAll('dialog')) new MutationObserver(veiller).observe(d, { attributes: true, attributeFilter: ['open'] });
   platEnScene(D.plat && D.plat.etat === 'pret' ? D.plat.id : EXEMPLE);
