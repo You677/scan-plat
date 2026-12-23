@@ -32,7 +32,9 @@ $('pdf').onchange = async () => {
   } finally { montre('filCarte', false); }
 };
 $('sansPdf').onclick = () => {
-  Object.assign(D, { carte: { nom: '', theme: {}, categories: [{ nom: 'À la carte', plats: [] }] }, fichiers: new Map(), sansPdf: true, choix: null, sur: false }); ambiance(); modifie(); $('nom').value ? $('pNom').focus() : $('nom').focus();
+  Object.assign(D, { carte: { nom: '', theme: {}, categories: [{ nom: 'À la carte', plats: [] }] }, fichiers: new Map(), sansPdf: true, choix: null, sur: false }); ambiance(); modifie();
+  if (!$('nom').value) return $('nom').focus();
+  $('pStyle').focus({ preventScroll: true }); $('pStyle').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' });      // ses ambiances d'abord : le clavier du plat les cacherait
 };
 $('autrePdf').onclick = $('ajouterPdf').onclick = () => { D.carte = null; dessiner(); graver(); };
 

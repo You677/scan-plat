@@ -24,7 +24,7 @@ html{background:var(--fond);scrollbar-color:var(--doux) transparent}body{max-wid
 /* au téléphone, le nom du resto reste en vue au-dessus des ambiances et change sous le doigt : lib/braise.js y montre le mur */
 .fenetre{position:sticky;top:0;z-index:1;height:min(210px,27svh);margin:0 -20px;background:color-mix(in srgb,var(--fond) 99.6%,transparent)}/* pas tout à fait opaque : sinon Chrome ne dessine plus le haut du mur */.fenetre::after{content:"";position:absolute;left:0;right:0;top:100%;height:14px;background:linear-gradient(var(--fond),transparent);pointer-events:none}.sans~.travail .fenetre{display:none}
 .travail::after{content:"";display:block;height:calc(env(safe-area-inset-bottom) + 120px);background:var(--fond)}
-.part>h2{margin:0 0 14px;font:700 26px/1.15 "Figtree";letter-spacing:-.015em;color:var(--texte)}
+.part:focus{outline:0}.part>h2{margin:0 0 14px;font:700 26px/1.15 "Figtree";letter-spacing:-.015em;color:var(--texte)}
 .sous,.consigne{color:var(--doux);font-size:16px;line-height:1.45;max-width:42ch}.consigne{margin:18px 0}
 .part label:not(.tourner label,.styles label,.mesure label){margin:16px 0 6px;font-size:15px}
 
