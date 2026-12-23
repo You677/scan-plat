@@ -57,6 +57,11 @@ jobs:
       - name: Calcul
         run: |
           mkdir -p "essais/resultats/${{ matrix.scene }}"
+          if [ "${{ matrix.scene }}" = film ]; then      # la première surface est ratée exprès : la seconde tentative doit donner le plat
+            mkdir -p /tmp/casse/bin; ln -s /opt/plat3d/lib /tmp/casse/lib; ln -s /opt/plat3d/bin/* /tmp/casse/bin/; rm /tmp/casse/bin/ReconstructMesh
+            printf '#!/bin/bash\n[ -e /tmp/casse/fait ] || { touch /tmp/casse/fait; echo "panne voulue"; exit 1; }\nexec /opt/plat3d/bin/ReconstructMesh "$@"\n' > /tmp/casse/bin/ReconstructMesh; chmod +x /tmp/casse/bin/ReconstructMesh
+            export OPENMVS_BIN=/tmp/casse/bin
+          fi
           python3 pipeline/build.py /tmp/film "essais/resultats/${{ matrix.scene }}/fini.glb" "$(node -p "({film:26,couscous:25,burger:27.2,pizza:33.6,bol:17.3,tasse:15.1,blanc:30})['${{ matrix.scene }}']")" 2>&1 | tee "essais/resultats/${{ matrix.scene }}/journal.txt"
       - name: Garder le résultat brut
         if: always()
