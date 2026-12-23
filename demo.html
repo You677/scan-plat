@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#2b2a2a">
 <meta name="robots" content="noindex">
 <title>Préparer une démo</title>
-<link rel="stylesheet" href="lib/fonts/fonts.css?v=7">
+<link rel="stylesheet" href="lib/fonts/fonts.css?v=8">
 <link rel="stylesheet" href="lib/admin.css?v=6">
 <style>
   /* la page est à toi seul : tant que ta clé n'est pas là, on ne voit que la porte (demo-page.js) */
@@ -29,11 +29,12 @@
   .styles{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:14px 10px;margin-top:12px}
   .styles label{margin:0;color:var(--texte);font-size:15px;line-height:1.3;cursor:pointer}
   .styles input{position:absolute;opacity:0;width:1px;height:1px}
-  .essai{display:grid;place-items:center;text-align:center;height:92px;margin-bottom:7px;padding:0 8px;border-radius:10px;overflow:hidden;font:var(--g-nom) calc(23px*var(--k-nom))/1.05 var(--noms);letter-spacing:var(--e-nom);text-transform:var(--casse-nom);box-shadow:inset 0 0 0 1px var(--ligne)}
-  .styles input:checked+.essai{box-shadow:0 0 0 2px var(--fond),0 0 0 4px var(--accent)}
+  .essai{display:grid;place-items:center;text-align:center;height:84px;margin-bottom:7px;padding:0 8px;border-radius:10px;overflow:hidden;font:var(--g-nom) calc(23px*var(--k-nom))/1.05 var(--noms);letter-spacing:var(--e-nom);text-transform:var(--casse-nom);box-shadow:inset 0 0 0 1px var(--ligne)}
+  .styles .choisie .essai{box-shadow:0 0 0 2px var(--fond),0 0 0 4px var(--accent)}
   .styles input:focus-visible+.essai{outline:2px solid var(--texte);outline-offset:6px}
-  .styles .texte{justify-self:start}
-  .retenue .essai{height:104px;margin:12px 0 10px;font-size:calc(31px*var(--k-nom))}
+  /* le premier choix, en toutes lettres : le site s’en occupe */
+  .styles .auto{grid-column:1/-1;display:flex;align-items:center;gap:14px;min-height:56px;font-size:17px;font-weight:500}.auto small{display:block;font-size:15px;font-weight:400;color:var(--doux)}
+  .auto::before{content:"";flex:none;width:24px;height:24px;border-radius:50%;box-shadow:inset 0 0 0 2px var(--doux)}.auto:has(:checked)::before{box-shadow:inset 0 0 0 7px var(--accent)}.auto:has(:focus-visible)::before{outline:2px solid var(--texte);outline-offset:4px}
 
   .pellicule{display:block;width:100%;max-height:58vh;object-fit:contain;border-radius:12px;background:#0c0c0d;margin-top:14px}
   .geste{margin:0 0 10px;padding-top:14px;min-height:80px}.geste span{display:block;color:var(--doux);font-size:15px}
@@ -61,7 +62,7 @@
   #affiche .deux{width:min(88vw,360px)}
   #affiche .bouton,#affiche .deux button{background:rgb(127 127 127/.22);color:inherit}
 </style>
-<link rel="stylesheet" href="lib/braise.css?v=7">
+<link rel="stylesheet" href="lib/braise.css?v=8">
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -92,9 +93,7 @@
 
 <section class="part hide" id="pStyle">
   <h2>Son ambiance</h2>
-  <p class="sous" id="pourquoi"></p>
-  <div class="retenue hide" id="retenue"><div class="essai"></div><button type="button" class="texte" id="changerStyle">Changer d’ambiance</button></div>
-  <div class="styles hide" id="styles" role="radiogroup" aria-label="Ambiance"></div>
+  <div class="styles" id="styles" role="radiogroup" aria-label="Ambiance"></div>
 </section>
 
 <div class="vue" id="vue" aria-hidden="true"></div>
@@ -150,8 +149,8 @@
 <script src="lib/qrcode.js"></script>
 <script src="lib/ingredients.js?v=15"></script>
 <script src="lib/pinceau.js?v=6"></script>
-<script src="lib/lettrage.js?v=4"></script>
-<script src="lib/ambiance.js?v=1"></script>
+<script src="lib/lettrage.js?v=5"></script>
+<script src="lib/ambiance.js?v=2"></script>
 <script src="lib/depot.js?v=2"></script>
 <script src="lib/coffre.js?v=1"></script>
 <script src="lib/demo.js?v=2"></script>
@@ -160,6 +159,6 @@
 <script src="lib/scan.js?v=4"></script>
 <script src="lib/film.js?v=2"></script>
 <script src="lib/montrer.js?v=1"></script>
-<script src="demo-page.js?v=17"></script>
+<script src="demo-page.js?v=18"></script>
 </body>
 </html>

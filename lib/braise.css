@@ -47,7 +47,7 @@ button,.bouton{border-radius:14px;font-size:17px;min-height:56px;background:var(
 .mini{--bord:color-mix(in srgb,var(--papier,#222) 62%,#000);width:100%;height:auto;aspect-ratio:390/700;border-radius:8px;transform:rotateY(var(--ry,-20deg)) rotateX(5deg);transform-style:preserve-3d;box-shadow:-1px 0 0 var(--bord),-2px 1px 0 var(--bord),-3px 1px 0 var(--bord),-4px 2px 0 var(--bord),-5px 2px 0 var(--bord),30px 40px 60px var(--ombre);container-type:inline-size;transition:transform .25s ease-out}
 .mini iframe{transform:scale(calc(100cqw/390px))}
 .lue .texte{text-align:left;justify-content:flex-start}.lue p{font-size:16px;margin-bottom:6px}
-.retenue .essai{height:130px;font-size:calc(42px*var(--k-nom))}.essai,.pellicule,.montrer,.vue-client{border-radius:14px!important}
+.essai,.pellicule,.montrer,.vue-client{border-radius:14px!important}
 .une{display:grid;grid-template-columns:1fr auto;gap:0 16px;align-items:center;padding:14px 0;border-top:1px solid var(--ligne)}
 .une a{font-size:18px;font-weight:700;text-decoration:none;overflow-wrap:anywhere}.une small{color:var(--doux);font-size:15px}.une button{grid-area:1/2/3/3}
 #supprimer{width:100%;justify-content:flex-start;padding:0 20px;border-radius:0;background:var(--fond);color:var(--ko)}

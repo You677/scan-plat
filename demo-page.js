@@ -6,9 +6,6 @@ const el = (t, o = {}, ...k) => { const x = document.createElement(t); for (cons
 const montre = (id, oui) => $(id).classList.toggle('hide', !oui);
 const copie = (o) => JSON.parse(JSON.stringify(o));
 const PAQUET = 36;      // photos par paquet : le premier part pendant que les dernières photos se préparent
-// sans PDF, la carte prend les couleurs d'une carte d'essai de la même ambiance
-let modeles = null; const MODELES = { street: 'essai', craie: 'essai', orient: 'essai-orient', bistrot: 'essai-bistrot', palace: 'essai-palace' };
-
 /* La démo en cours. carte : la carte telle qu'elle est sortie du PDF ; plat : { id, cree, etat, paquets } une fois filmé ;
    faits : [{ nom, vue, chemin }] les ingrédients montrés du doigt ; passes : ceux qu'on ne voit pas ; vieux : films refaits, à retirer. */
 let D = null, M = null, T = null, arreter = () => {};
@@ -34,25 +31,24 @@ $('pdf').onchange = async () => {
       : e.code === 'vide' ? 'Aucun plat trouvé dans ce PDF. Essaie avec un autre fichier, ou continue sans PDF.' : 'Ce PDF ne s’ouvre pas. Essaie avec un autre fichier.', 'ko');
   } finally { montre('filCarte', false); }
 };
-$('sansPdf').onclick = async () => {
-  modeles = modeles || Object.fromEntries(await Promise.all(Object.entries(MODELES).map(async ([s, r]) => { const t = { ...(await Depot.json(`restos/${r}.json`)).theme }; delete t.enseigne; return [s, t]; })));
+$('sansPdf').onclick = () => {
   Object.assign(D, { carte: { nom: '', theme: {}, categories: [{ nom: 'À la carte', plats: [] }] }, fichiers: new Map(), sansPdf: true, choix: null, sur: false }); ambiance(); modifie(); $('nom').value ? $('pNom').focus() : $('nom').focus();
 };
 $('autrePdf').onclick = $('ajouterPdf').onclick = () => { D.carte = null; dessiner(); };
 
-// ---------- son ambiance : choisie d'après la carte, avec une question seulement s'il y a un doute ----------
+// ---------- son ambiance : toutes montrées ; le site choisit d'après la carte tant qu'on n'en touche pas une ----------
 const guillemets = (l) => l.length < 2 ? l.join('') : l.slice(0, -1).join(', ') + ' et ' + l[l.length - 1];
 function ambiance() {
-  const A = Ambiance.choisir(D.sansPdf ? { nom: nomResto(), categories: [{ nom: '', plats: [saisi()] }] } : { ...D.carte, nom: nomResto() });
-  D.avis = A; if (!D.sur) { D.style = A.style; D.question = !!A.doute; } habiller();
+  D.avis = Ambiance.choisir(D.sansPdf ? { nom: nomResto(), categories: [{ nom: '', plats: [saisi()] }] } : { ...D.carte, nom: nomResto() });
+  if (!D.sur) D.style = D.avis.style; habiller();
 }
 function habiller() {
-  if (D.sansPdf && modeles) D.carte.theme = { ...modeles[D.style] };
+  if (D.sansPdf) D.carte.theme = { ...Ambiance.CARTES[D.style] };      // sans PDF, la carte prend aussi les couleurs de l'ambiance
   D.carte.theme.style_noms = D.style; const t = D.carte.theme; Lettrage.regler({ style: D.style, papier: t.fond, accent: t.accent, encre: t.texte }); dessinerStyle(); apercu();
 }
 const fondDe = (t) => { const p = t.fond || '#15161a', b = t.fond_image && D.fichiers.get(t.fond_image), i = b ? Coffre.adresse(b) : t.fond_image; return i ? `${p} url("${encodeURI(i)}") 50%/cover` : t.style === 'ardoise' ? `${p} url(lib/ardoise/ardoise.webp) 50%/300px` : p; };
 function echantillon(x, id) {
-  const t = D.sansPdf && modeles ? modeles[id] : D.carte.theme, papier = t.fond || '#15161a', accent = t.accent || '#ffed00', mot = (choisi() || D.carte.categories.flatMap((c) => c.plats || [])[0] || {}).nom || 'Poulet';
+  const t = D.sansPdf ? Ambiance.CARTES[id] : D.carte.theme, papier = t.fond || '#15161a', accent = t.accent || '#ffed00', mot = (choisi() || D.carte.categories.flatMap((c) => c.plats || [])[0] || {}).nom || 'Poulet';
   Lettrage.habiller(x, id, { papier, accent }); Lettrage.ecrire(x, mot.replace(/\s*\(.*$/, '').split(' ').slice(0, 2).join(' ').replace(/ (?:à|a|au|aux|de|du|des|et|en|l|d)$/i, ''), id); x.style.color = Lettrage.or(id, { papier, accent }) || t.texte || '#fff'; x.style.background = fondDe(t);
 }
 // un mot long rapetisse au lieu de sortir du cadre ; à refaire quand la police arrive
@@ -64,18 +60,17 @@ function tenir() {
   }
 }
 document.fonts.addEventListener('loadingdone', tenir);
+// une case par ambiance, faite une seule fois : on peut toucher, changer d'avis, ou rendre le choix au site
+const radio = (valeur, onclick) => el('input', { type: 'radio', name: 'style', value: valeur, onclick });
+const auto = { i: radio('', () => { D.sur = false; ambiance(); modifie(); }), dit: el('small') };
+const cases = Object.entries(Lettrage.STYLES).map(([id, s]) => { const c = { id, x: el('span', { class: 'essai' }), i: radio(id, () => { D.style = id; D.sur = true; habiller(); modifie(); }) }; c.tout = el('label', {}, c.i, c.x, s.nom); return c; });
+$('styles').append(el('label', { class: 'auto' }, auto.i, el('span', {}, 'Laisser le site choisir', auto.dit)), ...cases.map((c) => c.tout));
 function dessinerStyle() {
-  if (!D.carte) return; const S = Lettrage.STYLES, A = D.avis || {}, ouvert = D.question || D.liste;
-  $('pourquoi').textContent = D.question ? 'Deux ambiances peuvent lui aller. Laquelle ressemble le plus au resto ?'
-    : D.liste ? 'Choisis celle qui ressemble au resto.' : `${S[D.style].nom}${D.sur ? '.' : `, choisie d’après sa carte${A.indices && A.indices.length ? ' (' + guillemets(A.indices.slice(0, 3)) + ')' : ''}.`}`;
-  montre('retenue', !ouvert); montre('styles', ouvert); echantillon($('retenue').firstElementChild, D.style);
-  $('styles').replaceChildren(...(ouvert ? (D.liste ? Object.keys(S) : [A.style, A.doute]) : []).map((id) => {
-    const x = el('span', { class: 'essai' }), i = el('input', { type: 'radio', name: 'style', value: id, checked: !D.question && id === D.style, onclick() { Object.assign(D, { style: id, sur: true, question: false, liste: false }); modifie(); habiller(); } });
-    echantillon(x, id); return el('label', {}, i, x, S[id].nom);
-  }), ...(D.question ? [el('button', { type: 'button', class: 'texte', onclick() { D.question = false; D.liste = true; dessinerStyle(); } }, 'Voir les autres')] : []));
+  if (!D.carte) return; const mots = (D.avis && D.avis.indices) || [];
+  auto.i.checked = !D.sur; auto.dit.textContent = D.sur ? 'D’après sa carte, ses plats et ses prix.' : `${Lettrage.STYLES[D.style].nom}${mots.length ? ` (${guillemets(mots.slice(0, 3))})` : D.sansPdf ? ', en attendant le nom du plat' : ''}.`;
+  for (const c of cases) { c.i.checked = D.sur && c.id === D.style; c.tout.classList.toggle('choisie', c.id === D.style); echantillon(c.x, c.id); }
   tenir();
 }
-$('changerStyle').onclick = () => { D.liste = true; dessinerStyle(); };
 
 // ---------- le plat ----------
 const saisi = () => ({ nom: $('pNom').value.trim(), prix: $('pPrix').value.trim(), description: $('pDesc').value.trim() });
@@ -185,7 +180,7 @@ function carteComplete(local) {
   else { e = { ...saisi() }; if (!e.nom) e.nom = 'Plat du jour'; if (!e.description) delete e.description; if (D.sansPdf) c.categories[0].plats.unshift(e); else c.categories.unshift({ nom: 'Plat du jour', plats: [e] }); }
   e.plat = P.id; c.vedette = P.id; const f = D.film, v = f ? vueAuxFleches() : 0;
   c.attente = { [P.id]: f ? { cree: P.cree, n: f.n, colonnes: f.colonnes, vue: v, annotes: annotes(), ...(local ? { local: { tour: Coffre.adresse(f.tour), nette: Coffre.adresse(f.photos[v * f.parVue].blob) } } : {}) } : D.attente };
-  c.demo = { choix: D.choix, saisi: D.choix ? null : saisi(), sansPdf: D.sansPdf, sur: true };      // pour rouvrir la démo ici
+  c.demo = { choix: D.choix, saisi: D.choix ? null : saisi(), sansPdf: D.sansPdf, sur: D.sur };      // pour rouvrir la démo ici
   return c;
 }
 window.carteEnCours = () => Coffre.relier(carteComplete(true), D.fichiers);      // lue par carte.html?apercu
@@ -303,7 +298,7 @@ function relayer() {
 function dessiner() {
   relayer();
   const P = D.plat, film = D.film, filme = !!P && P.etat !== 'photos' && !D.refaire;
-  montre('choixCarte', !D.carte); montre('lue', D.carte && !D.sansPdf); montre('sansCarte', D.carte && D.sansPdf); montre('pStyle', D.carte && (!D.sansPdf || saisi().nom));
+  montre('choixCarte', !D.carte); montre('lue', D.carte && !D.sansPdf); montre('sansCarte', D.carte && D.sansPdf); montre('pStyle', D.carte);
   if (D.carte && !D.sansPdf) { const C = D.carte.categories, n = C.reduce((a, c) => a + (c.plats || []).length, 0); $('luTaille').textContent = `${n} plats dans ${C.length} rubriques`; $('mini').style.setProperty('--papier', D.carte.theme.fond || '#161718'); }
   montre('pPlat', !!D.carte || !!P); $('vue').classList.toggle('hide', !P || P.etat !== 'pret'); remplirPlats(); montre('avantFilm', !P || D.refaire); montre('doigt', film && D.montre && !D.refaire); const pret = !!P && P.etat === 'pret'; montre('fleches', film && !D.montre && filme && !pret); montre('platPret', filme && (!film || (pret && !D.montre)));
   if (filme) { montre('ajuster', pret); $('ajuster').href = `fleches.html?p=${P.id}&d=${D.id}${Lettrage.suite}#${D.cle}`; }
@@ -317,7 +312,7 @@ addEventListener('beforeunload', (e) => { if (D.change && (D.carte || D.film)) e
   if (!l) { if (Depot.cle()) lister(); return; }
   Object.assign(D, l, { ouverte: true, enLigne: true }); $('titre').textContent = 'La démo arrive…'; garnir(); $('retour').href = 'demo.html'; $('retour').lastElementChild.textContent = 'Mes démos';
   try {
-    const { carte: c, fichiers } = await Demo.ouvrir(l), S = c.demo || {}, id = c.vedette; D.fichiers = fichiers; D.sansPdf = !!S.sansPdf; D.choix = S.choix || null; D.sur = true; D.style = c.theme.style_noms; D.avis = {};
+    const { carte: c, fichiers } = await Demo.ouvrir(l), S = c.demo || {}, id = c.vedette; D.fichiers = fichiers; D.sansPdf = !!S.sansPdf; D.choix = S.choix || null; D.sur = S.sur !== false; D.style = c.theme.style_noms; D.avis = {};
     // on retire ce que la démo a ajouté, pour retrouver sa carte d'origine
     if (id) { D.attente = c.attente[id]; D.plat = { id, cree: D.attente.cree, etat: 'calcul', range: true }; if (S.saisi) { $('pNom').value = S.saisi.nom; $('pPrix').value = S.saisi.prix; $('pDesc').value = S.saisi.description; if (D.sansPdf) c.categories[0].plats.shift(); else c.categories.shift(); } else if (D.choix) delete c.categories[D.choix[0]].plats[D.choix[1]].plat; delete c.vedette; delete c.attente; }
     delete c.demo; D.carte = c; $('nom').value = c.nom; garnir(); $('titre').textContent = 'Démo en ligne'; const connue = MesDemos.visibles().find((x) => x.id === D.id); if (connue) D.cree = connue.cree; else MesDemos.noter({ id: D.id, cle: D.cle, nom: c.nom, cree: D.cree, plat: id || '', nomPlat: id ? (choisi() || {}).nom || '' : '', envoye: id ? D.attente.cree : '', pret: false });
