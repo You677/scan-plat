@@ -3,11 +3,11 @@
 (() => {
 const $ = (id) => document.getElementById(id);
 const montrer = (id) => { document.querySelectorAll('.screen').forEach((e) => e.classList.add('hide')); $(id).classList.remove('hide'); };
-let film = null;      // { blob, dur }
+let film = null;      // { blob, dur, chemin }
 
 // ---- filmer ou importer ----
-function pret(blob, dur, texte) {
-  film = { blob, dur }; const url = URL.createObjectURL(blob), d = $('dlBtn'); $('replay').src = url; d.href = url; d.classList.toggle('hide', blob instanceof File);
+function pret(blob, dur, texte, chemin = null) {
+  film = { blob, dur, chemin }; const url = URL.createObjectURL(blob), d = $('dlBtn'); $('replay').src = url; d.href = url; d.classList.toggle('hide', blob instanceof File);
   d.download = `plat-${new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-')}.${blob.type.includes('webm') ? 'webm' : 'mp4'}`;
   $('doneInfo').textContent = texte; $('createErr').textContent = ''; montrer('done');
 }
@@ -15,7 +15,7 @@ $('startBtn').onclick = async () => {
   $('startErr').textContent = '';
   try {
     const r = await Scan.filmer(); if (!r) return; const pct = Math.round(r.couvert * 100);
-    pret(r.blob, r.dur, pct >= 100 ? 'Le plat est filmé sous tous les angles. Donne-lui un nom et crée-le.' : `Film arrêté à ${pct} %. Tu peux créer le plat quand même, ou recommencer pour un meilleur résultat.`);
+    pret(r.blob, r.dur, pct >= 100 ? 'Le plat est filmé sous tous les angles. Donne-lui un nom et crée-le.' : `Film arrêté à ${pct} %. Tu peux créer le plat quand même, ou recommencer pour un meilleur résultat.`, r.chemin);
   } catch { $('startErr').textContent = 'Je n’ai pas accès à la caméra. Autorise-la pour ce site, puis réessaie.'; }
 };
 $('fileIn').onchange = () => { const f = $('fileIn').files[0]; $('fileIn').value = ''; if (f) pret(f, 0, 'Vidéo importée. Donne un nom au plat et crée-le.'); };
@@ -42,7 +42,7 @@ async function creer() {
   if (!Depot.cle()) return demanderCle(creer);
   $('createErr').textContent = ''; montrer('busy'); dire('Je prépare le plat…');
   try {
-    const id = Depot.identifiant(nom, 'plat'), F = await Film.photos(film.blob, { duree: film.dur, avance: (k) => dire(`Je garde les photos les plus nettes : ${Math.round(k * 100)} %`) });
+    const id = Depot.identifiant(nom, 'plat'), F = await Film.photos(film.blob, { duree: film.dur, chemin: film.chemin, avance: (k) => dire(`Je garde les photos les plus nettes : ${Math.round(k * 100)} %`) });
     const photos = F.photos.map((p) => [p.nom, p.blob]), moitie = photos.length / 2;
     const fiche = { id, nom, description: $('fDesc').value.trim(), prix: $('fPrix').value.trim(), taille: Number($('fTaille').value) || 25, images: `scans/${id}`, tour: `tours/${id}.jpg`, tourN: F.n, tourCols: F.colonnes, modele: '', statut: 'calcul', cree: new Date().toISOString() };
     await Depot.envoyer({
