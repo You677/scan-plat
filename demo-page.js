@@ -195,22 +195,21 @@ $('mini').onclick = $('regarder').onclick = grand;
 $('grand').addEventListener('close', () => { $('grand').querySelector('iframe').src = 'about:blank'; });
 document.querySelectorAll('dialog .croix').forEach((b) => { b.onclick = () => b.closest('dialog').close(); });
 
-// ---------- la scène en 3D, en haut de la page (lib/braise.js) : le nom du resto et son plat, ou le couscous d'exemple avant lui ----------
+// ---------- la scène en 3D, en haut de la page (lib/braise.js) : le nom du resto et son plat, ou la silhouette d'un plat avant lui ----------
 let scene = null, lancee = false, occupee = false; const LARGE = matchMedia('(min-width:900px)');
 const garnir = () => { const n = nomResto(); if (scene) scene.nom(n || 'Nom du resto', !!n); montre('intro', !n && !D.ouverte); };
 // elle s'arrête pendant qu'on filme ou qu'on trie les photos, et derrière une fenêtre ouverte
 const veiller = () => { if (scene) scene.dormir(occupee || !!document.querySelector('dialog[open]')); };
 async function animer() {
   if (lancee) return; lancee = true;
-  try { const { creer } = await import('./lib/braise.js?v=6'); scene = creer($('toile'), { prise: $('prise'), champ: $('nom'), entree: $('scene'), vue: $('vue'), large: LARGE }); }
-  catch (e) { console.error(e); $('scene').classList.add('sans'); $('toile').replaceChildren(el('img', { src: 'lib/braise.webp', alt: '' })); return garnir(); }
+  try { const { creer } = await import('./lib/braise.js?v=7'); scene = creer($('toile'), { prise: $('prise'), champ: $('nom'), entree: $('scene'), vue: $('vue'), large: LARGE }); }
+  catch (e) { console.error(e); $('scene').classList.add('sans'); $('toile').replaceChildren(el('img', { src: 'lib/braise.webp?v=2', alt: '' })); return garnir(); }
   garnir(); veiller(); new ResizeObserver(() => scene.mesurer()).observe(document.querySelector('.travail')); for (const d of document.querySelectorAll('dialog')) new MutationObserver(veiller).observe(d, { attributes: true, attributeFilter: ['open'] });
-  platEnScene(D.plat && D.plat.etat === 'pret' ? D.plat.id : EXEMPLE);
+  if (D.plat && D.plat.etat === 'pret') platEnScene(D.plat.id); else scene.ombre();
 }
-// lib/couscous.glb : le même scan que plats/couscous-s9sf.glb, avec la photo la plus nette recollée dessus au lieu d'un mélange de photos
-const EXEMPLE = 'couscous-s9sf'; let montree = ''; async function platEnScene(id) {
+let montree = ''; async function platEnScene(id) {
   if (!scene || montree === id) return; montree = id;
-  try { const m = id === EXEMPLE ? 'lib/couscous.glb' : `plats/${id}.glb`, [b, zones] = await Promise.all([Depot.base(m), Depot.json(`plats/etiquettes/${id}.json`).catch(() => [])]); if (montree === id) await scene.plat({ modele: b + m, zones }); } catch (e) { console.error(e); }      // le plat d'avant reste en place
+  try { const m = `plats/${id}.glb`, [b, zones] = await Promise.all([Depot.base(m), Depot.json(`plats/etiquettes/${id}.json`).catch(() => [])]); if (montree === id) await scene.plat({ modele: b + m, zones }); } catch (e) { console.error(e); }      // le plat d'avant reste en place
 }
 addEventListener('scroll', () => {
   if (scene && LARGE.matches) scene.pose($('pPlat').getBoundingClientRect().top < innerHeight * 0.45 ? 1 : 0);
@@ -298,7 +297,7 @@ function dessiner() {
   const P = D.plat, film = D.film, filme = !!P && P.etat !== 'photos' && !D.refaire;
   montre('choixCarte', !D.carte); montre('lue', D.carte && !D.sansPdf); montre('sansCarte', D.carte && D.sansPdf); montre('pStyle', D.carte && (!D.sansPdf || saisi().nom));
   if (D.carte && !D.sansPdf) { const C = D.carte.categories, n = C.reduce((a, c) => a + (c.plats || []).length, 0); $('luTaille').textContent = `${n} plats dans ${C.length} rubriques`; $('mini').style.setProperty('--papier', D.carte.theme.fond || '#161718'); }
-  montre('pPlat', !!D.carte || !!P); $('vue').classList.toggle('hide', !D.carte && !P); remplirPlats(); montre('avantFilm', !P || D.refaire); montre('doigt', film && D.montre && !D.refaire); const pret = !!P && P.etat === 'pret'; montre('fleches', film && !D.montre && filme && !pret); montre('platPret', filme && (!film || (pret && !D.montre)));
+  montre('pPlat', !!D.carte || !!P); $('vue').classList.toggle('hide', !P || P.etat !== 'pret'); remplirPlats(); montre('avantFilm', !P || D.refaire); montre('doigt', film && D.montre && !D.refaire); const pret = !!P && P.etat === 'pret'; montre('fleches', film && !D.montre && filme && !pret); montre('platPret', filme && (!film || (pret && !D.montre)));
   if (filme) { montre('ajuster', pret); $('ajuster').href = `fleches.html?p=${P.id}&d=${D.id}${Lettrage.suite}#${D.cle}`; }
   const fini = D.enLigne && !D.change; montre('actions', !fini); montre('actions2', fini); $('barre').classList.toggle('vide', !D.carte); $('creer').disabled = occupe || !D.carte || (!!P && P.etat === 'photos'); $('creer').textContent = D.enLigne ? 'Enregistrer les changements' : P ? 'Créer la démo' : 'Créer la démo sans plat'; $('creer').classList.toggle('principal', !!P || D.enLigne); $('voirCarte').href = Demo.adresse(D); montre('supprimer', D.enLigne);
 }
