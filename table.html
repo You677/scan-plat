@@ -7,7 +7,7 @@
 <!-- Moteur de suivi 3D (SLAM) de 8th Wall, hébergé ici, sans compte ni clé. -->
 <script src="lib/8thwall/xr.js" async data-preload-chunks="slam"></script>
 <script src="lib/pinceau.js?v=6"></script>
-<script src="lib/lettrage.js?v=3"></script>
+<script src="lib/lettrage.js?v=4"></script>
 <script>Lettrage.regler();</script>
 <script src="lib/ingredients.js?v=15"></script>
 <link rel="stylesheet" href="lib/fonts/fonts.css?v=7">
@@ -17,7 +17,7 @@
   #c{position:fixed;inset:0;width:100vw;height:100vh;display:block}
   /* les noms des ingrédients, par-dessus l’image de la caméra */
   #noms{position:fixed;inset:0;z-index:2;pointer-events:none;--ing-ombre:0 0 14px rgba(0,0,0,.6),0 1px 3px rgba(0,0,0,.55)}
-  #noms .ing-legende{bottom:calc(env(safe-area-inset-bottom) + 26px);pointer-events:auto;text-shadow:var(--ing-ombre)}
+  #noms .ing-legende{bottom:calc(env(safe-area-inset-bottom) + 54px);pointer-events:auto;text-shadow:var(--ing-ombre)}
   .start{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:24px;text-align:center;background:#15161a url(lib/ardoise/ardoise.webp) 0 0/480px;z-index:5}
   .start img{width:min(78vw,330px);height:auto;margin:-10px 0 4px}
   .start h1{font:var(--g-nom,800) calc(26px*var(--k-nom,1))/1.2 var(--noms,"Figtree",system-ui,sans-serif);letter-spacing:var(--e-nom,.12em);text-transform:var(--casse-nom,uppercase);margin:0;text-wrap:balance}
@@ -33,7 +33,7 @@
   .haut,.pied{position:fixed;left:0;right:0;z-index:3;display:flex;justify-content:space-between;pointer-events:none}
   .haut>*,.pied>*{pointer-events:auto}
   .haut{top:0;padding:calc(env(safe-area-inset-top) + 8px) 12px 40px 18px;background:linear-gradient(rgba(0,0,0,.55),transparent)}
-  .pied{bottom:0;align-items:center;padding:52px 18px calc(env(safe-area-inset-bottom) + 20px);background:linear-gradient(transparent,rgba(0,0,0,.62))}
+  .pied{bottom:0;align-items:center;padding:52px 18px calc(env(safe-area-inset-bottom) + 48px);background:linear-gradient(transparent,rgba(0,0,0,.62))}
   .pied button{display:flex;align-items:center;gap:8px;min-height:44px;font-weight:500;font-size:15px;text-shadow:0 0 8px rgba(0,0,0,.6)}
   .x{display:grid;place-items:center;width:44px;height:44px;border-radius:50%;background:rgba(10,11,13,.5);margin-left:auto}
   .ingr{position:relative;min-height:44px;font:700 12.5px/1 "Figtree",system-ui,sans-serif;letter-spacing:.13em;text-transform:uppercase}
@@ -41,12 +41,14 @@
   .ingr[aria-pressed="false"]::after{right:100%}
   .taille{display:flex;align-items:center;gap:12px;min-height:44px;font-size:15px;text-shadow:0 0 8px rgba(0,0,0,.6)}
   .taille button{text-decoration:underline;text-underline-offset:4px}
-  .msg{position:fixed;left:18px;right:18px;bottom:calc(env(safe-area-inset-bottom) + 84px);text-align:center;z-index:3;pointer-events:none;transition:opacity .25s}
+  .msg{position:fixed;left:18px;right:18px;bottom:calc(env(safe-area-inset-bottom) + 112px);text-align:center;z-index:3;pointer-events:none;transition:opacity .25s}
   .msg span{display:inline-block;background:rgba(16,17,19,.78);padding:12px 16px;border-radius:4px;max-width:32ch;text-wrap:balance}
-  .secours{position:fixed;left:0;right:0;bottom:calc(env(safe-area-inset-bottom) + 20px);z-index:4;text-align:center}
+  .secours{position:fixed;left:0;right:0;bottom:calc(env(safe-area-inset-bottom) + 48px);z-index:4;text-align:center}
   .secours button{min-height:44px;padding:0 12px;text-decoration:underline;text-underline-offset:4px;text-shadow:0 0 8px #000}
-  .credit{position:fixed;left:18px;bottom:calc(env(safe-area-inset-bottom) + 4px);font-size:10px;color:rgba(255,255,255,.62);z-index:4}
+  .credit{position:fixed;left:18px;right:18px;bottom:calc(env(safe-area-inset-bottom) + 4px);font-size:10px;color:rgba(255,255,255,.62);z-index:4;text-shadow:0 0 6px rgba(0,0,0,.7)}
   .credit a{color:inherit}
+  .credit .mention{margin:0 0 1px;font-size:11px;line-height:1.3;color:rgba(255,255,255,.86)}
+  .start .mention{max-width:36ch;margin-top:10px;font-size:12px;line-height:1.35;text-wrap:balance}
   .hide{display:none!important}
   .err{color:#ff8a80;color:light-dark(#b3261e,#ff8a80)}
   a.lien{color:inherit;text-underline-offset:4px}
@@ -64,7 +66,7 @@
 <div class="msg hide" id="msg" role="status"><span id="msgTxt"></span></div>
 <div class="pied hide" id="pied"><button id="deplacer"><svg class="ico" aria-hidden="true"><use href="#i-viser"/></svg>Déplacer</button><div class="taille"><span id="tailleTxt">Taille réelle</span><button class="hide" id="reel">Taille réelle</button></div></div>
 <div class="secours hide" id="secours"><button id="secoursBtn">Ça n’accroche pas ? Essayer autrement</button></div>
-<div class="credit">Suivi 3D : 8th Wall (Niantic Spatial), <a href="lib/8thwall/LICENSE" target="_blank">licence</a></div>
+<div class="credit"><p class="mention"></p>Suivi 3D : 8th Wall (Niantic Spatial), <a href="lib/8thwall/LICENSE" target="_blank">licence</a></div>
 <div class="start" id="start">
   <img id="photo" class="hide" alt="" width="960" height="851">
   <h1 id="nom">Le plat sur la table</h1>
@@ -72,6 +74,7 @@
   <button class="go" id="go" disabled>Chargement…</button>
   <p class="err" id="err"></p>
   <p><a class="lien hide" id="simple" href="#">Ça ne marche pas ? Mode caméra simple</a></p>
+  <p class="mention"></p>
 </div>
 <script type="importmap">{"imports":{"three":"./lib/three/three.module.js","three/addons/":"./lib/three/"}}</script>
 <script type="module">
@@ -82,6 +85,7 @@ window.THREE = THREE;  // le moteur 8th Wall se sert de three.js via window.THRE
 
 const $ = (id) => document.getElementById(id), calme = matchMedia('(prefers-reduced-motion: reduce)').matches;
 document.documentElement.style.setProperty('--souligne', Pinceau.image(110, 6));
+document.querySelectorAll('.mention').forEach((p) => { p.textContent = Lettrage.MENTION; });
 const { dit } = Lettrage;   // on tutoie ou on vouvoie, selon le restaurant
 $('mode').textContent = dit('Pointe ton téléphone vers ta table. Le plat s’y pose en taille réelle, et tu peux tourner autour.', 'Pointez votre téléphone vers la table. Le plat s’y pose en taille réelle, et vous pouvez tourner autour.');
 const qs = new URLSearchParams(location.search);
@@ -222,7 +226,7 @@ $('reel').onclick = () => regler(1);
 const liste = Ingredients.charger(id);
 async function preparer(objet) {
   const l = await liste; if (!l.length) return;
-  const v = Ingredients.dansScene(THREE, { objet, camera, boite: $('noms') }, l, { marges: { haut: 64, get bas() { const m = $('msg'); return m.classList.contains('hide') ? 92 : innerHeight - m.getBoundingClientRect().top + 8; }, cote: 14 }, change: etat });
+  const v = Ingredients.dansScene(THREE, { objet, camera, boite: $('noms') }, l, { marges: { haut: 64, get bas() { const m = $('msg'); return m.classList.contains('hide') ? 120 : innerHeight - m.getBoundingClientRect().top + 8; }, cote: 14 }, change: etat });
   if (!v) return; if (vitrine) vitrine.detruire(); await v.preparer(); vitrine = v; if (place) $('ingr').classList.remove('hide');
 }
 function etat(v) { const g = v.choix >= 0; $('ingr').textContent = g ? 'Tout le plat' : 'Ingrédients'; $('ingr').setAttribute('aria-pressed', v.ouvert); $('pied').classList.toggle('hide', g || !place); if (g) dire(''); }

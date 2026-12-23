@@ -9,7 +9,7 @@
 <script type="module" src="lib/model-viewer.min.js"></script>
 <script src="lib/pinceau.js?v=6"></script>
 <script src="lib/plat-vivant.js?v=6"></script>
-<script src="lib/lettrage.js?v=3"></script>
+<script src="lib/lettrage.js?v=4"></script>
 <script>Lettrage.regler();</script>
 <script src="lib/ingredients.js?v=15"></script>
 <style>
@@ -17,7 +17,7 @@
   html{background:#1a1b20}
   body{margin:0;min-height:100vh;min-height:100svh;display:flex;flex-direction:column;background:#1a1b20 url(lib/ardoise/ardoise.webp) 50% 0/390px;color:#fff;font:400 16px/1.4 "Figtree",system-ui,sans-serif}
   button{font:inherit;color:inherit;border:0;background:none;padding:0;-webkit-tap-highlight-color:transparent}
-  .stage{position:relative;flex:1;min-height:max(400px,62svh);--ing-encre:#fff;--ing-gras:800;--ing-espace:.12em}
+  .stage{position:relative;flex:1;min-height:max(400px,57svh);--ing-encre:#fff;--ing-gras:800;--ing-espace:.12em}
   model-viewer{position:absolute;inset:0;width:100%;height:100%;background:transparent;--poster-color:transparent;--progress-bar-color:#ffed00;--progress-bar-height:2px}
   #mv{opacity:0;transition:opacity .3s;-webkit-mask-image:linear-gradient(#000 calc(100% - 44px),transparent);mask-image:linear-gradient(#000 calc(100% - 44px),transparent)}
   #mv.pret{opacity:1}
@@ -41,6 +41,7 @@
   .bientot{position:absolute;left:24px;right:24px;bottom:14px;text-align:center;font-size:15px}
   .barre{height:3px;background:rgba(255,255,255,.18);margin-top:9px;overflow:hidden}
   .barre i{display:block;height:100%;width:2%;background:#ffed00;transition:width .8s}
+  .mention{margin:8px 0 0;color:#a9abb5;font-size:12px;line-height:1.35;text-wrap:pretty}
   .hide{display:none!important}
   :focus-visible{outline:2px solid #ffed00;outline-offset:3px}
   ::selection{background:#ffed00;color:#15161a}
@@ -65,10 +66,11 @@
   <div id="bientot" class="bientot hide"><div id="pctTxt">3D en préparation…</div><div class="barre"><i id="pctBar"></i></div></div>
 </div>
 <div class="bas">
-  <h1><span class="lt-pose" id="nom">Chargement…</span><span class="prix" id="prix"></span></h1><p id="desc"></p>
+  <h1><span><span class="lt-pose" id="nom">Chargement…</span><sup class="lt-ast hide" id="ast" aria-hidden="true">*</sup></span><span class="prix" id="prix"></span></h1><p id="desc"></p>
   <button id="arBtn" class="ar hide"><svg class="ico" aria-hidden="true"><use href="#i-table"/></svg>Voir sur ma table</button>
   <button id="camSimple" class="lien hide"><span>Ça ne marche pas ? Essaie le mode caméra</span></button>
   <button id="gyro" class="lien hide"><svg class="ico" aria-hidden="true"><use href="#i-tel"/></svg><span>Tourner en bougeant mon téléphone</span></button>
+  <p id="mention" class="mention hide"></p>
 </div>
 <script>
 const $=(i)=>document.getElementById(i), id=new URLSearchParams(location.search).get('p')||'manette';
@@ -79,6 +81,7 @@ document.documentElement.style.setProperty('--souligne',Pinceau.image(110,6));
     const p=(await (await fetch('plats/plats.json?'+Date.now(),{cache:'no-store'})).json()).find((x)=>x.id===id); if(!p) throw 0;
     document.title=p.nom; Lettrage.ecrire($('nom'),p.nom); $('desc').textContent=p.description||''; $('prix').textContent=p.prix||'';
     if(p.modele){
+      $('mention').textContent=Lettrage.MENTION; $('mention').classList.remove('hide'); $('ast').classList.remove('hide');
       const mv=$('mv'), aff=$('affiche'), C=p.vue&&PlatVivant.cadre(...p.vue); if(p.usdz) mv.setAttribute('ios-src',p.usdz);
       for(const i of ['mv','arBtn','camSimple']) $(i).classList.remove('hide'); if(matchMedia('(pointer:coarse)').matches) $('gyro').classList.remove('hide');
       // la photo tout de suite, puis la 3D sous le même angle, puis le plat s’ouvre

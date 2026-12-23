@@ -12,7 +12,7 @@
 <script>self.ModelViewerElement={meshoptDecoderLocation:'data:text/javascript,'}</script>
 <script type="module" src="lib/model-viewer.min.js"></script>
 <script src="lib/pinceau.js?v=6"></script>
-<script src="lib/lettrage.js?v=3"></script>
+<script src="lib/lettrage.js?v=4"></script>
 <script src="lib/ingredients.js?v=15"></script>
 <script src="lib/plat-vivant.js?v=6"></script>
 <style>
@@ -138,7 +138,8 @@
   .mention{position:absolute;right:-17px;bottom:2px;max-height:calc(100% - 4px);margin:0;font-size:11px;line-height:13px;writing-mode:vertical-rl;transform:rotate(180deg)}
   .mention span{white-space:nowrap;display:inline-block;margin-top:10px}
   @media(min-width:520px){.page main{-webkit-mask-image:linear-gradient(90deg,transparent,#000 30px,#000 calc(100% - 30px),transparent);mask-image:linear-gradient(90deg,transparent,#000 30px,#000 calc(100% - 30px),transparent)}}
-  .exemple{margin-top:64px;color:var(--doux);font-size:13px;line-height:1.4;text-wrap:pretty}.exemple a{color:inherit;text-underline-offset:3px}
+  .bas-fiche .mention3d{margin:10px 0 0;color:var(--doux);font-size:12px;line-height:1.35;text-wrap:pretty}
+  .exemple{margin-top:64px;color:var(--doux);font-size:13px;line-height:1.4;text-wrap:pretty}.exemple a{color:inherit;text-underline-offset:3px}.exemple+.exemple{margin-top:14px}
 
   /* rubriques au bas de l’écran, sous le pouce */
   nav{position:fixed;left:0;right:0;bottom:0;z-index:5;display:flex;gap:26px;overflow-x:auto;scrollbar-width:none;padding:0 var(--bord) env(safe-area-inset-bottom);background-color:var(--fond);
@@ -191,6 +192,7 @@
 <div class="page">
 <header class="tete"><img class="logo hide" id="logo" alt=""><h1 id="nomResto">La carte</h1><p class="infos hide" id="infos"></p></header>
 <main id="carte"></main>
+<p class="exemple mention3d hide" id="mention"></p>
 </div>
 <nav id="nav" aria-label="Rubriques"></nav>
 
@@ -209,11 +211,12 @@
       </div>
     </div>
     <div class="bas-fiche">
-      <div class="ligne"><span class="nom lt-pose" id="fNom"></span><span class="prix" id="fPrix"></span></div>
+      <div class="ligne"><span class="nom"><span class="lt-pose" id="fNom"></span><sup class="lt-ast" id="fAst" aria-hidden="true">*</sup></span><span class="prix" id="fPrix"></span></div>
       <p class="desc" id="fDesc"></p>
       <button class="table" id="surTable"><svg class="ico" aria-hidden="true"><use href="#i-table"/></svg>Voir sur ma table</button>
       <p class="bientot hide" id="bientot" aria-live="polite"></p>
       <button class="camera" id="camera">Mode caméra</button>
+      <p class="mention3d" id="fMention"></p>
     </div>
   </div>
 </dialog>
@@ -281,7 +284,7 @@ function rubrique(c,ci,plats,premiere){
     const A=p&&p.modele?null:(resto.attente||{})[e.plat], f={id:p?p.id:e.plat,attente:A,nom:e.nom||(p&&p.nom)||'',description:e.description??((p&&p.description)||''),prix:e.prix??((p&&p.prix)||''),modele:p&&p.modele,usdz:p&&p.usdz,vue:p&&p.vue};
     const b=el(f.modele||A?'button':'div','plat'), li=el('li'), l=el('span','ligne'), n=el('span','nom');
     if(e.photo&&e.photo.src){ const v=el('span','vue'+(e.photo.rect?' droite':'')), i=new Image(); i.alt=''; i.loading='lazy'; i.decoding='async'; i.src=e.photo.src; v.append(i); b.append(v); if(!ul.className) b.classList.add('avec'); }
-    nomPlat(n,f.nom,f.modele?'(en 3D)':A?'(bientôt en 3D)':''); l.append(n,prix(f.prix)); b.append(l); if(f.description) b.append(el('span','desc',f.description));
+    nomPlat(n,f.nom,f.modele?'(en 3D)*':A?'(bientôt en 3D)':''); l.append(n,prix(f.prix)); b.append(l); if(f.description) b.append(el('span','desc',f.description));
     if(f.modele||A){ b.type='button'; b.setAttribute('aria-label',[f.nom,f.prix,f.modele?'voir en 3D':'voir en photos'].filter(Boolean).join(', ')); b.onclick=()=>ouvrir(f); f.ligne=n; if(!fiches.has(f.id)) fiches.set(f.id,f); if(!photo&&f.id!==resto.vedette) photo=f; }
     li.append(b); ul.append(li);
   });
@@ -398,7 +401,7 @@ async function lireDemo(){
 async function arrivee(f,p){
   if(!p||p.statut!=='pret'){ f.attente.rate=true; if(platActif===f) enAttente(f); return; }
   f.base=await Depot.base(p.modele); f.vue=p.vue; f.modele=f.base+p.modele; f.attente=null; f.liste=Ingredients.charger(f.id,f.base); f.surPlace=!f.base;
-  const m=f.ligne.querySelector('.en3d'); if(m) m.textContent='(en 3D)';
+  const m=f.ligne.querySelector('.en3d'); if(m) m.textContent='(en 3D)*'; mentionner();
   const avant=f.tuile; if(f.petitTour) f.petitTour.finir(); if(avant){ avant.replaceWith(tuile(f,f.premiere)); remonter(); if(!calme) f.tuile.animate([{opacity:0,transform:'scale(.92)'},{opacity:1,transform:'none'}],{duration:700,easing:'cubic-bezier(.16,1,.3,1)'}); }
   if(platActif===f&&$('fiche').open){ clearInterval(attente); remplirBas(f); montrer3D(f); }
   // la réalité augmentée du téléphone attend que le fichier soit sur le site
@@ -422,7 +425,7 @@ async function arrivee(f,p){
     });
     if(C.length<2) nav.classList.add('hide');
     if(fiches.has(r.vedette)){ const v=el('section','vedette'); v.append(tuile(fiches.get(r.vedette),true)); main.prepend(v); }   // le plat filmé ouvre la carte
-    if(r.exemple) main.after(el('p','exemple',r.exemple));
+    mentionner(); if(r.exemple) main.after(el('p','exemple',r.exemple));
     if(DEMO){
       const p=el('p','exemple',`Démo préparée pour ${r.nom}, visible seulement avec ce lien.`); main.after(p);
       if(localStorage.getItem('ghToken')){ const a=el('a','','Modifier cette démo'); a.href=Demo.adresse(DEMO,'demo.html'); p.append(' ',a); }   // l'appareil de celui qui prépare les démos
@@ -493,7 +496,9 @@ function enAttente(f){
   clearInterval(attente); const dire=()=>{ $('bientot').textContent=f.attente&&f.attente.cree&&!f.attente.rate?`La 3D arrive ${Demo.dans(f.attente.cree)}. ${Lettrage.dit('En attendant, fais tourner les photos.','En attendant, faites tourner les photos.')}`:Lettrage.dit('Fais tourner les photos du doigt.','Faites tourner les photos du doigt.'); }; dire(); attente=setInterval(dire,5000);
 }
 function finirPhotos(){ clearInterval(attente); const g=grandTour; grandTour=null; if(!g) return; g.d.classList.add('fini'); setTimeout(()=>{ if(g.t) g.t.finir(); g.d.remove(); },700); }
-function remplirBas(f){ const ar=!!f.modele&&f.surPlace!==false; $('surTable').classList.toggle('hide',!ar); $('camera').classList.toggle('hide',!ar); $('bientot').classList.toggle('hide',ar); if(!ar&&f.modele) $('bientot').textContent=Lettrage.dit('Dans un instant, tu pourras aussi le voir sur ta table.','Dans un instant, vous pourrez aussi le voir sur votre table.'); }
+// l'astérisque et sa phrase ne parlent que de la 3D : les photos montrées en attendant sont brutes
+function mentionner(){ $('mention').textContent=$('fMention').textContent=Lettrage.MENTION; $('mention').classList.toggle('hide',![...fiches.values()].some((f)=>f.modele)); }
+function remplirBas(f){ const ar=!!f.modele&&f.surPlace!==false; for(const i of ['fAst','fMention']) $(i).classList.toggle('hide',!f.modele); $('surTable').classList.toggle('hide',!ar); $('camera').classList.toggle('hide',!ar); $('bientot').classList.toggle('hide',ar); if(!ar&&f.modele) $('bientot').textContent=Lettrage.dit('Dans un instant, tu pourras aussi le voir sur ta table.','Dans un instant, vous pourrez aussi le voir sur votre table.'); }
 // les noms et les flèches prennent l'écriture et les couleurs de la carte
 function styleIngredients(){
   const t=resto.theme||{}, v=(n)=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
