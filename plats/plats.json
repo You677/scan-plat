@@ -53,47 +53,14 @@
   "description": "",
   "prix": "",
   "taille": 26,
-  "images": "scans/d-auykjwtj",
-  "statut": "calcul",
+  "statut": "pret",
   "demo": "ndcuusas",
   "cree": "2026-12-23T09:43:44.753Z",
-  "touches": [
-   {
-    "nom": "Semoule",
-    "img": "p_011.jpg",
-    "x": 0.34,
-    "y": 0.495
-   },
-   {
-    "nom": "Poulet",
-    "img": "p_011.jpg",
-    "x": 0.4639,
-    "y": 0.6205
-   },
-   {
-    "nom": "Poulet",
-    "img": "p_011.jpg",
-    "x": 0.5176,
-    "y": 0.6335
-   },
-   {
-    "nom": "Pommes de terre",
-    "img": "p_011.jpg",
-    "x": 0.5286,
-    "y": 0.4932
-   },
-   {
-    "nom": "Pommes de terre",
-    "img": "p_011.jpg",
-    "x": 0.5524,
-    "y": 0.5387
-   },
-   {
-    "nom": "Sauce",
-    "img": "p_011.jpg",
-    "x": 0.6983,
-    "y": 0.6605
-   }
+  "modele": "plats/d-auykjwtj.glb",
+  "usdz": "plats/d-auykjwtj.usdz",
+  "vue": [
+   0.1587,
+   0.0802
   ]
  }
 ]
