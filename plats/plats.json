@@ -62,21 +62,5 @@
    0.1587,
    0.0802
   ]
- },
- {
-  "id": "d-krcifu69",
-  "nom": "Plat de démo",
-  "description": "",
-  "prix": "",
-  "taille": 26,
-  "statut": "pret",
-  "demo": "hfsex7y9",
-  "cree": "2026-12-23T09:59:27.495Z",
-  "modele": "plats/d-krcifu69.glb",
-  "usdz": "plats/d-krcifu69.usdz",
-  "vue": [
-   0.1589,
-   0.0805
-  ]
  }
 ]
