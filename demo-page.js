@@ -293,7 +293,15 @@ let sur = 0; $('supprimer').onclick = async () => {
 };
 
 // ---------- ce qui se voit, selon l'avancement ----------
+// sur ordinateur, on ne tourne pas autour d'un plat : un QR code passe la démo au téléphone, qui guide le film
+const TELEPHONE = matchMedia('(pointer:coarse)').matches; let relaye = '';
+function relayer() {
+  montre('filmer', TELEPHONE); $('importer').classList.toggle('principal', !TELEPHONE); $('importer').classList.toggle('bouton', !TELEPHONE); $('importer').classList.toggle('texte', TELEPHONE); if (TELEPHONE) return;
+  montre('relais', D.enLigne); $('guide').textContent = D.enLigne ? 'Filme avec ton téléphone : l’écran et une voix te disent quoi faire à chaque moment.' : 'Filme avec ton téléphone, il te guide à chaque moment. Pour passer dessus, touche « Créer la démo sans plat » : un QR code apparaîtra ici.';
+  const url = Depot.SITE + Demo.adresse(D, 'demo.html'); if (D.enLigne && relaye !== url) { relaye = url; const q = qrcode(0, 'M'); q.addData(url); q.make(); $('relaisQr').src = q.createDataURL(6, 24); }
+}
 function dessiner() {
+  relayer();
   const P = D.plat, film = D.film, filme = !!P && P.etat !== 'photos' && !D.refaire;
   montre('choixCarte', !D.carte); montre('lue', D.carte && !D.sansPdf); montre('sansCarte', D.carte && D.sansPdf); montre('pStyle', D.carte && (!D.sansPdf || saisi().nom));
   if (D.carte && !D.sansPdf) { const C = D.carte.categories, n = C.reduce((a, c) => a + (c.plats || []).length, 0); $('luTaille').textContent = `${n} plats dans ${C.length} rubriques`; $('mini').style.setProperty('--papier', D.carte.theme.fond || '#161718'); }

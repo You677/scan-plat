@@ -64,3 +64,6 @@ button,.bouton{border-radius:14px;font-size:17px;min-height:56px;background:rgb(
 /* un appareil sans 3D : le nom s'écrit sur une ligne, au-dessus de l'image du plat */
 .sans .toile{position:absolute;height:100%;display:grid;place-items:center;padding-top:60px;background:linear-gradient(#8a140a,var(--fond))}.sans .toile img{width:min(78%,320px);filter:drop-shadow(0 26px 26px rgb(30 0 0/.6))}
 .sans #nom{left:18px;width:calc(100% - 36px);top:78px;height:64px;color:var(--accent);caret-color:var(--texte);font:700 40px "Oswald";text-transform:uppercase}.sans #nom::placeholder{color:#d9805a}.sans~.travail .vue{display:none}
+/* passer la démo au téléphone */
+.relais{display:grid;grid-template-columns:132px 1fr;gap:18px;align-items:center;margin:4px 0 22px}.relais img{width:132px;border-radius:12px;image-rendering:pixelated}.relais p{margin:0}
+#sansGuide{font-size:15px;margin:10px auto 0;text-align:center}
