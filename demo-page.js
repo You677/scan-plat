@@ -203,7 +203,7 @@ const veiller = () => { if (scene) scene.dormir(occupee || !!document.querySelec
 async function animer() {
   if (lancee) return; lancee = true;
   try { const { creer } = await import('./lib/braise.js?v=8'); scene = creer($('toile'), { prise: $('prise'), champ: $('nom'), entree: $('scene'), vue: $('vue'), large: LARGE }); }
-  catch (e) { console.error(e); $('scene').classList.add('sans'); $('toile').replaceChildren(el('img', { src: 'lib/braise.webp?v=2', alt: '' })); return garnir(); }
+  catch (e) { console.error(e); $('scene').classList.add('sans'); $('toile').replaceChildren(el('img', { src: 'lib/braise.webp?v=3', alt: '' })); return garnir(); }
   garnir(); veiller(); new ResizeObserver(() => scene.mesurer()).observe(document.querySelector('.travail')); for (const d of document.querySelectorAll('dialog')) new MutationObserver(veiller).observe(d, { attributes: true, attributeFilter: ['open'] });
   if (D.plat && D.plat.etat === 'pret') platEnScene(D.plat.id); else scene.ombre();
 }
