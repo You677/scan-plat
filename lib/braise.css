@@ -1,64 +1,40 @@
-/* « Préparer une démo » : une affiche à deux encres. Le mur rouge et le plat en 3D (lib/braise.js), la feuille orange où l'on écrit. */
-:root{--fond:#ff7d1e;--surface:transparent;--ligne:#2b0402;--texte:#2b0402;--doux:#5c1504;--accent:#2b0402;--ok:#2b0402;--ko:#7a0a00;--creme:#ffe6d6;--mur:#5c0a05;color-scheme:light}
-html{background:var(--mur);scrollbar-color:var(--texte) var(--fond)}body{max-width:none;padding:0;background:none}
-::selection{background:var(--texte);color:var(--creme)}
-.scene{position:relative;height:640px;color:var(--creme)}.scene :focus-visible{outline-color:var(--creme)}
+/* « Préparer une démo » : le rouge braise, les grands titres, la carte debout. La scène en 3D est dans lib/braise.js. */
+:root{--fond:#250302;--surface:transparent;--ligne:#7a2417;--texte:#ffe6d6;--doux:#e6a68d;--accent:#ff7f22;--ok:#ffd08a;--ko:#ffb3a6}
+html,body{background:#3d0706}
+body{max-width:none;padding:0}
+.scene{position:relative;height:640px}
 .toile{position:fixed;left:0;right:0;top:0;height:100lvh;z-index:0}.toile canvas{display:block;position:absolute;inset:0}
 .prise{position:absolute;inset:0;z-index:1;cursor:grab}.prise:active{cursor:grabbing}
-.scene .retour{position:absolute;left:18px;top:calc(env(safe-area-inset-top) + 8px);z-index:4;color:var(--creme)}.scene .vers{left:auto;right:18px}
-/* posé sur les lettres en relief, qui montrent elles-mêmes ce qu'on tape et le curseur */
-#nom{position:absolute;left:10px;width:calc(100% - 20px);z-index:3;padding:0;border:0;outline:0;background:none;color:transparent;caret-color:transparent;font-size:40px;text-align:center;cursor:text;-webkit-tap-highlight-color:transparent}
-#nom::selection{background:none}#nom::placeholder{color:transparent}
-.dit{position:absolute;left:18px;right:18px;bottom:22px;z-index:2;pointer-events:none}
-#titre{margin:0;font:700 25px/1.1 "Figtree"}#intro{margin:6px 0 0;max-width:37ch;color:#ffcdb6;line-height:1.35}
-
-.travail{position:relative;z-index:2}
-.part{margin:0;border:0;border-radius:0;background:var(--fond);padding:30px 18px 38px;container-type:inline-size}.part+.part{padding-top:6px}
-#pPlat{padding-bottom:56px}.part:last-of-type{padding-bottom:calc(env(safe-area-inset-bottom) + 150px)}
-/* les titres prennent toute la largeur, comme le nom du resto */
-.part>h2{display:block;margin:0 0 18px;font:700 calc(1cqw*var(--k,25))/.98 "Oswald";letter-spacing:-.03em;text-transform:uppercase;white-space:nowrap}
-#pCarte h2{--k:26.6}#pStyle h2{--k:22}#pPlat h2{--k:18.7}#mes h2{--k:20.6}
-.sous,.consigne{color:var(--texte);font-size:17px;line-height:1.4;max-width:42ch}.consigne{margin:20px 0 18px}
-.part label:not(.tourner label,.styles label,.mesure label){margin:20px 0 0;font-size:15px}
-/* on écrit sur une ligne, pas dans une boîte */
-#cle,.part input:not([type=range],[type=file],[type=radio]),.part select{appearance:none;height:52px;padding:0;border:0;border-bottom:2px solid var(--ligne);border-radius:0;background:none;font-size:21px;font-weight:700}
-#cle::placeholder,.part input::placeholder{color:var(--doux);opacity:.72;font-weight:400}
-#cleT{font:700 58px/1 "Oswald";letter-spacing:-.03em;text-transform:uppercase;margin:0 0 18px}#cle:focus-visible,.part input:focus-visible,.part select:focus-visible{outline:0;box-shadow:0 2px 0 var(--ligne)}
-.part select{padding-right:34px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%232b0402' stroke-width='2.4'%3E%3Cpath d='m5 9 7 7 7-7'/%3E%3C/svg%3E") 100% 50%/24px no-repeat;text-overflow:ellipsis}
-.part select option{font-weight:400;background:var(--creme);color:var(--texte)}
-.ligne{display:grid;grid-template-columns:1fr 92px;gap:20px}
-.mesure{display:flex;align-items:baseline;gap:10px;margin:22px 0 0;font-size:19px}.mesure label{margin:0;font-size:inherit;color:inherit}.mesure input{width:64px!important;text-align:center;-moz-appearance:textfield}.mesure input::-webkit-inner-spin-button{appearance:none}
-button,.bouton{border-radius:3px;font-size:18px;min-height:62px}
-.principal{display:flex;width:100%;background:var(--accent);color:var(--creme);transition:transform .12s}.principal:active{transform:translateY(2px)}
-.principal:disabled{opacity:1;background:none;box-shadow:inset 0 0 0 2px var(--doux);color:var(--doux)}
-.texte{min-height:46px;padding:0;font-size:17px;font-weight:500;background:none;text-decoration-color:currentColor;text-decoration-thickness:1.5px}
-#choixCarte .texte,#avantFilm .texte{margin-top:8px}
-.msg{font-size:15px;color:var(--texte)}.msg.ko{font-weight:700}.fil{background:rgb(43 4 2/.2)}
-input[type=range]{background:linear-gradient(var(--ligne),var(--ligne)) 0 50%/100% 2px no-repeat}
-
-/* sa carte, debout, qui pivote avec la page ; la tranche a la couleur de son papier */
-.lue{grid-template-columns:min(60cqw,270px) 1fr;gap:26px;margin:8px 0 20px;perspective:900px;align-items:end}
-.mini{--bord:color-mix(in srgb,var(--papier,#222) 62%,#000);width:100%;height:auto;aspect-ratio:390/700;border-radius:3px;transform:rotateY(var(--ry,-20deg)) rotateX(5deg);transform-style:preserve-3d;box-shadow:-1px 0 0 var(--bord),-2px 1px 0 var(--bord),-3px 1px 0 var(--bord),-4px 2px 0 var(--bord),-5px 2px 0 var(--bord),30px 40px 46px rgb(110 20 0/.6);container-type:inline-size;transition:transform .25s ease-out}
+.scene .retour{position:absolute;left:18px;top:calc(env(safe-area-inset-top) + 8px);z-index:4;color:var(--texte)}
+#titre,#intro{position:absolute;left:18px;right:18px;margin:0;max-width:none;text-align:center;z-index:2;pointer-events:none}
+#titre{bottom:52px;font:700 25px/1.1 "Figtree"}#intro{bottom:24px;color:#ffc7ae}
+.travail{position:relative;z-index:2}#pPlat{padding-bottom:calc(env(safe-area-inset-bottom) + 150px)}#pPlat~.texte{position:relative;margin:-140px 18px 100px!important}
+.part,#mes{margin:0;border:0;border-radius:0;background:var(--fond);padding:30px 18px 34px;container-type:inline-size}
+.part+.part{padding-top:14px}
+/* les titres prennent toute la largeur, comme le nom du resto ; ils s'allument quand l'étape est faite */
+.part>h2,#mes h2{display:block;margin:0 0 16px;font:700 calc(1cqw*var(--k,25))/.98 "Oswald"!important;letter-spacing:-.03em;text-transform:uppercase;white-space:nowrap;color:#a5321a;transition:color .6s}
+.part.fait>h2{color:var(--accent)}#pCarte h2{--k:26.6}#pStyle h2{--k:22}#pPlat h2{--k:18.7}#mes h2{--k:14}
+.part label{font-size:15px}
+.part input:not([type=range],[type=file],[type=radio]),.part select{background:#430906;border:0;border-radius:4px;padding:16px 14px;font-size:18px}
+#nom{font:700 34px/1.1 "Oswald"!important;letter-spacing:-.01em;text-transform:uppercase;padding:12px 14px 14px!important}
+button,.bouton{border-radius:4px;background:#5c130c;min-height:58px;font-size:16px;padding:0 12px}.principal{background:var(--accent);color:#250302}
+.texte{min-height:44px;font-size:16px;background:none}
+/* sa carte, debout, qui pivote avec la page */
+.lue{grid-template-columns:min(56cqw,250px) 1fr;gap:26px;margin:26px 0 8px;perspective:900px}
+.mini{width:100%;height:auto;aspect-ratio:390/700;border-radius:8px;transform:rotateY(var(--ry,-20deg)) rotateX(5deg);transform-style:preserve-3d;box-shadow:-1px 0 0 #0c2a22,-2px 1px 0 #0c2a22,-3px 1px 0 #0c2a22,-4px 2px 0 #0a231c,-5px 2px 0 #0a231c,34px 44px 60px rgb(0 0 0/.65);container-type:inline-size;transition:transform .25s ease-out}
 .mini iframe{transform:scale(calc(100cqw/390px))}
-.lue .texte{text-align:left;justify-content:flex-start}.lue p{color:var(--texte);font-size:17px;line-height:1.3;margin-bottom:8px}
-.essai{box-shadow:none}.retenue .essai{height:150px;font-size:calc(46px*var(--k-nom))}.essai,.pellicule,.montrer,.vue-client{border-radius:3px!important}
-.geste span{color:var(--texte);font-size:17px}
+.lue .texte{padding:0;text-align:left;justify-content:flex-start}.lue b{font:700 25px/1.05 "Oswald";text-transform:uppercase}
+.retenue .essai{height:150px;font-size:calc(46px*var(--k-nom))}.essai,.pellicule,.montrer,.vue-client{border-radius:4px!important}
 .vue{height:64svh;margin:0}
-.une{display:grid;grid-template-columns:1fr auto;gap:0 16px;align-items:center;padding:14px 0;border-top:2px solid var(--ligne)}
-.une a{font:700 30px/1.05 "Oswald";letter-spacing:-.02em;text-transform:uppercase;text-decoration:none;overflow-wrap:anywhere}.une small{font-size:15px;margin-top:4px}.une button{grid-area:1/2/3/3}
-#supprimer{position:absolute;left:18px;bottom:calc(env(safe-area-inset-bottom) + 104px);color:var(--ko)}
-
-.barre{z-index:5;background:rgb(43 4 2/.97);/* pas tout à fait opaque : sinon le navigateur coupe le haut du canvas */border:0;padding-top:12px;--texte:#ffe6d6;--doux:#d99a80;--accent:#ff7d1e;--ok:#ffe6d6;--ko:#ffb3a6;color:var(--texte)}
-.barre .principal{color:#2b0402}.barre .principal:disabled{color:var(--doux)}.barre .seul:not(.principal){background:none;box-shadow:inset 0 0 0 2px var(--texte)}.barre .fil{background:rgb(255 230 214/.2)}
-#actions2{grid-template-columns:1.5fr 1fr;gap:18px}#actions2>*{white-space:nowrap}#voirCarte{justify-content:center;min-height:62px}
+.barre{z-index:5;background:rgb(22 1 1/.97);/* pas tout à fait opaque : sinon le navigateur coupe le haut du canvas */border:0;padding-top:12px}#actions2{grid-template-columns:1.35fr 1fr}#actions2>*{white-space:nowrap;padding:0 10px}
 .ing-calque{z-index:1}
 @media(min-width:900px){
  body{padding:0;display:grid;grid-template-columns:minmax(0,1fr) 540px;min-height:100vh}
  .scene{position:sticky;top:0;height:100vh}.toile{position:absolute;height:100%}.vue{display:none}
- .scene .retour{left:36px;top:18px}.scene .vers{left:auto;right:36px}.dit{left:36px;bottom:34px}#titre{font-size:28px}#intro{max-width:22ch}
- .travail{background:var(--fond)}.part{padding:36px 40px 40px}.part+.part{padding-top:8px}#supprimer{left:40px}
+ .scene .retour{left:36px;top:18px}#titre,#intro{left:36px;text-align:left}#titre{bottom:84px;font-size:28px}#intro{bottom:32px;max-width:200px}
+ .travail{background:var(--fond);box-shadow:-40px 0 80px rgb(20 0 0/.55);padding-bottom:120px}.part,#mes{padding:36px 40px 34px}.part+.part{padding-top:10px}
  .barre{left:auto;width:540px;padding:16px 40px 22px}
 }
-/* un appareil sans 3D : le nom s'écrit sur une ligne, au-dessus de l'image du plat */
-.sans .toile{position:absolute;height:100%;display:grid;place-items:center;padding-top:60px;background:var(--mur)}.sans .toile img{width:min(78%,320px);filter:drop-shadow(0 26px 26px rgb(30 0 0/.6))}
-.sans #nom{left:18px;width:calc(100% - 36px);top:78px;height:64px;color:var(--fond);caret-color:var(--creme);font:700 40px "Oswald";text-transform:uppercase;border-bottom:2px solid var(--fond);border-radius:0}.sans #nom::placeholder{color:#d9805a}.sans~.travail .vue{display:none}
+/* un appareil sans 3D : le nom écrit, et l'image du plat */
+.sans .toile{position:absolute;height:100%;display:grid;align-content:center;justify-items:center;padding:60px 16px 100px;background:linear-gradient(#a81c0c,#5e0c06)}
+.sans .toile b{font:700 64px/.98 "Oswald";text-transform:uppercase;text-align:center;letter-spacing:-.025em;color:#ff8522;text-wrap:balance}.sans .toile img{width:min(78%,320px);margin-top:-22px;filter:drop-shadow(0 26px 26px rgb(30 0 0/.6))}.sans~.travail .vue{display:none}
