@@ -46,21 +46,5 @@
    0.1532,
    0.0765
   ]
- },
- {
-  "id": "d-auykjwtj",
-  "nom": "Plat de démo",
-  "description": "",
-  "prix": "",
-  "taille": 26,
-  "statut": "pret",
-  "demo": "ndcuusas",
-  "cree": "2026-12-23T09:43:44.753Z",
-  "modele": "plats/d-auykjwtj.glb",
-  "usdz": "plats/d-auykjwtj.usdz",
-  "vue": [
-   0.1587,
-   0.0802
-  ]
  }
 ]
