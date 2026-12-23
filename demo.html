@@ -3,30 +3,58 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#161718">
+<meta name="theme-color" content="#090807">
 <title>Préparer une démo</title>
 <link rel="stylesheet" href="lib/fonts/fonts.css?v=7">
 <link rel="stylesheet" href="lib/admin.css?v=6">
+<script type="importmap">{"imports":{"three":"./lib/three/three.module.js","three/addons/":"./lib/three/"}}</script>
+<link rel="modulepreload" href="lib/three/three.core.js"><link rel="modulepreload" href="lib/three/three.module.js">
 <style>
-  body{padding-bottom:calc(env(safe-area-inset-bottom) + 150px)}
-  .part{border-top:1px solid var(--ligne);padding:4px 0 14px;margin-top:18px}
-  .part>h2{display:flex;align-items:center;gap:10px;font-size:20px;margin:20px 0 6px;min-height:28px}
-  /* une partie finie est cochée au pinceau */
-  .part>h2 svg{width:30px;height:26px;overflow:visible;color:var(--accent);opacity:0}
-  .part.fait>h2 svg{opacity:1}.part.fait>h2 svg path{animation:coche .5s cubic-bezier(.4,.1,.2,1) both}
-  @keyframes coche{from{clip-path:inset(-20% 100% -20% 0)}to{clip-path:inset(-20% -10% -20% 0)}}
-  .deux{display:grid;grid-template-columns:1fr 1fr;gap:8px}.deux.large{grid-template-columns:1.5fr 1fr}
+  /* La nuit, une vitrine éclairée ; dessous, le comptoir où on travaille. --lum : la lumière du projecteur, de 0 à 1 (vitrine.js) */
+  :root{--fond:#0c0a08;--surface:#1a1612;--ligne:#352c22;--texte:#f7efe2;--doux:#b3a694;--accent:#ffdca8;--laiton:#d9a556;--vitre:min(54svh,540px);--repli:min(31svh,300px);--lum:0}
+  html{background:var(--fond);scroll-padding-top:calc(var(--repli) + 26px)}
+  body{max-width:none;padding:0 0 calc(env(safe-area-inset-bottom) + 130px)}
+  #vitrine{position:sticky;top:0;z-index:3;height:var(--vitre);background:#090807;overflow:hidden;cursor:grab;-webkit-user-select:none;user-select:none;clip-path:inset(0 0 var(--cache,0px))}
+  #vitrine:active{cursor:grabbing}#vitrine canvas{display:block}
+  #vitrine nav{position:absolute;inset:calc(env(safe-area-inset-top) + 6px) 18px auto;display:flex;justify-content:space-between;z-index:1}
+  #vitrine nav a{display:inline-flex;align-items:center;gap:6px;min-height:44px;color:var(--texte);opacity:.72;text-decoration:none;font-size:15px}#vitrine nav a:hover{opacity:1}
+  #vitrine nav{transition:opacity .25s,visibility .25s}#vitrine.repliee nav{opacity:0;visibility:hidden}
+  /* un téléphone sans 3D garde l'image du plat, et le nom écrit devant */
+  #vitrine.sans{background:radial-gradient(60% 50% at 50% 62%,#3a2a17,#090807)}#vitrine.sans::after{content:"";position:absolute;inset:34% 12% 6%;background:url(plats/vignettes/couscous-s9sf.webp) 50%/contain no-repeat}
+  #enseigne{display:none}.sans #enseigne{display:block;position:absolute;inset:17% 20px auto;margin:0;text-align:center;font:800 40px/1.05 "Bricolage",system-ui;color:var(--accent)}
+  /* le rebord de la vitrine, en laiton : la page passe dessous */
+  #rebord{position:sticky;top:var(--repli);z-index:3;height:7px;background:linear-gradient(#ffe1a6,#b98440 34%,#6d4a22 75%,#2a1c0d);filter:brightness(calc(.28 + .72*var(--lum)));box-shadow:0 14px 26px 4px #0c0a08}
+  html.libre{scroll-padding-top:22px}.libre #vitrine,.libre #rebord{position:relative;top:0}
+  #comptoir{position:relative;max-width:640px;margin:0 auto;padding:30px 20px 20px}
+  #comptoir::before{content:"";position:absolute;z-index:-1;left:50%;top:0;width:100vw;height:340px;transform:translateX(-50%);background:radial-gradient(74% 100% at 54% 0,rgb(255 205 140/.2),rgb(255 190 120/.05) 55%,transparent 78%);opacity:var(--lum);pointer-events:none}
+  h1{font:800 27px/1.1 "Bricolage","Figtree",system-ui,sans-serif;letter-spacing:-.015em;margin:0 0 8px}
+  .sous{font-size:15px;margin-bottom:16px}
+  /* le nom s'écrit en grand, comme sur l'enseigne */
+  #nom{font:800 32px/1.1 "Bricolage","Figtree",system-ui,sans-serif;letter-spacing:-.01em;padding:6px 0 12px;border:0;border-bottom:2px solid var(--ligne);border-radius:0;background:none;color:var(--accent);caret-color:var(--accent);outline:0;transition:border-color .25s,box-shadow .25s}
+  #nom:focus{border-color:var(--accent);box-shadow:0 14px 18px -14px rgb(255 205 140/.55)}
+  input:not([type=range],[type=file],[type=radio]),select{border-radius:8px}
+  /* une étape s'éclaire quand vient son tour, et reste allumée une fois faite */
+  .part{padding:0 0 10px;margin-top:40px}
+  .part>h2{display:flex;align-items:center;gap:12px;font:800 27px/1.1 "Bricolage","Figtree",system-ui,sans-serif;letter-spacing:-.015em;margin:0 0 12px;color:#7d7060;transition:color .5s,text-shadow .5s}
+  .part.tour>h2{color:var(--texte)}.part.fait>h2{color:#ffe7c2;text-shadow:0 0 18px rgb(255 190 110/.55),0 0 2px rgb(255 220 170/.5)}
+  .part>h2 svg{width:26px;height:22px;overflow:visible;fill:none;stroke:#ffe7c2;stroke-width:3.4;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:44;stroke-dashoffset:44;filter:drop-shadow(0 0 5px rgb(255 190 110/.8))}
+  .part.fait>h2 svg{stroke-dashoffset:0;transition:stroke-dashoffset .5s .1s cubic-bezier(.4,.1,.2,1)}
+  .deux{display:grid;grid-template-columns:1fr 1fr;gap:10px}.deux.large{grid-template-columns:1.5fr 1fr}
   .seul{width:100%}
+  /* les boutons : un caisson lumineux pour avancer, du verre fumé pour le reste */
+  button,.bouton{min-height:52px;border-radius:9px;font-size:16px;background:#1d1813;box-shadow:inset 0 0 0 1px rgb(217 165 86/.34)}
+  .principal{background:linear-gradient(#fff6e6,#ffdda6);color:#24180a;box-shadow:inset 0 0 0 1px #fffaf0,0 0 30px rgb(255 190 110/.32)}
+  .principal:active{background:#ffeccb}button:disabled{box-shadow:none}
   .choisir{position:relative;overflow:hidden}.choisir input[type=file]{position:absolute;inset:0;opacity:0;cursor:pointer;padding:0;min-height:100%}
   .choisir:focus-within{outline:2px solid var(--texte);outline-offset:3px}
-  .texte{display:inline-flex;align-items:center;width:auto;min-height:44px;padding:0;background:none;color:var(--texte);font-weight:400;text-decoration:underline;text-underline-offset:4px;text-decoration-color:var(--doux)}
+  .texte{display:inline-flex;align-items:center;width:auto;min-height:44px;padding:0;background:none;box-shadow:none;color:var(--texte);font-weight:400;text-decoration:underline;text-underline-offset:4px;text-decoration-color:var(--laiton)}
   .texte:disabled{opacity:.4}.liens{display:flex;flex-wrap:wrap;align-items:center;column-gap:22px}.liens .texte{margin:0}
-  .fil{height:3px;border-radius:2px;background:var(--ligne);overflow:hidden;margin-top:9px}.fil i{display:block;height:100%;width:0;background:var(--accent);transition:width .3s}
+  .fil{height:3px;border-radius:2px;background:var(--ligne);margin-top:11px}.fil i{display:block;height:100%;width:0;border-radius:2px;background:var(--accent);box-shadow:0 0 12px 1px rgb(255 190 110/.8);transition:width .3s}
 
-  .lue{display:grid;grid-template-columns:132px 1fr;gap:18px;margin-top:16px;align-items:start}
-  .mini{position:relative;width:132px;height:244px;border-radius:12px;overflow:hidden;background:var(--surface);padding:0;min-height:0;box-shadow:0 0 0 1px var(--ligne),0 14px 30px rgb(0 0 0/.45)}
+  .lue{display:grid;grid-template-columns:132px 1fr;gap:18px;align-items:start}
+  .mini{position:relative;width:132px;height:244px;border-radius:6px;overflow:hidden;background:var(--surface);padding:0;min-height:0;box-shadow:0 0 0 1px rgb(217 165 86/.4),0 14px 34px #000,0 0 34px rgb(255 190 110/.12)}
   .mini iframe{position:absolute;left:0;top:0;width:390px;height:721px;border:0;transform:scale(.33846);transform-origin:0 0;pointer-events:none}
-  .lue b{display:block;font-size:17px;line-height:1.25;margin:6px 0 2px}.lue p{margin:0;color:var(--doux);font-size:15px}
+  .lue b{display:block;font-size:19px;line-height:1.25;margin:4px 0 2px}.lue p{margin:0;color:var(--doux);font-size:15px}
 
   /* les ambiances, écrites sur le fond de sa carte */
   .styles{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:14px 10px;margin-top:12px}
@@ -38,7 +66,7 @@
   .styles .texte{justify-self:start}
   .retenue .essai{height:104px;margin:12px 0 10px;font-size:calc(31px*var(--k-nom))}
 
-  .pellicule{display:block;width:100%;max-height:58vh;object-fit:contain;border-radius:12px;background:#0c0c0d;margin-top:14px}
+  .pellicule{display:block;width:100%;max-height:58vh;object-fit:contain;border-radius:8px;background:#0c0c0d;margin-top:14px}
   .geste{margin:0 0 10px;padding-top:14px;min-height:80px}.geste span{display:block;color:var(--doux);font-size:15px}
   .geste b{display:block;font:var(--g-nom,700) calc(27px*var(--k-nom,1))/1.15 var(--noms,"Figtree",system-ui,sans-serif);letter-spacing:var(--e-nom,0);text-transform:var(--casse-nom,none);margin-top:4px}
   .montrer,.vue-client{border-radius:12px;margin:0 auto;max-height:62vh;max-width:100%}
@@ -48,8 +76,10 @@
   input[type=range]::-webkit-slider-thumb{appearance:none;width:30px;height:30px;border-radius:50%;background:var(--accent);border:0;cursor:grab}
   input[type=range]::-moz-range-thumb{width:30px;height:30px;border-radius:50%;background:var(--accent);border:0;cursor:grab}
 
-  .barre{position:fixed;left:0;right:0;bottom:0;z-index:4;background:var(--fond);border-top:1px solid var(--ligne);padding:12px 18px calc(env(safe-area-inset-bottom) + 12px)}
-  .barre>*{max-width:604px;margin:0 auto}.barre .msg{margin:8px auto 0}.barre .msg:empty{display:none}
+  .barre{position:fixed;left:0;right:0;bottom:0;z-index:4;background:linear-gradient(transparent,#0c0a08 26px);padding:30px 20px calc(env(safe-area-inset-bottom) + 14px);transition:transform .45s cubic-bezier(.2,.8,.2,1),visibility .45s}
+  .barre .discret{background:none;box-shadow:none;color:var(--doux);font-weight:400;min-height:44px}
+  .barre.vide{transform:translateY(100%);visibility:hidden}
+  .barre>*{max-width:600px;margin:0 auto}.barre .msg{margin:8px auto 0}.barre .msg:empty{display:none}
 
   .une{display:grid;grid-template-columns:1fr auto;gap:2px 12px;align-items:center;padding:14px 0;border-top:1px solid var(--ligne)}
   .une b{font-size:17px;line-height:1.25}.une small{grid-column:1;color:var(--doux);font-size:14px}
@@ -58,14 +88,24 @@
   dialog{border:0;padding:0;margin:0;width:100vw;max-width:none;height:100dvh;max-height:none;background:var(--fond);color:var(--texte)}
   dialog .croix{position:absolute;right:14px;top:calc(env(safe-area-inset-top) + 12px);z-index:3;width:44px;min-height:44px;height:44px;padding:0;border-radius:50%;background:rgb(0 0 0/.55);color:#fff}
   #grand iframe{display:block;width:100%;max-width:480px;height:100%;margin:0 auto;border:0}
-  /* l'écran qu'on tend au restaurateur : son nom, ses couleurs, le QR */
-  #affiche[open]{display:grid;place-items:center;background-size:cover;background-position:50%}
-  #affiche .c{display:grid;justify-items:center;gap:26px;padding:70px 24px 40px;text-align:center;color:var(--encre)}
-  #affiche h2{margin:0;font:700 30px/1.15 var(--titre);text-wrap:balance;max-width:14em}
-  #affiche .q{background:#fff;border-radius:18px;padding:16px;line-height:0;box-shadow:0 20px 50px rgb(0 0 0/.35)}#affiche .q img{width:min(66vw,300px);height:auto;image-rendering:pixelated}
-  #affiche p{margin:0;font-size:18px;line-height:1.4;max-width:22em;text-wrap:balance}
+  /* l'écran qu'on tend au restaurateur : la vitrine en grand, et son QR code qui s'éclaire */
+  #affiche[open]{display:flex;flex-direction:column;background:#0c0a08;overflow:auto}
+  #affiche #vitrine{position:relative;flex:1 1 50dvh;min-height:270px;height:auto;clip-path:none}#affiche #vitrine nav{display:none}
+  #affiche .c{position:relative;display:grid;justify-items:center;gap:16px;padding:22px 24px calc(env(safe-area-inset-bottom) + 18px);text-align:center}
+  #affiche .c::before{content:"";position:absolute;inset:0 0 auto;height:6px;background:linear-gradient(#ffe1a6,#b98440 34%,#6d4a22 75%,#2a1c0d)}
+  #affiche .q{background:#fff;border-radius:6px;padding:13px;line-height:0;animation:tube 1.1s .5s both}
+  #affiche .q img{width:min(56vw,31dvh,300px);height:auto;image-rendering:pixelated}
+  @keyframes tube{0%,14%,30%{filter:brightness(.12);box-shadow:none}8%,36%{filter:brightness(1);box-shadow:0 0 60px rgb(255 226 180/.5)}46%{filter:brightness(.4)}60%,100%{filter:none;box-shadow:0 0 0 1px #fff,0 0 70px 6px rgb(255 226 180/.42)}}
+  #affiche p{margin:0;font-size:17px;line-height:1.4;max-width:22em;text-wrap:balance}
   #affiche .deux{width:min(88vw,360px)}
-  #affiche .bouton,#affiche .deux button{background:rgb(127 127 127/.22);color:inherit}
+
+  @media (min-width:900px){      /* sur un ordinateur, la vitrine prend tout le côté gauche */
+    :root{--vitre:100dvh;--repli:0px}html{scroll-padding-top:30px}
+    body{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(420px,1fr);padding-bottom:0}
+    #vitrine,.libre #vitrine{grid-row:1;position:sticky;top:0}#rebord{display:none}#comptoir{padding:64px 48px 150px;margin:0;max-width:680px}#comptoir::before{left:0;transform:none;width:100%;background:radial-gradient(90% 90% at 0 30%,rgb(255 205 140/.14),transparent 76%);height:100vh}
+    .barre{left:auto;right:0;width:43.4vw;padding-inline:48px}#affiche #vitrine{height:auto}#affiche .q img{width:min(28vh,300px)}
+  }
+  @media (prefers-reduced-motion:reduce){*,::before,::after{animation-duration:.01s!important;animation-delay:0s!important;transition-duration:.01s!important}}
 </style>
 </head>
 <body>
@@ -74,17 +114,17 @@
   <symbol id="i-retour" viewBox="0 0 24 24"><path d="M14 5l-7 7 7 7"/></symbol>
   <symbol id="i-video" viewBox="0 0 24 24"><rect x="3" y="6" width="13" height="12" rx="2"/><path d="m16 10 5-3v10l-5-3"/></symbol>
 </svg>
-<a class="retour" id="retour" href="plats.html"><svg class="ico" aria-hidden="true"><use href="#i-retour"/></svg><span>Mes plats</span></a>
+<div id="vitrine"><nav><a id="retour" href="plats.html"><svg class="ico" aria-hidden="true"><use href="#i-retour"/></svg><span>Mes plats</span></a><a id="versMes" class="hide" href="#mes">Mes démos</a></nav><p id="enseigne" aria-hidden="true"></p></div>
+<div id="rebord"></div>
+<main id="comptoir">
 <h1 id="titre">Préparer une démo</h1>
-<p class="sous" id="intro">La carte du resto, un plat filmé, et tu repars avec un QR code à lui faire scanner.</p>
-
-<section id="mes" class="hide"><div id="liste"></div><h2 style="font-size:20px;margin-top:38px">Nouvelle démo</h2></section>
+<p class="sous" id="intro">Sa carte, un plat filmé, et son QR code est prêt.</p>
+<label for="nom" style="margin-top:20px">Nom du resto</label><input id="nom" maxlength="60" autocomplete="off" autocapitalize="words" enterkeyhint="done">
 
 <section class="part" id="pCarte">
-  <h2>Sa carte <svg viewBox="0 0 30 26" aria-hidden="true"></svg></h2>
-  <label for="nom">Nom du resto</label><input id="nom" maxlength="60" autocomplete="off">
+  <h2>Sa carte <svg viewBox="0 0 26 22" aria-hidden="true"><path d="M3 12l7 7L23 3"/></svg></h2>
   <div id="choixCarte">
-    <div class="deux large" style="margin-top:14px"><span class="bouton principal choisir">Choisir sa carte en PDF<input type="file" id="pdf" accept="application/pdf,.pdf" aria-label="Choisir sa carte en PDF"></span><button type="button" id="sansPdf">Pas de PDF</button></div>
+    <div class="deux large"><span class="bouton principal choisir">Choisir sa carte en PDF<input type="file" id="pdf" accept="application/pdf,.pdf" aria-label="Choisir sa carte en PDF"></span><button type="button" id="sansPdf">Pas de PDF</button></div>
     <p class="msg" id="msgCarte" aria-live="polite"></p><div class="fil hide" id="filCarte"><i></i></div>
   </div>
   <div class="lue hide" id="lue">
@@ -94,14 +134,14 @@
 </section>
 
 <section class="part hide" id="pStyle">
-  <h2>L’ambiance du plat en 3D <svg viewBox="0 0 30 26" aria-hidden="true"></svg></h2>
+  <h2>L’ambiance <svg viewBox="0 0 26 22" aria-hidden="true"><path d="M3 12l7 7L23 3"/></svg></h2>
   <p class="sous" id="pourquoi"></p>
   <div class="retenue hide" id="retenue"><div class="essai"></div><button type="button" class="texte" id="changerStyle">Changer d’ambiance</button></div>
   <div class="styles hide" id="styles" role="radiogroup" aria-label="Ambiance"></div>
 </section>
 
 <section class="part" id="pPlat">
-  <h2>Le plat filmé <svg viewBox="0 0 30 26" aria-hidden="true"></svg></h2>
+  <h2>Le plat filmé <svg viewBox="0 0 26 22" aria-hidden="true"><path d="M3 12l7 7L23 3"/></svg></h2>
   <div id="quelPlat" class="hide"><label for="plat">Quel plat de sa carte ?</label><select id="plat"></select></div>
   <div id="autrePlat">
     <label for="pNom">Nom du plat</label><input id="pNom" maxlength="70" autocomplete="off">
@@ -110,7 +150,7 @@
   </div>
   <div id="avantFilm">
     <label for="taille">Largeur de l’assiette, en cm</label><input id="taille" type="number" inputmode="decimal" value="26" min="5" max="80">
-    <p class="sous" style="margin:18px 0 12px">Pose l’assiette seule sur une table bien éclairée. Une minute suffit : un tour d’en haut, un de biais, un de côté.</p>
+    <p class="sous" style="margin:18px 0 12px">Pose l’assiette seule sur une table bien éclairée. Un seul film, sans couper : un tour d’en haut, un de biais, un presque au ras de la table. Je te guide.</p>
     <div class="deux large"><button type="button" class="principal" id="filmer"><svg class="ico" aria-hidden="true"><use href="#i-video"/></svg>Filmer le plat</button><span class="bouton choisir">Importer<input type="file" id="video" accept="video/*" aria-label="Importer une vidéo du plat"></span></div>
   </div>
   <canvas class="pellicule hide" id="pellicule"></canvas>
@@ -131,14 +171,16 @@
   <div id="platPret" class="liens hide" style="margin-top:12px"><a class="texte" id="ajuster">Ajuster les flèches</a><button type="button" class="texte" id="refaireFilm2">Refaire le film</button></div>
 </section>
 <button type="button" class="texte hide" id="supprimer" style="color:var(--ko);margin-top:20px">Supprimer cette démo</button>
+<section id="mes" class="part tour hide"><h2>Mes démos</h2><div id="liste"></div></section>
+</main>
 
-<div class="barre"><div id="actions"><button type="button" class="principal seul" id="creer" disabled>Créer la démo</button></div>
-  <div class="deux hide" id="actions2"><button type="button" class="principal" id="montrerQr">Montrer le QR code</button><a class="bouton" id="voirCarte" target="_blank" rel="noopener">Voir la carte</a></div>
+<div class="barre vide" id="barre"><div id="actions"><button type="button" class="principal seul hide" id="versPlat">Passer au plat</button><button type="button" class="principal seul" id="creer" disabled>Créer la démo</button></div>
+  <div class="deux large hide" id="actions2"><button type="button" class="principal" id="montrerQr">Montrer le QR code</button><a class="bouton" id="voirCarte" target="_blank" rel="noopener">Voir la carte</a></div>
   <p class="msg" id="msg" aria-live="polite"></p><div class="fil hide" id="fil"><i></i></div></div>
 
 <dialog id="grand" aria-label="La carte"><button type="button" class="croix" aria-label="Fermer"><svg class="ico"><use href="#i-x"/></svg></button><iframe title="La carte"></iframe></dialog>
-<dialog id="affiche" aria-labelledby="afNom"><button type="button" class="croix" aria-label="Fermer"><svg class="ico"><use href="#i-x"/></svg></button>
-  <div class="c"><h2 id="afNom"></h2><div class="q"><img id="afQr" alt="QR code de la carte"></div><p>Scannez avec votre téléphone : votre carte s’ouvre, avec votre plat en 3D.</p>
+<dialog id="affiche" aria-label="Le QR code de sa carte"><button type="button" class="croix" aria-label="Fermer"><svg class="ico"><use href="#i-x"/></svg></button>
+  <div class="c"><div class="q"><img id="afQr" alt="QR code de la carte"></div><p>Scannez avec votre téléphone : votre carte s’ouvre, avec votre plat en 3D.</p>
   <div class="deux"><a class="bouton" id="afDl">Télécharger</a><button type="button" id="afLien">Envoyer le lien</button></div></div></dialog>
 <dialog id="reglage" aria-labelledby="cleT"><button type="button" class="croix" aria-label="Fermer"><svg class="ico"><use href="#i-x"/></svg></button>
   <form method="dialog" style="max-width:420px;margin:0 auto;padding:90px 22px" id="cleForm"><h2 id="cleT" style="font-size:22px;margin:0 0 6px">Ta clé GitHub</h2><p class="sous" id="cleTexte">Une seule fois par appareil. Elle reste ici et sert à enregistrer tes démos sur ton site.</p>
@@ -151,12 +193,12 @@
 <script src="lib/ambiance.js?v=1"></script>
 <script src="lib/depot.js?v=2"></script>
 <script src="lib/coffre.js?v=1"></script>
-<script src="lib/demo.js?v=1"></script>
+<script src="lib/demo.js?v=2"></script>
 <script src="lib/mes-demos.js?v=1"></script>
 <script src="lib/tour.js?v=1"></script>
-<script src="lib/scan.js?v=1"></script>
-<script src="lib/film.js?v=1"></script>
+<script src="lib/scan.js?v=2"></script>
+<script src="lib/film.js?v=2"></script>
 <script src="lib/montrer.js?v=1"></script>
-<script src="demo-page.js?v=4"></script>
+<script src="demo-page.js?v=5"></script>
 </body>
 </html>
