@@ -119,8 +119,12 @@ def ecarter(rec):
     presque rien en commun avec les autres. Puis celles dont les repères tombent à côté, ou qui tiennent à trop peu de repères pour être sûres."""
     L = sorted((i for i in rec.images.values() if i.has_pose), key=lambda i: i.name); n = len(L); C = np.array([i.projection_center() for i in L]); D = np.linalg.norm(C[:, None] - C, axis=2)
     pas = np.median(np.diag(D, 1)); loin = np.abs(np.arange(n)[:, None] - np.arange(n)); chaine = connected_components((loin <= 3) & (D < np.minimum(4 * loin, 6) * pas), directed=False)[1]
-    vus = [{p.point3D_id for p in i.points2D if p.has_point3D()} for i in L]; sures = set().union(*(v for v, c in zip(vus, chaine) if c == np.bincount(chaine).argmax()))
-    fausses = [i for i, v in zip(L, vus) if len(v & sures) < 0.2 * len(v)]
+    vus = [{p.point3D_id for p in i.points2D if p.has_point3D()} for i in L]; repere = lambda c: set().union(*(v for v, k in zip(vus, chaine) if k == c))
+    # on part du plus long morceau de film sans saut ; un autre morceau est sûr aussi dès que trois de ses photos voient les mêmes repères que les morceaux sûrs
+    surs = {np.bincount(chaine).argmax()}; sures = repere(*surs); liees = lambda: [len(v & sures) >= 0.2 * len(v) for v in vus]
+    while neufs := {c for c, nb in enumerate(np.bincount(chaine, liees())) if nb >= 3} - surs:
+        surs |= neufs; sures = sures.union(*map(repere, neufs))
+    fausses = [i for i, c, liee in zip(L, chaine, liees()) if c not in surs and not liee]
     for tour in range(4):
         if fausses:
             print('photos mal placées, écartées :', ' '.join(i.name for i in fausses), flush=True)

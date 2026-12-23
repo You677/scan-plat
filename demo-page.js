@@ -17,7 +17,7 @@ const vide = () => ({ id: Demo.nouvelId(), cle: Coffre.nouvelleCle(), cree: new 
 // ---------- la vitrine de nuit, en haut de la page (lib/vitrine.js) : elle se remplit avec ce qu'on sait déjà ----------
 const COUSCOUS = { modele: 'plats/couscous-s9sf.glb', leger: 'plats/vignettes/couscous-s9sf.glb' }, vitrine = $('vitrine');      // le plat d'exemple, avant le sien
 let V = null, Vit = null, enVitrine = { plat: Demo.lien() ? undefined : COUSCOUS }, regard = '', cache = false, filmeEnCours = false;
-const prete = import('./lib/vitrine.js?v=1').then((m) => { Vit = m; V = m.creer(vitrine, { mesure: visible }); garnir(); replier(); peindre(); }).catch((e) => { console.error(e); vitrine.classList.add('sans'); document.documentElement.style.setProperty('--lum', 1); garnir(); });
+const prete = import('./lib/vitrine.js?v=2').then((m) => { Vit = m; V = m.creer(vitrine, { mesure: visible }); garnir(); replier(); peindre(); }).catch((e) => { console.error(e); vitrine.classList.add('sans'); document.documentElement.style.setProperty('--lum', 1); garnir(); });
 // ce qu'on en voit : toute sa hauteur en haut de la page, puis elle se replie quand on descend
 const large = matchMedia('(min-width:900px)'), repli = () => $('rebord').getBoundingClientRect().top - vitrine.getBoundingClientRect().top;
 function visible(h) { return large.matches || $('affiche').open ? h : Math.max(60, Math.min(h, repli())); }
