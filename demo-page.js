@@ -16,11 +16,13 @@ const vide = () => ({ id: Demo.nouvelId(), cle: Coffre.nouvelleCle(), cree: new 
 
 // ---------- sa carte ----------
 const nomResto = () => $('nom').value.trim();
-$('nom').oninput = () => { modifie(); $('luNom').textContent = nomResto(); garnir(); };
+$('nom').oninput = () => { modifie(); garnir(); };
+for (const e of ['focus', 'blur', 'keyup', 'pointerup', 'input']) $('nom').addEventListener(e, () => scene && scene.curseur(document.activeElement === $('nom') ? $('nom').selectionStart : -1));
+$('nom').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('nom').blur(); });
 $('pdf').onchange = async () => {
   const f = $('pdf').files[0]; $('pdf').value = ''; if (!f) return;
   const fil = $('filCarte').firstChild; let part = 6; const dire = (t, c = '') => { $('msgCarte').textContent = t; $('msgCarte').className = 'msg ' + c; };
-  dire('J’ouvre le PDF…'); montre('filCarte', true); fil.style.width = part + '%';
+  dire('Ouverture du PDF…'); montre('filCarte', true); fil.style.width = part + '%';
   try {
     const { lireCarte } = await import('./lib/importe-pdf.js?v=6');
     const o = await lireCarte(new Uint8Array(await f.arrayBuffer()), (t) => { dire(t); part += (94 - part) * 0.12; fil.style.width = part + '%'; });
@@ -28,15 +30,15 @@ $('pdf').onchange = async () => {
     dire(''); ambiance(); modifie(); dessiner(); garnir(); if (scene) scene.elan(9); $('pCarte').scrollIntoView({ behavior: 'smooth', block: 'start' });
   } catch (e) {
     console.error(e);
-    dire(e.code === 'photo' ? 'Cette carte est une photo rangée dans un PDF : je ne peux pas lire son texte. Demande au resto le PDF envoyé à l’imprimeur, ou continue avec « Pas de PDF ».'
-      : e.code === 'vide' ? 'Je n’ai pas trouvé de plats dans ce PDF. Essaie avec un autre fichier, ou continue avec « Pas de PDF ».' : 'Ce PDF ne s’ouvre pas. Essaie avec un autre fichier.', 'ko');
+    dire(e.code === 'photo' ? 'Ce PDF est une photo de la carte, son texte ne se lit pas. Demande au resto le PDF envoyé à l’imprimeur, ou continue sans PDF.'
+      : e.code === 'vide' ? 'Aucun plat trouvé dans ce PDF. Essaie avec un autre fichier, ou continue sans PDF.' : 'Ce PDF ne s’ouvre pas. Essaie avec un autre fichier.', 'ko');
   } finally { montre('filCarte', false); }
 };
 $('sansPdf').onclick = async () => {
   modeles = modeles || Object.fromEntries(await Promise.all(Object.entries(MODELES).map(async ([s, r]) => { const t = { ...(await Depot.json(`restos/${r}.json`)).theme }; delete t.enseigne; return [s, t]; })));
   Object.assign(D, { carte: { nom: '', theme: {}, categories: [{ nom: 'À la carte', plats: [] }] }, fichiers: new Map(), sansPdf: true, choix: null, sur: false }); ambiance(); modifie(); $('nom').value ? $('pNom').focus() : $('nom').focus();
 };
-$('autrePdf').onclick = () => { D.carte = null; dessiner(); };
+$('autrePdf').onclick = $('ajouterPdf').onclick = () => { D.carte = null; dessiner(); };
 
 // ---------- son ambiance : choisie d'après la carte, avec une question seulement s'il y a un doute ----------
 const guillemets = (l) => l.length < 2 ? l.join('') : l.slice(0, -1).join(', ') + ' et ' + l[l.length - 1];
@@ -66,7 +68,7 @@ function dessinerStyle() {
   if (!D.carte) return; const S = Lettrage.STYLES, A = D.avis || {}, ouvert = D.question || D.liste;
   $('pourquoi').textContent = D.question ? 'Deux ambiances peuvent lui aller. Laquelle ressemble le plus au resto ?'
     : D.liste ? 'Choisis celle qui ressemble au resto.' : `${S[D.style].nom}${D.sur ? '.' : `, choisie d’après sa carte${A.indices && A.indices.length ? ' (' + guillemets(A.indices.slice(0, 3)) + ')' : ''}.`}`;
-  montre('retenue', !ouvert); montre('styles', ouvert); echantillon($('retenue').firstElementChild, D.style); $('pStyle').classList.toggle('fait', !ouvert);
+  montre('retenue', !ouvert); montre('styles', ouvert); echantillon($('retenue').firstElementChild, D.style);
   $('styles').replaceChildren(...(ouvert ? (D.liste ? Object.keys(S) : [A.style, A.doute]) : []).map((id) => {
     const x = el('span', { class: 'essai' }), i = el('input', { type: 'radio', name: 'style', value: id, checked: !D.question && id === D.style, onclick() { Object.assign(D, { style: id, sur: true, question: false, liste: false }); modifie(); habiller(); } });
     echantillon(x, id); return el('label', {}, i, x, S[id].nom);
@@ -91,7 +93,7 @@ let retard = 0; for (const i of ['pNom', 'pPrix', 'pDesc']) $(i).oninput = () =>
 const direFilm = (t, c = '') => { $('msgFilm').textContent = t; $('msgFilm').className = 'msg ' + c; };
 $('filmer').onclick = async () => {
   if (!Depot.cle()) return demanderCle();
-  let r; occupee = true; veiller(); try { r = await Scan.filmer(); } catch (e) { console.error(e); return direFilm('Je n’ai pas accès à la caméra. Autorise-la pour ce site dans les réglages du téléphone, ou importe une vidéo.', 'ko'); } finally { occupee = false; veiller(); }
+  let r; occupee = true; veiller(); try { r = await Scan.filmer(); } catch (e) { console.error(e); return direFilm('La caméra est bloquée. Autorise-la pour ce site dans les réglages du téléphone, ou importe une vidéo.', 'ko'); } finally { occupee = false; veiller(); }
   if (r) traiter(r.blob, r.dur, r.couvert, r.chemin);
 };
 $('video').onclick = (e) => { if (!Depot.cle()) { e.preventDefault(); demanderCle(); } };
@@ -104,7 +106,7 @@ function partir(P, k, photos) {
 async function traiter(video, duree, couvert = 1, chemin = null) {
   if (D.plat) D.vieux.push(D.plat.id); if (T) { T.finir(); T = null; }
   const P = { id: 'd-' + Demo.nouvelId(), cree: '', etat: 'photos', parts: {}, paquets: [] }; Object.assign(D, { plat: P, film: null, faits: [], passes: [], attente: null, montre: false, refaire: false }); modifie(); dessiner(); occupee = true; veiller();
-  const c = $('pellicule'), fil = $('filFilm').firstChild; montre('pellicule', true); montre('filFilm', true); direFilm('Je garde les photos les plus nettes. Laisse cette page ouverte.'); c.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  const c = $('pellicule'), fil = $('filFilm').firstChild; montre('pellicule', true); montre('filFilm', true); direFilm('Tri des photos les plus nettes. Garde cette page ouverte.'); c.scrollIntoView({ behavior: 'smooth', block: 'center' });
   try {
     let lot = []; const film = await Film.photos(video, { duree, chemin,
       avance(k, t) { fil.style.width = k * 100 + '%'; if (c.width !== t.width) { c.width = t.width; c.height = t.height; } c.getContext('2d').drawImage(t, 0, 0); },
@@ -195,13 +197,13 @@ document.querySelectorAll('dialog .croix').forEach((b) => { b.onclick = () => b.
 
 // ---------- la scène en 3D, en haut de la page (lib/braise.js) : le nom du resto et son plat, ou le couscous d'exemple avant lui ----------
 let scene = null, lancee = false, occupee = false; const LARGE = matchMedia('(min-width:900px)');
-const garnir = () => { const n = nomResto() || 'Ton prochain resto'; if (scene) scene.nom(n); else if ($('scene').classList.contains('sans')) $('toile').querySelector('b').textContent = n; };
+const garnir = () => { const n = nomResto(); if (scene) scene.nom(n || 'Nom du resto', !!n); montre('intro', !n && !D.ouverte); };
 // elle s'arrête pendant qu'on filme ou qu'on trie les photos, et derrière une fenêtre ouverte
 const veiller = () => { if (scene) scene.dormir(occupee || !!document.querySelector('dialog[open]')); };
 async function animer() {
   if (lancee) return; lancee = true;
-  try { const { creer } = await import('./lib/braise.js?v=2'); scene = creer($('toile'), { prise: $('prise'), entree: $('scene'), vue: $('vue'), large: LARGE }); }
-  catch (e) { console.error(e); $('scene').classList.add('sans'); $('toile').replaceChildren(el('b'), el('img', { src: 'lib/braise.webp', alt: '' })); return garnir(); }
+  try { const { creer } = await import('./lib/braise.js?v=3'); scene = creer($('toile'), { prise: $('prise'), champ: $('nom'), entree: $('scene'), vue: $('vue'), large: LARGE }); }
+  catch (e) { console.error(e); $('scene').classList.add('sans'); $('toile').replaceChildren(el('img', { src: 'lib/braise.webp', alt: '' })); return garnir(); }
   garnir(); veiller(); new ResizeObserver(() => scene.mesurer()).observe(document.querySelector('.travail')); for (const d of document.querySelectorAll('dialog')) new MutationObserver(veiller).observe(d, { attributes: true, attributeFilter: ['open'] });
   platEnScene(D.plat && D.plat.etat === 'pret' ? D.plat.id : EXEMPLE);
 }
@@ -224,8 +226,8 @@ $('creer').onclick = async () => {
   if (!nomResto()) { dire('Écris d’abord le nom du resto.', 'ko'); $('nom').focus(); return; }
   occupe = true; dessiner(); const fil = $('fil').firstChild; fil.style.width = '4%'; montre('fil', true); const P = D.plat, neuf = !!(P && D.film && !P.range);
   try {
-    if (neuf) { if (P.etat === 'rate') envoyerPhotos(P); if (P.etat !== 'calcul') { dire('J’envoie les photos du plat…'); await P.envoi; } if (P.etat === 'rate') throw P.erreur; }
-    dire('J’enregistre la démo…'); const vieux = [...D.vieux], doigts = P && D.film ? touches() : [], code = JSON.stringify(doigts), autres = !!P && !!D.film && code !== (P.doigts || '[]');
+    if (neuf) { if (P.etat === 'rate') envoyerPhotos(P); if (P.etat !== 'calcul') { dire('Envoi des photos du plat…'); await P.envoi; } if (P.etat === 'rate') throw P.erreur; }
+    dire('Enregistrement de la démo…'); const vieux = [...D.vieux], doigts = P && D.film ? touches() : [], code = JSON.stringify(doigts), autres = !!P && !!D.film && code !== (P.doigts || '[]');
     // la 3D est déjà prête, mais sans ces ingrédients (on a pris son temps, ou refait les flèches) : on relance le calcul avec eux
     const fiche = autres ? (await (await Depot.frais('plats/plats.json')).json()).find((x) => x.id === P.id) : null, relancer = !!fiche && fiche.statut !== 'calcul'; if (relancer) P.cree = new Date().toISOString();
     const fichiers = [[`demos/${D.id}/carte.bin`, await Coffre.fermer(carteComplete(), [...D.fichiers], D.cle)]];
@@ -253,7 +255,7 @@ function direEtat() {
   else if (P.etat === 'rate') dire('Les photos ne sont pas parties. Elles repartiront avec « Créer la démo ».', 'ko');
   else if (D.enLigne && P.cree) dire(`La démo marche déjà, avec le plat en photos. La 3D arrive ${Demo.dans(P.cree)}.`);
   else if (P.etat === 'calcul') dire('Les photos sont parties, la 3D se calcule déjà.');
-  else if (P.etat === 'envoi') dire(`J’envoie les photos du plat : ${Math.min(99, envoi)} %`);
+  else if (P.etat === 'envoi') dire(`Envoi des photos du plat : ${Math.min(99, envoi)} %`);
 }
 
 // ---------- le QR ----------
@@ -273,12 +275,12 @@ function demanderCle(texte) { fermer(true); $('cleTexte').textContent = typeof t
 const cleRefusee = () => { Depot.oublier(); demanderCle('Ta clé a expiré, ou elle a été supprimée sur GitHub. Fais-en une nouvelle et colle-la ici. Rien n’est perdu.'); };
 // la touche Échap ou le bouton retour du téléphone n'ouvrent pas la page
 $('reglage').addEventListener('close', () => { if (document.documentElement.classList.contains('ferme')) $('reglage').showModal(); });
-$('cleForm').onsubmit = async (e) => { e.preventDefault(); $('cleMsg').textContent = 'Je vérifie…'; try { await Depot.essayer($('cle').value.trim()); $('cle').value = ''; fermer(false); animer(); $('reglage').close(); reprendre(); lister(); } catch { $('cleMsg').textContent = 'Cette clé ne marche pas. Vérifie qu’elle donne « Contents : Read and write » sur scan-plat.'; } };
+$('cleForm').onsubmit = async (e) => { e.preventDefault(); $('cleMsg').textContent = 'Vérification…'; try { await Depot.essayer($('cle').value.trim()); $('cle').value = ''; fermer(false); animer(); $('reglage').close(); reprendre(); lister(); } catch { $('cleMsg').textContent = 'Cette clé ne marche pas. Vérifie qu’elle donne « Contents : Read and write » sur scan-plat.'; } };
 
 // ---------- mes démos ----------
 const etatDe = (d) => (!d.plat ? 'Le plat reste à filmer' : d.pret ? d.nomPlat + ', en 3D' : d.nomPlat + ', 3D en route');
 function dessinerListe(l) {
-  montre('mes', l.length && !D.ouverte); $('liste').replaceChildren(...l.map((d) => el('div', { class: 'une' }, el('b', {}, d.nom), el('small', {}, etatDe(d)), el('div', { class: 'menu' }, el('button', { type: 'button', onclick: () => ouvrirQr(d) }, 'QR code'), el('a', { class: 'bouton', href: Demo.adresse(d, 'demo.html') }, 'Ouvrir')))));
+  for (const i of ['mes', 'versMes']) montre(i, l.length && !D.ouverte); $('liste').replaceChildren(...l.map((d) => el('div', { class: 'une' }, el('a', { href: Demo.adresse(d, 'demo.html') }, d.nom), el('small', {}, etatDe(d)), el('button', { type: 'button', class: 'texte', onclick: () => ouvrirQr(d) }, 'QR code'))));
 }
 async function lister() {
   dessinerListe(MesDemos.visibles()); const l = await MesDemos.retrouver(); if (l.some((d) => d.plat && !d.pret)) { const P = await Depot.json('plats/plats.json').catch(() => []); for (const d of l) if (d.plat && !d.pret && P.some((p) => p.id === d.plat && p.modele)) MesDemos.noter({ id: d.id, pret: true }); }
@@ -286,7 +288,7 @@ async function lister() {
 }
 let sur = 0; $('supprimer').onclick = async () => {
   if (occupe) return; if (Date.now() - sur > 5000) { sur = Date.now(); $('supprimer').textContent = 'Touche encore pour la supprimer pour de bon'; setTimeout(() => { $('supprimer').textContent = 'Supprimer cette démo'; }, 5000); return; }
-  if (!Depot.cle()) return demanderCle(); occupe = true; dessiner(); dire('Je supprime la démo…'); const P = [...D.vieux, ...(D.plat ? [D.plat.id] : [])];
+  if (!Depot.cle()) return demanderCle(); occupe = true; dessiner(); dire('Suppression de la démo…'); const P = [...D.vieux, ...(D.plat ? [D.plat.id] : [])];
   try { await MesDemos.retrouver(); MesDemos.effacer(D.id); await Depot.envoyer({ fichiers: [await MesDemos.fichier()], message: 'Démo supprimée', retirer: (c) => c.startsWith(`demos/${D.id}/`) || P.some((i) => fichiersDe(i)(c)), modifier: { 'plats/plats.json': (l = []) => l.filter((x) => x.demo !== D.id) } }); location.href = 'demo.html'; }
   catch (e) { console.error(e); occupe = false; dire('La démo n’a pas pu être supprimée. Vérifie la connexion et réessaie.', 'ko'); dessiner(); }
 };
@@ -294,10 +296,10 @@ let sur = 0; $('supprimer').onclick = async () => {
 // ---------- ce qui se voit, selon l'avancement ----------
 function dessiner() {
   const P = D.plat, film = D.film, filme = !!P && P.etat !== 'photos' && !D.refaire;
-  montre('choixCarte', !D.carte); montre('lue', D.carte && !D.sansPdf); $('pCarte').classList.toggle('fait', !!D.carte && !!nomResto()); montre('pStyle', D.carte && (!D.sansPdf || saisi().nom));
-  if (D.carte && !D.sansPdf) { const C = D.carte.categories, n = C.reduce((a, c) => a + (c.plats || []).length, 0); $('luNom').textContent = nomResto(); $('luTaille').textContent = `${n} plats, ${C.length} rubriques`; }
+  montre('choixCarte', !D.carte); montre('lue', D.carte && !D.sansPdf); montre('sansCarte', D.carte && D.sansPdf); montre('pStyle', D.carte && (!D.sansPdf || saisi().nom));
+  if (D.carte && !D.sansPdf) { const C = D.carte.categories, n = C.reduce((a, c) => a + (c.plats || []).length, 0); $('luTaille').textContent = `${n} plats dans ${C.length} rubriques`; $('mini').style.setProperty('--papier', D.carte.theme.fond || '#161718'); }
   remplirPlats(); montre('avantFilm', !P || D.refaire); montre('doigt', film && D.montre && !D.refaire); const pret = !!P && P.etat === 'pret'; montre('fleches', film && !D.montre && filme && !pret); montre('platPret', filme && (!film || (pret && !D.montre)));
-  $('pPlat').classList.toggle('fait', filme && !D.montre); if (filme) { montre('ajuster', pret); $('ajuster').href = `fleches.html?p=${P.id}&d=${D.id}${Lettrage.suite}#${D.cle}`; }
+  if (filme) { montre('ajuster', pret); $('ajuster').href = `fleches.html?p=${P.id}&d=${D.id}${Lettrage.suite}#${D.cle}`; }
   const fini = D.enLigne && !D.change; montre('actions', !fini); montre('actions2', fini); $('barre').classList.toggle('vide', !D.carte); $('creer').disabled = occupe || !D.carte || (!!P && P.etat === 'photos'); $('creer').textContent = D.enLigne ? 'Enregistrer les changements' : P ? 'Créer la démo' : 'Créer la démo sans plat'; $('creer').classList.toggle('principal', !!P || D.enLigne); $('voirCarte').href = Demo.adresse(D); montre('supprimer', D.enLigne);
 }
 addEventListener('beforeunload', (e) => { if (D.change && (D.carte || D.film)) e.preventDefault(); });
@@ -306,12 +308,12 @@ addEventListener('beforeunload', (e) => { if (D.change && (D.carte || D.film)) e
 (async () => {
   D = vide(); const l = Demo.lien(); dessiner(); if (Depot.cle()) { fermer(false); animer(); Depot.verifier().then((bonne) => { if (!bonne) cleRefusee(); }); } else demanderCle();
   if (!l) { if (Depot.cle()) lister(); return; }
-  Object.assign(D, l, { ouverte: true, enLigne: true }); $('titre').textContent = 'La démo arrive…'; montre('intro', false); $('retour').href = 'demo.html'; $('retour').lastElementChild.textContent = 'Mes démos';
+  Object.assign(D, l, { ouverte: true, enLigne: true }); $('titre').textContent = 'La démo arrive…'; garnir(); $('retour').href = 'demo.html'; $('retour').lastElementChild.textContent = 'Mes démos';
   try {
     const { carte: c, fichiers } = await Demo.ouvrir(l), S = c.demo || {}, id = c.vedette; D.fichiers = fichiers; D.sansPdf = !!S.sansPdf; D.choix = S.choix || null; D.sur = true; D.style = c.theme.style_noms; D.avis = {};
     // on retire ce que la démo a ajouté, pour retrouver sa carte d'origine
     if (id) { D.attente = c.attente[id]; D.plat = { id, cree: D.attente.cree, etat: 'calcul', range: true }; if (S.saisi) { $('pNom').value = S.saisi.nom; $('pPrix').value = S.saisi.prix; $('pDesc').value = S.saisi.description; if (D.sansPdf) c.categories[0].plats.shift(); else c.categories.shift(); } else if (D.choix) delete c.categories[D.choix[0]].plats[D.choix[1]].plat; delete c.vedette; delete c.attente; }
-    delete c.demo; D.carte = c; $('nom').value = c.nom; garnir(); $('titre').textContent = c.nom; const connue = MesDemos.visibles().find((x) => x.id === D.id); if (connue) D.cree = connue.cree; else MesDemos.noter({ id: D.id, cle: D.cle, nom: c.nom, cree: D.cree, plat: id || '', nomPlat: id ? (choisi() || {}).nom || '' : '', envoye: id ? D.attente.cree : '', pret: false });
+    delete c.demo; D.carte = c; $('nom').value = c.nom; garnir(); $('titre').textContent = 'Démo en ligne'; const connue = MesDemos.visibles().find((x) => x.id === D.id); if (connue) D.cree = connue.cree; else MesDemos.noter({ id: D.id, cle: D.cle, nom: c.nom, cree: D.cree, plat: id || '', nomPlat: id ? (choisi() || {}).nom || '' : '', envoye: id ? D.attente.cree : '', pret: false });
     habiller(); D.change = false; dessiner(); if (D.plat) suivre();
   } catch (e) { console.error(e); $('titre').textContent = 'Démo introuvable'; dire('Ce lien n’ouvre pas de démo. Repars de « Mes démos ».', 'ko'); $('barre').classList.remove('vide'); document.querySelectorAll('.part').forEach((x) => x.classList.add('hide')); montre('actions', false); }
 })();
