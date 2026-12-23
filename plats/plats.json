@@ -62,5 +62,17 @@
    0.1587,
    0.0802
   ]
+ },
+ {
+  "id": "d-krcifu69",
+  "nom": "Plat de démo",
+  "description": "",
+  "prix": "",
+  "taille": 26,
+  "images": "scans/d-krcifu69",
+  "statut": "calcul",
+  "attend": true,
+  "demo": "hfsex7y9",
+  "cree": "2026-12-23T09:59:27.495Z"
  }
 ]
