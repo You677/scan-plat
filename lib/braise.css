@@ -7,7 +7,7 @@
 html{background:var(--fond);scrollbar-color:var(--doux) transparent}body{max-width:none;padding:0;background:none}
 ::selection{background:var(--accent);color:var(--sur-accent)}
 .scene{position:relative;height:640px}
-.toile{position:fixed;left:0;right:0;top:0;height:100lvh;z-index:0}.toile canvas{display:block;position:absolute;inset:0}
+.toile{position:fixed;left:0;right:0;top:0;height:100lvh;z-index:0}.toile{pointer-events:none}.toile canvas{display:block;position:absolute;inset:0}
 .prise{position:absolute;inset:0;z-index:1;cursor:grab}.prise:active{cursor:grabbing}
 .scene .retour{position:absolute;left:20px;top:calc(env(safe-area-inset-top) + 8px);z-index:4;color:var(--texte)}.scene .vers{left:auto;right:20px}
 /* posé sur les lettres en relief, qui montrent elles-mêmes ce qu'on tape et le curseur */
@@ -21,6 +21,8 @@ html{background:var(--fond);scrollbar-color:var(--doux) transparent}body{max-wid
 .scene+.travail>.part:first-child::before,.vue::before,.vue::after{content:"";position:absolute;left:0;right:0;height:64px;pointer-events:none}
 .scene+.travail>.part:first-child::before{top:-64px;background:linear-gradient(transparent,var(--fond))}
 .vue{position:relative;height:max(64svh,500px);margin:0}.vue::before,.vue::after{height:34px}.vue::before{top:0;background:linear-gradient(var(--fond),transparent)}.vue::after{bottom:0;background:linear-gradient(transparent,var(--fond))}
+/* au téléphone, le nom du resto reste en vue au-dessus des ambiances et change sous le doigt : lib/braise.js y montre le mur */
+.fenetre{position:sticky;top:0;z-index:1;height:min(210px,27svh);margin:0 -20px;background:color-mix(in srgb,var(--fond) 99.6%,transparent)}/* pas tout à fait opaque : sinon Chrome ne dessine plus le haut du mur */.fenetre::after{content:"";position:absolute;left:0;right:0;top:100%;height:14px;background:linear-gradient(var(--fond),transparent);pointer-events:none}.sans~.travail .fenetre{display:none}
 .travail::after{content:"";display:block;height:calc(env(safe-area-inset-bottom) + 120px);background:var(--fond)}
 .part>h2{margin:0 0 14px;font:700 26px/1.15 "Figtree";letter-spacing:-.015em;color:var(--texte)}
 .sous,.consigne{color:var(--doux);font-size:16px;line-height:1.45;max-width:42ch}.consigne{margin:18px 0}
@@ -58,7 +60,7 @@ button,.bouton{border-radius:14px;font-size:17px;min-height:56px;background:var(
 @media(max-width:359px){#titre{display:none}}
 @media(min-width:900px){
  body{padding:0;display:grid;grid-template-columns:minmax(0,1fr) 500px;min-height:100vh}
- .scene{position:sticky;top:0;height:100vh}.toile{height:100vh}.vue{display:none}
+ .scene{position:sticky;top:0;height:100vh}.toile{height:100vh}.vue,.fenetre{display:none}
  .scene .retour{left:36px;top:20px}.scene .vers{left:auto;right:36px}#titre{top:20px}
  /* les étapes sont posées sur le même mur, là où la lumière baisse */
  .travail{display:flex;flex-direction:column;justify-content:center;min-height:100vh;padding:40px 56px 40px 24px}.part{background:none;padding:22px 0}.travail::after{display:none}.scene+.travail>.part:first-child::before{display:none}
