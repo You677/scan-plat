@@ -180,10 +180,14 @@ def tracer(q):
 
 
 def simplifier(C):
-    """La forme simple la plus proche de la courbe."""
-    a = np.radians(np.arange(0, 90, 3)); u = np.stack([np.c_[np.cos(a), np.sin(a)], np.c_[-np.sin(a), np.cos(a)]]); p = np.einsum('ka,sia->sik', C, u); bas, haut = p.min(2), p.max(2); i = np.prod(haut - bas, axis=0).argmin(); m = (bas + haut)[:, i] / 2 @ u[:, i]
-    q = np.r_[m, a[i], (haut - bas)[:, i] / 2, 3]; taille = q[3:5].mean(); bornes = np.r_[m - 0.05, -9, 0.3 * q[3:5], 1.8], np.r_[m + 0.05, 9, 1.5 * q[3:5], 14]
-    return least_squares(lambda q: (rayon(q, C) - 1) * taille, q, bounds=bornes, loss='soft_l1', f_scale=0.002, x_scale=[.01, .01, .05, .01, .01, 1]).x
+    """Les formes simples les plus proches de la courbe. S'il manque un côté au relief, la courbe y coupe droit : on essaie donc aussi des formes aussi
+    larges que longues, posées d'un côté ou de l'autre, et on garde celles qui passent par le plus de points."""
+    a = np.radians(np.arange(0, 90, 3)); u = np.stack([np.c_[np.cos(a), np.sin(a)], np.c_[-np.sin(a), np.cos(a)]]); p = np.einsum('ka,sia->sik', C, u); bas, haut = p.min(2), p.max(2); i = np.prod(haut - bas, axis=0).argmin()
+    d, m = (haut - bas)[:, i] / 2, (haut + bas)[:, i] / 2; court = d.argmin(); L = []; carre = np.full(2, d.max()); cote = np.eye(2)[court] * (d.max() - d.min())
+    for m, d, e in ((m, d, 3), (m, carre, 2), (m + cote, carre, 2), (m - cote, carre, 2)):
+        q = np.r_[m @ u[:, i], a[i], d, e]; taille = d.mean(); bornes = np.r_[q[:2] - 0.05, -9, 0.3 * d, 1.8], np.r_[q[:2] + 0.05, 9, 1.5 * d, 14]
+        q = least_squares(lambda q: (rayon(q, C) - 1) * taille, q, bounds=bornes, loss='cauchy', f_scale=0.002, x_scale=[.01, .01, .05, .01, .01, 1]).x; L.append((np.mean(np.abs(rayon(q, C) - 1) * taille < 0.003), q))
+    L.sort(key=lambda x: -x[0]); return [q for n, q in L if n > L[0][0] - 0.15]
 
 
 def ajuster_forme(q, h, D, Y, N, hasard):
@@ -213,7 +217,7 @@ def chercher(V, F, vues, bien, S):
         h = lire(Z, o, C - vers_dehors(C) * np.arange(.002, .02, .001)[:, None, None]); h = np.nanpercentile(np.where(h > 0.003, h, np.nan), 60, axis=0); k = np.nonzero(~np.isnan(h))[0]
         if len(k): L.append((C, lisser(np.interp(np.arange(POINTS), k, h[k], period=POINTS), 3, 8), 0))
     if not L: return None
-    simples = differents([(simplifier(C), np.median(y), 0) for C, y, _ in L], lambda x: tracer(x[0])); hasard = np.random.default_rng(0)
+    simples = differents([(q, np.median(y), 0) for C, y, _ in L for q in simplifier(C)], lambda x: tracer(x[0])); hasard = np.random.default_rng(0)
     for etape, (reduit, flou, D, Y, plat) in enumerate(ETAPES):
         with ThreadPoolExecutor() as fils: G = list(fils.map(lambda v: pentes(v, reduit, flou), vues))
         notes = lambda C, y, D, Y: noter(C, y, vues, G, D, Y, plat, Z, o, rayons); L = sorted((ajuster(C, y, D, Y, notes(C, y, D, Y)) for C, y, _ in L), key=lambda x: -x[2])
