@@ -200,14 +200,15 @@ const garnir = () => { const n = nomResto() || 'Ton prochain resto'; if (scene) 
 const veiller = () => { if (scene) scene.dormir(occupee || !!document.querySelector('dialog[open]')); };
 async function animer() {
   if (lancee) return; lancee = true;
-  try { const { creer } = await import('./lib/braise.js?v=1'); scene = creer($('toile'), { prise: $('prise'), entree: $('scene'), vue: $('vue'), large: LARGE }); }
+  try { const { creer } = await import('./lib/braise.js?v=2'); scene = creer($('toile'), { prise: $('prise'), entree: $('scene'), vue: $('vue'), large: LARGE }); }
   catch (e) { console.error(e); $('scene').classList.add('sans'); $('toile').replaceChildren(el('b'), el('img', { src: 'lib/braise.webp', alt: '' })); return garnir(); }
   garnir(); veiller(); new ResizeObserver(() => scene.mesurer()).observe(document.querySelector('.travail')); for (const d of document.querySelectorAll('dialog')) new MutationObserver(veiller).observe(d, { attributes: true, attributeFilter: ['open'] });
-  platEnScene(D.plat && D.plat.etat === 'pret' ? D.plat.id : 'couscous-s9sf');
+  platEnScene(D.plat && D.plat.etat === 'pret' ? D.plat.id : EXEMPLE);
 }
-let montree = ''; async function platEnScene(id) {
+// lib/couscous.glb : le même scan que plats/couscous-s9sf.glb, avec la photo la plus nette recollée dessus au lieu d'un mélange de photos
+const EXEMPLE = 'couscous-s9sf'; let montree = ''; async function platEnScene(id) {
   if (!scene || montree === id) return; montree = id;
-  try { const m = `plats/${id}.glb`, [b, zones] = await Promise.all([Depot.base(m), Depot.json(`plats/etiquettes/${id}.json`).catch(() => [])]); if (montree === id) await scene.plat({ modele: b + m, zones }); } catch (e) { console.error(e); }      // le plat d'avant reste en place
+  try { const m = id === EXEMPLE ? 'lib/couscous.glb' : `plats/${id}.glb`, [b, zones] = await Promise.all([Depot.base(m), Depot.json(`plats/etiquettes/${id}.json`).catch(() => [])]); if (montree === id) await scene.plat({ modele: b + m, zones }); } catch (e) { console.error(e); }      // le plat d'avant reste en place
 }
 addEventListener('scroll', () => {
   if (scene && LARGE.matches) scene.pose($('pPlat').getBoundingClientRect().top < innerHeight * 0.45 ? 1 : 0);
