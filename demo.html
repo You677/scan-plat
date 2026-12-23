@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#161718">
+<meta name="theme-color" content="#7d0f07">
 <meta name="robots" content="noindex">
 <title>Préparer une démo</title>
 <link rel="stylesheet" href="lib/fonts/fonts.css?v=7">
@@ -12,14 +12,6 @@
   /* la page est à toi seul : tant que ta clé n'est pas là, on ne voit que la porte (demo-page.js) */
   .ferme body>:not(#reglage){visibility:hidden}
   body{padding-bottom:calc(env(safe-area-inset-bottom) + 150px)}
-  .part{padding:18px 18px 20px;margin:14px -4px 0;border-radius:14px;background:var(--surface)}
-  .part>h2{display:flex;align-items:center;gap:10px;font-size:20px;margin:0 0 4px;min-height:28px}
-  .part .msg:empty{display:none}
-  .part input:not([type=range],[type=file],[type=radio]),.part select{background:var(--fond)}
-  /* une partie finie est cochée au pinceau */
-  .part>h2 svg{width:30px;height:26px;overflow:visible;color:var(--accent);opacity:0}
-  .part.fait>h2 svg{opacity:1}.part.fait>h2 svg path{animation:coche .5s cubic-bezier(.4,.1,.2,1) both}
-  @keyframes coche{from{clip-path:inset(-20% 100% -20% 0)}to{clip-path:inset(-20% -10% -20% 0)}}
   .deux{display:grid;grid-template-columns:1fr 1fr;gap:8px}.deux.large{grid-template-columns:1.5fr 1fr}
   .seul{width:100%}
   .choisir{position:relative;overflow:hidden}.choisir input[type=file]{position:absolute;inset:0;opacity:0;cursor:pointer;padding:0;min-height:100%}
@@ -73,6 +65,7 @@
   #affiche .deux{width:min(88vw,360px)}
   #affiche .bouton,#affiche .deux button{background:rgb(127 127 127/.22);color:inherit}
 </style>
+<link rel="stylesheet" href="lib/braise.css?v=1">
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -80,14 +73,17 @@
   <symbol id="i-retour" viewBox="0 0 24 24"><path d="M14 5l-7 7 7 7"/></symbol>
   <symbol id="i-video" viewBox="0 0 24 24"><rect x="3" y="6" width="13" height="12" rx="2"/><path d="m16 10 5-3v10l-5-3"/></symbol>
 </svg>
+<header class="scene" id="scene"><div class="toile" id="toile"></div><div class="prise" id="prise" aria-hidden="true"></div>
 <a class="retour" id="retour" href="plats.html"><svg class="ico" aria-hidden="true"><use href="#i-retour"/></svg><span>Mes plats</span></a>
 <h1 id="titre">Préparer une démo</h1>
 <p class="sous" id="intro">Sa carte, un plat filmé, et son QR code est prêt.</p>
 
-<section id="mes" class="hide"><div id="liste"></div><h2 style="font-size:20px;margin-top:38px">Nouvelle démo</h2></section>
+</header>
+<main class="travail">
+<section id="mes" class="hide"><div id="liste"></div><h2>Nouvelle démo</h2></section>
 
 <section class="part" id="pCarte">
-  <h2>Sa carte <svg viewBox="0 0 30 26" aria-hidden="true"></svg></h2>
+  <h2>Sa carte</h2>
   <label for="nom">Nom du resto</label><input id="nom" maxlength="60" autocomplete="off">
   <div id="choixCarte">
     <div class="deux large" style="margin-top:14px"><span class="bouton principal choisir">Choisir sa carte en PDF<input type="file" id="pdf" accept="application/pdf,.pdf" aria-label="Choisir sa carte en PDF"></span><button type="button" id="sansPdf">Pas de PDF</button></div>
@@ -100,14 +96,15 @@
 </section>
 
 <section class="part hide" id="pStyle">
-  <h2>L’ambiance du plat en 3D <svg viewBox="0 0 30 26" aria-hidden="true"></svg></h2>
+  <h2>L’ambiance</h2>
   <p class="sous" id="pourquoi"></p>
   <div class="retenue hide" id="retenue"><div class="essai"></div><button type="button" class="texte" id="changerStyle">Changer d’ambiance</button></div>
   <div class="styles hide" id="styles" role="radiogroup" aria-label="Ambiance"></div>
 </section>
 
+<div class="vue" id="vue" aria-hidden="true"></div>
 <section class="part" id="pPlat">
-  <h2>Le plat filmé <svg viewBox="0 0 30 26" aria-hidden="true"></svg></h2>
+  <h2>Le plat filmé</h2>
   <div id="quelPlat" class="hide"><label for="plat">Quel plat de sa carte ?</label><select id="plat"></select></div>
   <div id="autrePlat">
     <label for="pNom">Nom du plat</label><input id="pNom" maxlength="70" autocomplete="off">
@@ -138,6 +135,7 @@
 </section>
 <button type="button" class="texte hide" id="supprimer" style="color:var(--ko);margin-top:20px">Supprimer cette démo</button>
 
+</main>
 <div class="barre vide" id="barre"><div id="actions"><button type="button" class="principal seul" id="creer" disabled>Créer la démo</button></div>
   <div class="deux hide" id="actions2"><button type="button" class="principal" id="montrerQr">Montrer le QR code</button><a class="bouton" id="voirCarte" target="_blank" rel="noopener">Voir la carte</a></div>
   <p class="msg" id="msg" aria-live="polite"></p><div class="fil hide" id="fil"><i></i></div></div>
@@ -151,7 +149,9 @@
   <p class="sous">Pas de clé ? <a id="cleFaire" target="_blank" rel="noopener">Fais-en une sur GitHub</a> : choisis « Only select repositories », puis scan-plat, et touche « Generate token ».</p>
   <label for="cle">Clé</label><input id="cle" type="password" autocomplete="off" placeholder="github_pat_…"><button class="principal seul" style="margin-top:14px">Entrer</button><p class="msg ko" id="cleMsg" aria-live="polite"></p></form></dialog>
 
+<script type="importmap">{"imports":{"three":"./lib/three/three.module.js","three/addons/":"./lib/three/"}}</script>
 <script src="lib/qrcode.js"></script>
+<script src="lib/ingredients.js?v=15"></script>
 <script src="lib/pinceau.js?v=6"></script>
 <script src="lib/lettrage.js?v=4"></script>
 <script src="lib/ambiance.js?v=1"></script>
@@ -163,6 +163,6 @@
 <script src="lib/scan.js?v=2"></script>
 <script src="lib/film.js?v=2"></script>
 <script src="lib/montrer.js?v=1"></script>
-<script src="demo-page.js?v=8"></script>
+<script src="demo-page.js?v=9"></script>
 </body>
 </html>

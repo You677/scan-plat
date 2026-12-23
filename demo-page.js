@@ -16,7 +16,7 @@ const vide = () => ({ id: Demo.nouvelId(), cle: Coffre.nouvelleCle(), cree: new 
 
 // ---------- sa carte ----------
 const nomResto = () => $('nom').value.trim();
-$('nom').oninput = () => { modifie(); $('luNom').textContent = nomResto(); };
+$('nom').oninput = () => { modifie(); $('luNom').textContent = nomResto(); garnir(); };
 $('pdf').onchange = async () => {
   const f = $('pdf').files[0]; $('pdf').value = ''; if (!f) return;
   const fil = $('filCarte').firstChild; let part = 6; const dire = (t, c = '') => { $('msgCarte').textContent = t; $('msgCarte').className = 'msg ' + c; };
@@ -25,7 +25,7 @@ $('pdf').onchange = async () => {
     const { lireCarte } = await import('./lib/importe-pdf.js?v=6');
     const o = await lireCarte(new Uint8Array(await f.arrayBuffer()), (t) => { dire(t); part += (94 - part) * 0.12; fil.style.width = part + '%'; });
     Object.assign(D, { carte: o.resto, fichiers: o.fichiers, sansPdf: false, choix: null, sur: false }); if (!nomResto()) $('nom').value = o.resto.nom || '';
-    dire(''); ambiance(); modifie(); dessiner(); $('pCarte').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    dire(''); ambiance(); modifie(); dessiner(); garnir(); if (scene) scene.elan(9); $('pCarte').scrollIntoView({ behavior: 'smooth', block: 'start' });
   } catch (e) {
     console.error(e);
     dire(e.code === 'photo' ? 'Cette carte est une photo rangée dans un PDF : je ne peux pas lire son texte. Demande au resto le PDF envoyé à l’imprimeur, ou continue avec « Pas de PDF ».'
@@ -91,7 +91,7 @@ let retard = 0; for (const i of ['pNom', 'pPrix', 'pDesc']) $(i).oninput = () =>
 const direFilm = (t, c = '') => { $('msgFilm').textContent = t; $('msgFilm').className = 'msg ' + c; };
 $('filmer').onclick = async () => {
   if (!Depot.cle()) return demanderCle();
-  let r; try { r = await Scan.filmer(); } catch (e) { console.error(e); return direFilm('Je n’ai pas accès à la caméra. Autorise-la pour ce site dans les réglages du téléphone, ou importe une vidéo.', 'ko'); }
+  let r; occupee = true; veiller(); try { r = await Scan.filmer(); } catch (e) { console.error(e); return direFilm('Je n’ai pas accès à la caméra. Autorise-la pour ce site dans les réglages du téléphone, ou importe une vidéo.', 'ko'); } finally { occupee = false; veiller(); }
   if (r) traiter(r.blob, r.dur, r.couvert, r.chemin);
 };
 $('video').onclick = (e) => { if (!Depot.cle()) { e.preventDefault(); demanderCle(); } };
@@ -103,7 +103,7 @@ function partir(P, k, photos) {
 }
 async function traiter(video, duree, couvert = 1, chemin = null) {
   if (D.plat) D.vieux.push(D.plat.id); if (T) { T.finir(); T = null; }
-  const P = { id: 'd-' + Demo.nouvelId(), cree: '', etat: 'photos', parts: {}, paquets: [] }; Object.assign(D, { plat: P, film: null, faits: [], passes: [], attente: null, montre: false, refaire: false }); modifie(); dessiner();
+  const P = { id: 'd-' + Demo.nouvelId(), cree: '', etat: 'photos', parts: {}, paquets: [] }; Object.assign(D, { plat: P, film: null, faits: [], passes: [], attente: null, montre: false, refaire: false }); modifie(); dessiner(); occupee = true; veiller();
   const c = $('pellicule'), fil = $('filFilm').firstChild; montre('pellicule', true); montre('filFilm', true); direFilm('Je garde les photos les plus nettes. Laisse cette page ouverte.'); c.scrollIntoView({ behavior: 'smooth', block: 'center' });
   try {
     let lot = []; const film = await Film.photos(video, { duree, chemin,
@@ -115,7 +115,7 @@ async function traiter(video, duree, couvert = 1, chemin = null) {
   } catch (e) {
     console.error(e); if (D.plat === P) D.plat = null;
     direFilm(e.code === 'court' ? 'La vidéo est trop courte. Il faut au moins un tour complet du plat.' : 'Cette vidéo ne s’ouvre pas sur cet appareil. Essaie depuis le téléphone qui l’a filmée.', 'ko');
-  } finally { montre('pellicule', false); montre('filFilm', false); dessiner(); }
+  } finally { occupee = false; veiller(); montre('pellicule', false); montre('filFilm', false); dessiner(); }
 }
 const ficheDe = (P) => ({ id: P.id, nom: 'Plat de démo', description: '', prix: '', taille: +$('taille').value || 26, images: 'scans/' + P.id, statut: 'calcul', attend: true, demo: D.id, cree: P.cree });
 const fichiersDe = (id) => (c) => c === `plats/${id}.glb` || c === `plats/${id}.usdz` || c === `plats/etiquettes/${id}.json` || c.startsWith(`plats/vignettes/${id}.`) || c.startsWith(`scans/${id}/`) || c === `demos/${D.id}/${id}.bin`;
@@ -193,6 +193,27 @@ $('mini').onclick = $('regarder').onclick = grand;
 $('grand').addEventListener('close', () => { $('grand').querySelector('iframe').src = 'about:blank'; });
 document.querySelectorAll('dialog .croix').forEach((b) => { b.onclick = () => b.closest('dialog').close(); });
 
+// ---------- la scène en 3D, en haut de la page (lib/braise.js) : le nom du resto et son plat, ou le couscous d'exemple avant lui ----------
+let scene = null, lancee = false, occupee = false; const LARGE = matchMedia('(min-width:900px)');
+const garnir = () => { const n = nomResto() || 'Ton prochain resto'; if (scene) scene.nom(n); else if ($('scene').classList.contains('sans')) $('toile').querySelector('b').textContent = n; };
+// elle s'arrête pendant qu'on filme ou qu'on trie les photos, et derrière une fenêtre ouverte
+const veiller = () => { if (scene) scene.dormir(occupee || !!document.querySelector('dialog[open]')); };
+async function animer() {
+  if (lancee) return; lancee = true;
+  try { const { creer } = await import('./lib/braise.js?v=1'); scene = creer($('toile'), { prise: $('prise'), entree: $('scene'), vue: $('vue'), large: LARGE }); }
+  catch (e) { console.error(e); $('scene').classList.add('sans'); $('toile').replaceChildren(el('b'), el('img', { src: 'lib/braise.webp', alt: '' })); return garnir(); }
+  garnir(); veiller(); new ResizeObserver(() => scene.mesurer()).observe(document.querySelector('.travail')); for (const d of document.querySelectorAll('dialog')) new MutationObserver(veiller).observe(d, { attributes: true, attributeFilter: ['open'] });
+  platEnScene(D.plat && D.plat.etat === 'pret' ? D.plat.id : 'couscous-s9sf');
+}
+let montree = ''; async function platEnScene(id) {
+  if (!scene || montree === id) return; montree = id;
+  try { const m = `plats/${id}.glb`, [b, zones] = await Promise.all([Depot.base(m), Depot.json(`plats/etiquettes/${id}.json`).catch(() => [])]); if (montree === id) await scene.plat({ modele: b + m, zones }); } catch (e) { console.error(e); }      // le plat d'avant reste en place
+}
+addEventListener('scroll', () => {
+  if (scene && LARGE.matches) scene.pose($('pPlat').getBoundingClientRect().top < innerHeight * 0.45 ? 1 : 0);
+  const r = $('mini').getBoundingClientRect(); if (r.height) $('mini').style.setProperty('--ry', (-30 + 34 * Math.min(1, Math.max(0, 1 - (r.top + r.height / 2) / innerHeight))).toFixed(1) + 'deg');      // sa carte pivote quand la page défile
+}, { passive: true });
+
 // ---------- créer, enregistrer ----------
 const dire = (t, c = '') => { $('msg').textContent = t; $('msg').className = 'msg ' + c; };
 let occupe = false;
@@ -221,7 +242,7 @@ $('creer').onclick = async () => {
 let horloge = 0;
 function suivre() {
   const P = D.plat; arreter(); clearInterval(horloge); if (!P || !P.cree) return; horloge = setInterval(direEtat, 5000); direEtat();
-  arreter = Demo.suivre(P.id, P.cree, (x) => { clearInterval(horloge); P.etat = x && x.statut === 'pret' ? 'pret' : 'echec'; if (P.etat === 'pret') MesDemos.noter({ id: D.id, pret: true }); direEtat(); dessiner(); });
+  arreter = Demo.suivre(P.id, P.cree, (x) => { clearInterval(horloge); P.etat = x && x.statut === 'pret' ? 'pret' : 'echec'; if (P.etat === 'pret') { MesDemos.noter({ id: D.id, pret: true }); platEnScene(P.id); } direEtat(); dessiner(); });
 }
 function direEtat() {
   const P = D.plat; if (!P || occupe) return;
@@ -251,7 +272,7 @@ function demanderCle(texte) { fermer(true); $('cleTexte').textContent = typeof t
 const cleRefusee = () => { Depot.oublier(); demanderCle('Ta clé a expiré, ou elle a été supprimée sur GitHub. Fais-en une nouvelle et colle-la ici. Rien n’est perdu.'); };
 // la touche Échap ou le bouton retour du téléphone n'ouvrent pas la page
 $('reglage').addEventListener('close', () => { if (document.documentElement.classList.contains('ferme')) $('reglage').showModal(); });
-$('cleForm').onsubmit = async (e) => { e.preventDefault(); $('cleMsg').textContent = 'Je vérifie…'; try { await Depot.essayer($('cle').value.trim()); $('cle').value = ''; fermer(false); $('reglage').close(); reprendre(); lister(); } catch { $('cleMsg').textContent = 'Cette clé ne marche pas. Vérifie qu’elle donne « Contents : Read and write » sur scan-plat.'; } };
+$('cleForm').onsubmit = async (e) => { e.preventDefault(); $('cleMsg').textContent = 'Je vérifie…'; try { await Depot.essayer($('cle').value.trim()); $('cle').value = ''; fermer(false); animer(); $('reglage').close(); reprendre(); lister(); } catch { $('cleMsg').textContent = 'Cette clé ne marche pas. Vérifie qu’elle donne « Contents : Read and write » sur scan-plat.'; } };
 
 // ---------- mes démos ----------
 const etatDe = (d) => (!d.plat ? 'Le plat reste à filmer' : d.pret ? d.nomPlat + ', en 3D' : d.nomPlat + ', 3D en route');
@@ -278,20 +299,18 @@ function dessiner() {
   $('pPlat').classList.toggle('fait', filme && !D.montre); if (filme) { montre('ajuster', pret); $('ajuster').href = `fleches.html?p=${P.id}&d=${D.id}${Lettrage.suite}#${D.cle}`; }
   const fini = D.enLigne && !D.change; montre('actions', !fini); montre('actions2', fini); $('barre').classList.toggle('vide', !D.carte); $('creer').disabled = occupe || !D.carte || (!!P && P.etat === 'photos'); $('creer').textContent = D.enLigne ? 'Enregistrer les changements' : P ? 'Créer la démo' : 'Créer la démo sans plat'; $('creer').classList.toggle('principal', !!P || D.enLigne); $('voirCarte').href = Demo.adresse(D); montre('supprimer', D.enLigne);
 }
-// une coche peinte, une fois pour chaque titre
-document.querySelectorAll('.part>h2 svg').forEach((s, k) => { s.innerHTML = `<path fill="currentColor" d="${Pinceau.courbe([[2, 13], [6, 17], [9, 21], [11, 23]], { e: 4.4, graine: 4 + k })}${Pinceau.courbe([[10, 23], [14, 14], [21, 6], [29, 1]], { e: 4.2, graine: 9 + k })}"/>`; });
 addEventListener('beforeunload', (e) => { if (D.change && (D.carte || D.film)) e.preventDefault(); });
 
 // ---------- départ : une nouvelle démo, ou une démo rouverte (demo.html?d=<id>#<clé>) ----------
 (async () => {
-  D = vide(); const l = Demo.lien(); dessiner(); if (Depot.cle()) { fermer(false); Depot.verifier().then((bonne) => { if (!bonne) cleRefusee(); }); } else demanderCle();
+  D = vide(); const l = Demo.lien(); dessiner(); if (Depot.cle()) { fermer(false); animer(); Depot.verifier().then((bonne) => { if (!bonne) cleRefusee(); }); } else demanderCle();
   if (!l) { if (Depot.cle()) lister(); return; }
   Object.assign(D, l, { ouverte: true, enLigne: true }); $('titre').textContent = 'La démo arrive…'; montre('intro', false); $('retour').href = 'demo.html'; $('retour').lastElementChild.textContent = 'Mes démos';
   try {
     const { carte: c, fichiers } = await Demo.ouvrir(l), S = c.demo || {}, id = c.vedette; D.fichiers = fichiers; D.sansPdf = !!S.sansPdf; D.choix = S.choix || null; D.sur = true; D.style = c.theme.style_noms; D.avis = {};
     // on retire ce que la démo a ajouté, pour retrouver sa carte d'origine
     if (id) { D.attente = c.attente[id]; D.plat = { id, cree: D.attente.cree, etat: 'calcul', range: true }; if (S.saisi) { $('pNom').value = S.saisi.nom; $('pPrix').value = S.saisi.prix; $('pDesc').value = S.saisi.description; if (D.sansPdf) c.categories[0].plats.shift(); else c.categories.shift(); } else if (D.choix) delete c.categories[D.choix[0]].plats[D.choix[1]].plat; delete c.vedette; delete c.attente; }
-    delete c.demo; D.carte = c; $('nom').value = c.nom; $('titre').textContent = c.nom; const connue = MesDemos.visibles().find((x) => x.id === D.id); if (connue) D.cree = connue.cree; else MesDemos.noter({ id: D.id, cle: D.cle, nom: c.nom, cree: D.cree, plat: id || '', nomPlat: id ? (choisi() || {}).nom || '' : '', envoye: id ? D.attente.cree : '', pret: false });
+    delete c.demo; D.carte = c; $('nom').value = c.nom; garnir(); $('titre').textContent = c.nom; const connue = MesDemos.visibles().find((x) => x.id === D.id); if (connue) D.cree = connue.cree; else MesDemos.noter({ id: D.id, cle: D.cle, nom: c.nom, cree: D.cree, plat: id || '', nomPlat: id ? (choisi() || {}).nom || '' : '', envoye: id ? D.attente.cree : '', pret: false });
     habiller(); D.change = false; dessiner(); if (D.plat) suivre();
   } catch (e) { console.error(e); $('titre').textContent = 'Démo introuvable'; dire('Ce lien n’ouvre pas de démo. Repars de « Mes démos ».', 'ko'); $('barre').classList.remove('vide'); document.querySelectorAll('.part').forEach((x) => x.classList.add('hide')); montre('actions', false); }
 })();
