@@ -3,15 +3,15 @@
 -> relief et couleurs calculés seulement sur le plat (OpenMVS) -> finitions.
 Usage : python build.py SOURCE SORTIE.glb [taille_cm]
 SOURCE : un dossier de photos (.jpg, ou paquets .tar envoyés par le téléphone) ou une vidéo.
+Si aucun relief propre ne sort, le programme s'arrête en erreur : la démo garde alors les photos du plat, sans montrer un modèle raté.
 Variables : OPENMVS_BIN (dossier des programmes OpenMVS), WORK (dossier de travail), REGLAGES (JSON qui remplace des réglages),
 TOUCHES (commande qui donne les ingrédients touchés sur les photos : [{nom, img, x, y}], x et y de 0 à 1) -> WORK/ingredients.json."""
-import json, os, runpy, shlex, shutil, subprocess, sys, tarfile, time
+import glob, json, os, runpy, shlex, shutil, subprocess, sys, tarfile, time
 import numpy as np
 from PIL import Image
 from scipy import ndimage as nd
 from scipy.sparse.csgraph import connected_components
 from scipy.spatial import cKDTree
-from skimage import measure
 from skimage.morphology import convex_hull_image
 import open3d as o3d, pycolmap, trimesh
 
@@ -299,9 +299,11 @@ def detacher(m, cams, G):
     return trimesh.Trimesh(V, F, process=False), dict(C=C, y=y, faire=faire, fentes=m[np.abs(bord.vers_dedans(m, C, y)[0]) < 0.012] if faire and len(m) else np.zeros((0, 3)))
 
 
-def openmvs(cams, G):
-    """Le plat en relief et en couleurs, son bord, et le repère G ajusté. None si la surface trouvée n'est pas un plat."""
-    B = os.environ['OPENMVS_BIN'].rstrip('/') + '/'
+def openmvs(programme, *a): run(os.path.join(os.environ['OPENMVS_BIN'], programme), *a, '-w', W)
+
+
+def preparer(cams, G):
+    """Les photos choisies pour le relief, chacune avec la zone du plat, au format d'OpenMVS."""
     garde = repartir(cams, G, N['relief']); plat = pycolmap.Reconstruction(W + '/modele')
     for i in list(plat.images.values()):
         if i.has_pose and i.name not in garde: plat.deregister_frame(i.frame_id)
@@ -319,54 +321,32 @@ def openmvs(cams, G):
         g[(v[k] / q).astype(int), (u[k] / q).astype(int)] = True; g = nd.binary_fill_holes(nd.binary_closing(np.pad(g, 6), iterations=4)[6:-6, 6:-6]); part.append(g.mean())
         Image.fromarray(g.astype(np.uint8) * 255).resize((c['L'], c['H']), Image.NEAREST).save(f"{W}/zones/{os.path.splitext(c['name'])[0]}.mask.png", compress_level=1)
     print(f'le plat occupe {np.mean(part) * 100:.0f} % des photos', flush=True)
-    run(B + 'InterfaceCOLMAP', '-i', ordre, '-o', W + '/scene.mvs', '--image-folder', ordre + '/images', '-w', W)
-    etape('préparation du relief')
-    run(B + 'DensifyPointCloud', W + '/scene.mvs', '--resolution-level', '1', '--number-views', str(N['vues']),
-        '--min-resolution', '320', '--mask-path', W + '/zones', '--ignore-mask-label', '0', '--estimate-roi', '0', '--crop-to-roi', '0', '-w', W, *N['dense'])
+    openmvs('InterfaceCOLMAP', '-i', ordre, '-o', W + '/scene.mvs', '--image-folder', ordre + '/images')
+
+
+def modeler(cams, G):
+    """Le plat en relief et en couleurs, son bord, et le repère G ajusté."""
+    for f in glob.glob(W + '/*.dmap'): os.remove(f)      # OpenMVS reprendrait le relief de la tentative d'avant
+    openmvs('DensifyPointCloud', W + '/scene.mvs', '--resolution-level', '1', '--number-views', str(N['vues']),
+            '--min-resolution', '320', '--mask-path', W + '/zones', '--ignore-mask-label', '0', '--estimate-roi', '0', '--crop-to-roi', '0', *N['dense'])
     etape('relief')
-    run(B + 'ReconstructMesh', W + '/scene_dense.mvs', '-w', W)
+    openmvs('ReconstructMesh', W + '/scene_dense.mvs')
     etape('surface')
     m = trimesh.load(W + '/scene_dense_mesh.ply', process=False, force='mesh'); print('surface brute', len(m.faces), 'faces', flush=True)
     G = dict(G); m, forme = detacher(m, cams, G)
-    if m is None or len(m.faces) < 5000: return None
+    if m is None or len(m.faces) < 5000: raise ValueError("la surface trouvée n'est pas un plat")
     V, F = np.asarray(m.vertices), np.asarray(m.faces); P, Q = bord.decoudre(V, F); trimesh.Trimesh(vers_photos(P, G), Q, process=False).export(W + '/plat.ply')
     etape('découpe')
     # une seule image de couleurs, au format PLY : OpenMVS 2.3 plante en écrivant un OBJ qui n'a qu'une image
-    run(B + 'TextureMesh', W + '/scene_dense.mvs', '--mesh-file', W + '/plat.ply', '--export-type', 'ply', '--max-texture-size', '8192', '--empty-color', str(0xFF00FF),
-        '-o', W + '/couleurs.mvs', '-w', W)
+    openmvs('TextureMesh', W + '/scene_dense.mvs', '--mesh-file', W + '/plat.ply', '--export-type', 'ply', '--max-texture-size', '8192', '--empty-color', str(0xFF00FF),
+            '-o', W + '/couleurs.mvs')
     m = trimesh.load(W + '/couleurs.ply', process=False, force='mesh'); m.vertices = vers_glb(m.vertices, G)
     m, perdues = bord.recoller(m, V, F); forme['fentes'] = np.r_[forme['fentes'], perdues]; print('faces rendues sans couleur par OpenMVS :', len(perdues), flush=True)
     etape('couleurs')
     return m, forme, G
 
 
-# ---- 6. Secours si OpenMVS échoue : la sculpture, avec une couleur par sommet ----
-def secours(cams, G):
-    S, vs, plein = G['S'], G['vs'], G['plein']; h = np.arange(plein.shape[2]) * vs + vs / 2
-    # une vidéo filmée d'en haut étire la forme vers le haut : relief arrondi, plafonné à 0,3 x la largeur
-    pied = nd.binary_fill_holes(plein[:, :, :max(1, int(0.08 * S / vs)) + 1].any(2)); lab, k = nd.label(pied)
-    if k > 1: pied = lab == (np.argmax(nd.sum(pied, lab, range(1, k + 1))) + 1)
-    y, x = np.where(pied); large = max(np.ptp(y), np.ptp(x)) * vs; bord = nd.distance_transform_edt(pied) * vs
-    plafond = nd.gaussian_filter(0.3 * large * np.sqrt(np.clip(bord / (0.15 * large), 0, 1)), 1.5) * pied
-    plein = plein & (h[None, None, :] < plafond[..., None]); plein[:, :, 0] |= pied
-    v, f, _, _ = measure.marching_cubes(nd.gaussian_filter(np.pad(plein.astype(np.float32), 2), 1.0), 0.5)
-    v = (v - 2) * vs; v[:, :2] -= G['half']
-    o = o3d.geometry.TriangleMesh(o3d.utility.Vector3dVector(v), o3d.utility.Vector3iVector(f[:, ::-1].copy())).simplify_quadric_decimation(60000)
-    o.remove_unreferenced_vertices(); o.compute_vertex_normals(); v, nv = np.asarray(o.vertices), np.asarray(o.vertex_normals)
-    M = np.array([G['e1'], G['e2'], G['haut']]); P, Nm = G['base'] + v @ M, nv @ M; som = np.zeros((len(P), 3)); poids = np.zeros(len(P))
-    for c in cams:
-        if 'mask' not in c: continue
-        u, w, z = projeter(P, c); d = c['C'] - P; d /= np.linalg.norm(d, axis=1)[:, None]; cs = (d * Nm).sum(1)
-        i = np.where((u >= 1) & (u < c['L'] - 1) & (w >= 1) & (w < c['H'] - 1) & (cs > 0.2) & (z > 0))[0]; i = i[c['mask'][w[i].astype(int), u[i].astype(int)]]
-        im = np.asarray(Image.open(W + '/images/' + c['name']).convert('RGB')); som[i] += im[w[i].astype(int), u[i].astype(int)] * cs[i, None] ** 4; poids[i] += cs[i] ** 4
-    coul = som / np.maximum(poids, 1e-9)[:, None]; vu = poids > 0
-    if (~vu).any() and vu.any(): coul[~vu] = coul[vu][cKDTree(v[vu]).query(v[~vu])[1]] * 0.9
-    l = np.clip(coul / 255, 0, 1); l = np.where(l <= 0.04045, l / 12.92, ((l + 0.055) / 1.055) ** 2.4)   # glTF attend des couleurs « linéaires »
-    G['ref'] = 1, np.zeros(3); V = vers_glb(P, G); k = taille_cm / 100 / max(np.ptp(V[:, 0]), np.ptp(V[:, 2])); G['ref'] = k, (V.min(0) + V.max(0)) / 2 * k * [1, 0, 1]
-    return trimesh.Trimesh(vers_glb(P, G), np.asarray(o.triangles), vertex_colors=np.c_[l * 255, np.full(len(l), 255)].round().astype(np.uint8), process=False)
-
-
-# ---- 7. Ingrédients touchés du doigt sur une photo : le même endroit sur le modèle fini ----
+# ---- 6. Ingrédients touchés du doigt sur une photo : le même endroit sur le modèle fini ----
 def reporter(t, cams):
     """La photo touchée n'a pas de position : les repères qu'elle partage avec une autre photo disent où le doigt tombe sur celle-ci."""
     d = pycolmap.Database.open(W + '/db.db'); I = {i.name: i for i in d.read_all_images()}; mieux = None
@@ -425,15 +405,12 @@ if rec is None: sys.exit('photos impossibles à relier entre elles')
 os.makedirs(W + '/modele'); rec.write(W + '/modele'); cams = cameras(rec)
 detourer(cams, N['masques']); etape('détourage')
 G = sculpter(cams, np.array([p.xyz for p in rec.points3D.values()])); etape('silhouette')
-r = None
-if os.environ.get('OPENMVS_BIN'):
-    try: r = openmvs(cams, G)
-    except Exception as e: print('OpenMVS a échoué, on garde la sculpture :', e, flush=True)
-if r:
-    m, forme, G = r; m.export(sortie)
-    try: refaire(m, sortie, photos(cams, G), forme)
-    except Exception as e: print('finition ignorée :', e, flush=True)
-else: secours(cams, G).export(sortie)
+preparer(cams, G); etape('préparation du relief')
+for essai in 1, 2:      # le relief n'est jamais deux fois le même : une seconde tentative suffit souvent
+    try:
+        m, forme, g = modeler(cams, G); refaire(m, sortie, photos(cams, g), forme); G = g; break
+    except Exception as e: print(f'tentative {essai} ratée :', repr(e), flush=True)
+else: sys.exit('aucun relief propre pour ce plat')
 etape('finition')
 finir('fixmat.py', sortie)
 if os.environ.get('TOUCHES'):

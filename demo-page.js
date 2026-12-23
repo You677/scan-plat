@@ -227,7 +227,7 @@ function direEtat() {
   const P = D.plat; if (!P || occupe) return;
   const parts = Object.values(P.parts || {}), envoi = parts.length ? Math.round(parts.reduce((a, b) => a + b, 0) / 2 * 100) : 0;
   if (P.etat === 'pret') dire('Le plat est en 3D.', 'ok');
-  else if (P.etat === 'echec') dire('La 3D n’a pas marché : photos floues ou plat trop sombre. Refais le film plus lentement, avec plus de lumière.', 'ko');
+  else if (P.etat === 'echec') dire('La 3D n’a pas marché, la démo garde le plat en photos. Pour la 3D, refais le film plus lentement, avec plus de lumière.', 'ko');
   else if (P.etat === 'rate') dire('Les photos ne sont pas parties. Elles repartiront avec « Créer la démo ».', 'ko');
   else if (D.enLigne && P.cree) dire(`La démo marche déjà, avec le plat en photos. La 3D arrive ${Demo.dans(P.cree)}.`);
   else if (P.etat === 'calcul') dire('Les photos sont parties, la 3D se calcule déjà.');
