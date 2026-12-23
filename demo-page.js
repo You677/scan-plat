@@ -14,68 +14,9 @@ let modeles = null; const MODELES = { street: 'essai', craie: 'essai', orient: '
 let D = null, M = null, T = null, arreter = () => {};
 const vide = () => ({ id: Demo.nouvelId(), cle: Coffre.nouvelleCle(), cree: new Date().toISOString(), carte: null, fichiers: new Map(), sansPdf: false, choix: null, style: '', sur: false, plat: null, film: null, vue: 0, faits: [], passes: [], vieux: [], attente: null, enLigne: false, change: false });
 
-// ---------- la devanture, derrière tout l'écran (lib/devanture.js) : elle prend le nom, les couleurs, la carte et le plat du resto dès qu'on les a ----------
-const COUSCOUS = { modele: 'plats/couscous-s9sf.glb', leger: 'plats/vignettes/couscous-s9sf.glb' }, vitrine = $('vitrine'), comptoir = $('comptoir'), corps = $('corps');      // le plat d'exemple, avant le sien
-let V = null, Vit = null, enVitrine = { plat: Demo.lien() ? undefined : COUSCOUS }, regard = '', filmeEnCours = false, etape = 'nom';
-const prete = import('./lib/devanture.js?v=1').then((m) => { Vit = m; V = m.creer(vitrine, { mesure: visible }); garnir(); cadrer(); peindre(); }).catch((e) => { console.error(e); vitrine.classList.add('sans'); garnir(); });
-// ce qu'on en voit : ce qui dépasse au-dessus du comptoir
-const large = matchMedia('(min-width:900px)');
-function visible(h) { return $('affiche').open ? (large.matches ? h : $('affiche').querySelector('.c').offsetTop + 76) : large.matches ? h : Math.max(120, comptoir.getBoundingClientRect().top - vitrine.getBoundingClientRect().top + 34); }
-const VUE = { nom: () => (nomResto() ? 'nom' : 'rue'), carte: () => (D.carte ? 'carte' : 'rue'), plat: () => 'plat', pret: () => 'rue', mes: () => 'rue' };
-function cadrer() { if (!V || !D) return; V.hauteur(); if (!$('affiche').open) V.viser(regard || VUE[etape]()); }
-// un moment à regarder : le bas de l'écran s'efface, la devanture prend toute la place, puis on revient au travail
-let fin = 0; function regarder(v, duree) { regard = v; comptoir.classList.toggle('efface', !!V); cadrer(); clearTimeout(fin); fin = setTimeout(() => { regard = ''; comptoir.classList.remove('efface'); cadrer(); }, duree); }
-{ const o = new ResizeObserver(cadrer); o.observe(comptoir); o.observe($('affiche').querySelector('.c')); }
-const veiller = () => { if (V) V.dormir(filmeEnCours || $('grand').open || (document.documentElement.classList.contains('libre') && !large.matches && !$('affiche').open)); };
-// le clavier du téléphone : tout remonte au-dessus de lui
-if (window.visualViewport) { const vv = visualViewport, suivreClavier = () => { const r = document.documentElement, H = r.clientHeight, bas = Math.max(0, H - vv.offsetTop - vv.height), ouvert = vv.scale < 1.05 && bas + vv.offsetTop > 120; r.style.setProperty('--bas', (ouvert ? bas : 0) + 'px'); r.style.setProperty('--decale', (ouvert ? vv.offsetTop : 0) + 'px'); r.classList.toggle('clavier', ouvert); cadrer(); }; vv.addEventListener('resize', suivreClavier); vv.addEventListener('scroll', suivreClavier); }
-function aller(e) { if (e === etape) return; etape = e; regard = ''; clearTimeout(fin); comptoir.classList.remove('efface'); comptoir.dataset.etape = e; corps.scrollTop = 0; dessiner(); }
-document.querySelectorAll('#etapes button').forEach((b) => { b.onclick = () => aller(b.dataset.vers); });
-$('versMes').onclick = () => aller(etape === 'mes' ? 'nom' : 'mes');
-$('suite').onclick = () => { if (etape === 'nom') aller('carte'); else aller('plat'); };
-// les lettres de l'enseigne : la police et la couleur de sa carte, assez claires pour s'allumer
-function tube(c) {
-  const n = parseInt(String(c || '').replace('#', ''), 16); if (!/^#[0-9a-f]{6}$/i.test(c || '')) return ''; let [R, G, B] = [n >> 16, n >> 8 & 255, n & 255].map((v) => v / 255); const a = Math.max(R, G, B), b = Math.min(R, G, B); if (a - b < 0.16) return '';
-  const l = (a + b) / 2, k = l < 0.62 ? (0.62 - l) / (1 - l) : 0; [R, G, B] = [R, G, B].map((v) => { const f = a > 0 ? v / a : v; return f + (1 - f) * (0.2 + 0.5 * k); }); return '#' + [R, G, B].map((v) => Math.round(v * 255).toString(16).padStart(2, '0')).join('');
-}
-// la laque de la devanture : la couleur de sa carte, foncée comme une vraie peinture de boutique ; sans couleur franche, une laque noire
-function laque(t) {
-  for (const c of [t.fond, t.accent, t.titres]) {
-    if (!/^#[0-9a-f]{6}$/i.test(c || '')) continue; const n = parseInt(c.slice(1), 16), [R, G, B] = [n >> 16, n >> 8 & 255, n & 255].map((v) => v / 255), a = Math.max(R, G, B), b = Math.min(R, G, B), d = a - b, l = (a + b) / 2, s = d / (1 - Math.abs(2 * l - 1) || 1); if (d < 0.07 || s < 0.2) continue;
-    const h = 60 * (a === R ? ((G - B) / d + 6) % 6 : a === G ? (B - R) / d + 2 : (R - G) / d + 4); if (h > 32 && h < 75) continue;      // l'or et le jaune vont à l'enseigne
-    return `hsl(${h.toFixed(0)}, ${Math.round(Math.min(0.58, Math.max(0.34, s)) * 100)}%, ${Math.round(Math.min(0.3, Math.max(0.22, l)) * 100)}%)`;
-  }
-  return '#22262d';
-}
-function enseigne() {
-  const t = D.carte && D.carte.theme; if (!t) return { police: '', gras: 800, couleur: '', laque: '' }; const l = laque(t);
-  return D.sansPdf ? { police: `"${Lettrage.STYLES[D.style].police}"`, gras: 400, couleur: tube(t.accent), laque: l } : { police: `"${t.police_titre || 'Figtree'}"`, gras: t.titre_gras === false ? 400 : 700, couleur: tube(t.titres) || tube(t.accent), laque: l };
-}
-function garnir() {
-  if (!V) { if (vitrine.classList.contains('sans')) $('enseigne').textContent = nomResto(); return; } if (!D || $('affiche').open) return;
-  V.maj({ nom: nomResto(), ...enseigne(), ...enVitrine });
-}
-// sa carte, repeinte quand elle change ; son QR code, une fois la démo en ligne
-let versPeindre = 0, carteVue = ''; function peindre() { clearTimeout(versPeindre); versPeindre = setTimeout(async () => {
-  if (!V) return; const c = D.carte && (!D.sansPdf || saisi().nom) ? carteComplete(true) : null, code = c ? JSON.stringify([c.nom, c.theme, c.categories.slice(0, 6)]) : ''; if (code === carteVue) return; carteVue = code;
-  const toile = c && await Vit.peindreCarte(c, (n) => { const b = D.fichiers.get(n); return b ? Coffre.adresse(b) : n; }); if (code !== carteVue) return; enVitrine.carte = toile; garnir();
-}, 300); }
-const qrEnVitrine = () => prete.then(() => { if (V) { enVitrine.qr = Vit.peindreQr(qrDe(D)); garnir(); } });
-const qrDe = (d) => { const q = qrcode(0, 'M'); q.addData(Depot.SITE + Demo.adresse(d)); q.make(); return q; };
-// son plat : les photos du film dès qu'elles sont là, puis la 3D
-async function platEnVitrine() {
-  const P = D.plat; if (!P) { enVitrine.plat = COUSCOUS; return garnir(); }
-  if (P.etat === 'pret') { const m = `plats/${P.id}.glb`; const b = await Depot.base(m); if (D.plat === P) enVitrine.plat = { modele: b + m }; }
-  else if (D.film) enVitrine.plat = { tour: Coffre.adresse(D.film.tour), n: D.film.n, colonnes: D.film.colonnes };
-  else if (D.attente && !P.photos) { P.photos = true; const f = await Demo.photos(D, P.id).catch(() => null); if (f && D.plat === P && P.etat !== 'pret') enVitrine.plat = { tour: f.tour, n: D.attente.n, colonnes: D.attente.colonnes }; }
-  garnir();
-}
-vitrine.addEventListener('click', (e) => { if (!e.target.closest('a') && !nomResto() && !$('affiche').open) $('nom').focus(); });
-
 // ---------- sa carte ----------
 const nomResto = () => $('nom').value.trim();
-$('nom').oninput = () => { modifie(); $('luNom').textContent = nomResto(); garnir(); peindre(); };
-$('nom').onfocus = () => { regard = 'nom'; cadrer(); }; $('nom').onblur = () => { regard = ''; cadrer(); }; $('nom').onkeydown = (e) => { if (e.key === 'Enter') { $('nom').blur(); if (nomResto() && !D.carte) aller('carte'); } };
+$('nom').oninput = () => { modifie(); $('luNom').textContent = nomResto(); };
 $('pdf').onchange = async () => {
   const f = $('pdf').files[0]; $('pdf').value = ''; if (!f) return;
   const fil = $('filCarte').firstChild; let part = 6; const dire = (t, c = '') => { $('msgCarte').textContent = t; $('msgCarte').className = 'msg ' + c; };
@@ -84,7 +25,7 @@ $('pdf').onchange = async () => {
     const { lireCarte } = await import('./lib/importe-pdf.js?v=6');
     const o = await lireCarte(new Uint8Array(await f.arrayBuffer()), (t) => { dire(t); part += (94 - part) * 0.12; fil.style.width = part + '%'; });
     Object.assign(D, { carte: o.resto, fichiers: o.fichiers, sansPdf: false, choix: null, sur: false }); if (!nomResto()) $('nom').value = o.resto.nom || '';
-    dire(''); ambiance(); modifie(); dessiner(); garnir(); regarder('rue', 3400);      // la devanture se repeint et l'enseigne s'allume, puis on s'approche de sa carte
+    dire(''); ambiance(); modifie(); dessiner(); $('pCarte').scrollIntoView({ behavior: 'smooth', block: 'start' });
   } catch (e) {
     console.error(e);
     dire(e.code === 'photo' ? 'Cette carte est une photo rangée dans un PDF : je ne peux pas lire son texte. Demande au resto le PDF envoyé à l’imprimeur, ou continue avec « Pas de PDF ».'
@@ -93,9 +34,9 @@ $('pdf').onchange = async () => {
 };
 $('sansPdf').onclick = async () => {
   modeles = modeles || Object.fromEntries(await Promise.all(Object.entries(MODELES).map(async ([s, r]) => { const t = { ...(await Depot.json(`restos/${r}.json`)).theme }; delete t.enseigne; return [s, t]; })));
-  Object.assign(D, { carte: { nom: '', theme: {}, categories: [{ nom: 'À la carte', plats: [] }] }, fichiers: new Map(), sansPdf: true, choix: null, sur: false }); ambiance(); modifie(); if (nomResto()) { regarder('rue', 2200); setTimeout(() => aller('plat'), 2200); } else { aller('nom'); $('nom').focus(); }
+  Object.assign(D, { carte: { nom: '', theme: {}, categories: [{ nom: 'À la carte', plats: [] }] }, fichiers: new Map(), sansPdf: true, choix: null, sur: false }); ambiance(); modifie(); $('nom').value ? $('pNom').focus() : $('nom').focus();
 };
-$('autrePdf').onclick = () => { D.carte = null; dessiner(); peindre(); };
+$('autrePdf').onclick = () => { D.carte = null; dessiner(); };
 
 // ---------- son ambiance : choisie d'après la carte, avec une question seulement s'il y a un doute ----------
 const guillemets = (l) => l.length < 2 ? l.join('') : l.slice(0, -1).join(', ') + ' et ' + l[l.length - 1];
@@ -105,7 +46,7 @@ function ambiance() {
 }
 function habiller() {
   if (D.sansPdf && modeles) D.carte.theme = { ...modeles[D.style] };
-  D.carte.theme.style_noms = D.style; const t = D.carte.theme; Lettrage.regler({ style: D.style, papier: t.fond, accent: t.accent, encre: t.texte }); dessinerStyle(); peindre(); garnir();
+  D.carte.theme.style_noms = D.style; const t = D.carte.theme; Lettrage.regler({ style: D.style, papier: t.fond, accent: t.accent, encre: t.texte }); dessinerStyle(); apercu();
 }
 const fondDe = (t) => { const p = t.fond || '#15161a', b = t.fond_image && D.fichiers.get(t.fond_image), i = b ? Coffre.adresse(b) : t.fond_image; return i ? `${p} url("${encodeURI(i)}") 50%/cover` : t.style === 'ardoise' ? `${p} url(lib/ardoise/ardoise.webp) 50%/300px` : p; };
 function echantillon(x, id) {
@@ -150,7 +91,7 @@ let retard = 0; for (const i of ['pNom', 'pPrix', 'pDesc']) $(i).oninput = () =>
 const direFilm = (t, c = '') => { $('msgFilm').textContent = t; $('msgFilm').className = 'msg ' + c; };
 $('filmer').onclick = async () => {
   if (!Depot.cle()) return demanderCle();
-  let r; filmeEnCours = true; veiller(); try { r = await Scan.filmer(); } catch (e) { console.error(e); return direFilm('Je n’ai pas accès à la caméra. Autorise-la pour ce site dans les réglages du téléphone, ou importe une vidéo.', 'ko'); } finally { filmeEnCours = false; veiller(); }
+  let r; try { r = await Scan.filmer(); } catch (e) { console.error(e); return direFilm('Je n’ai pas accès à la caméra. Autorise-la pour ce site dans les réglages du téléphone, ou importe une vidéo.', 'ko'); }
   if (r) traiter(r.blob, r.dur, r.couvert, r.chemin);
 };
 $('video').onclick = (e) => { if (!Depot.cle()) { e.preventDefault(); demanderCle(); } };
@@ -163,16 +104,16 @@ function partir(P, k, photos) {
 async function traiter(video, duree, couvert = 1, chemin = null) {
   if (D.plat) D.vieux.push(D.plat.id); if (T) { T.finir(); T = null; }
   const P = { id: 'd-' + Demo.nouvelId(), cree: '', etat: 'photos', parts: {}, paquets: [] }; Object.assign(D, { plat: P, film: null, faits: [], passes: [], attente: null, montre: false, refaire: false }); modifie(); dessiner();
-  const c = $('pellicule'), fil = $('filFilm').firstChild; montre('pellicule', !V); montre('filFilm', true); direFilm('Je garde les photos les plus nettes. Laisse cette page ouverte.'); corps.scrollTop = 0;
+  const c = $('pellicule'), fil = $('filFilm').firstChild; montre('pellicule', true); montre('filFilm', true); direFilm('Je garde les photos les plus nettes. Laisse cette page ouverte.'); c.scrollIntoView({ behavior: 'smooth', block: 'center' });
   try {
     let lot = []; const film = await Film.photos(video, { duree, chemin,
-      avance(k, t) { fil.style.width = k * 100 + '%'; if (V) { V.avancer(k); return V.photo(t); } if (c.width !== t.width) { c.width = t.width; c.height = t.height; } c.getContext('2d').drawImage(t, 0, 0); },
+      avance(k, t) { fil.style.width = k * 100 + '%'; if (c.width !== t.width) { c.width = t.width; c.height = t.height; } c.getContext('2d').drawImage(t, 0, 0); },
       photo(i, p) { lot.push(p); if (lot.length === PAQUET || i === Film.PHOTOS - 1) { P.paquets.push(partir(P, P.paquets.length, lot)); lot = []; } } });
     if (D.plat !== P) return; Object.assign(D, { film, vue: Film.vueDuDessus(film) });
     direFilm(couvert < 0.6 ? 'Le tour du plat n’est pas complet : la 3D sera moins belle derrière. Tu peux continuer, ou refaire le film.' : '');
-    platEnVitrine(); envoyerPhotos(P); montre('pellicule', false); montre('filFilm', false); proposerNoms(); montrerDoigt();
+    envoyerPhotos(P); montre('pellicule', false); montre('filFilm', false); proposerNoms(); montrerDoigt();
   } catch (e) {
-    console.error(e); if (D.plat === P) { D.plat = null; platEnVitrine(); }
+    console.error(e); if (D.plat === P) D.plat = null;
     direFilm(e.code === 'court' ? 'La vidéo est trop courte. Il faut au moins un tour complet du plat.' : 'Cette vidéo ne s’ouvre pas sur cet appareil. Essaie depuis le téléphone qui l’a filmée.', 'ko');
   } finally { montre('pellicule', false); montre('filFilm', false); dessiner(); }
 }
@@ -215,7 +156,7 @@ function montrerDoigt() {
     M = Montrer.creer($('photo'), { film: D.film, src: Coffre.adresse(D.film.tour), vue: D.vue, couleur: '#ffed00', trait(chemin) {
       const n = suivantNom(); if (!n) return; D.faits.push({ nom: n, vue: M.vue, chemin }); modifie(); M.peindre(D.faits); M.actif(false); try { navigator.vibrate && navigator.vibrate(10); } catch { /* pas de vibreur */ } setTimeout(() => { M.actif(true); suivant(); }, 520); } }); M.film = D.film;
   }
-  M.peindre(D.faits); suivant(); dessiner(); corps.scrollTop = 0;
+  M.peindre(D.faits); suivant(); dessiner(); $('doigt').scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 function suivant() {
   if (!D.montre) return; const n = suivantNom(), L = noms(), b = $('gesteNom'); $('refaire').disabled = !D.faits.length && !D.passes.length; $('passer').disabled = !n; if (M) M.actif(!!n);
@@ -230,10 +171,10 @@ $('tourner').oninput = () => M && M.tourner(+$('tourner').value);
 function finirDoigt() {
   D.montre = false; dessiner(); const f = D.film, v = vueAuxFleches(); $('vueClient').style.aspectRatio = f.l + '/' + f.h; if (T) T.finir();
   T = Tour.creer($('vueClient'), { src: Coffre.adresse(f.tour), nette: { vue: v, src: Coffre.adresse(f.photos[v * f.parVue].blob) }, n: f.n, colonnes: f.colonnes, touches: annotes(), auto: true, marges: { haut: 18, bas: 14 } });
-  corps.scrollTop = 0; peindre();
+  $('fleches').scrollIntoView({ behavior: 'smooth', block: 'start' }); apercu();
 }
 $('refaireDoigt').onclick = () => { D.faits = []; D.passes = []; modifie(); montrerDoigt(); };
-for (const i of ['refaireFilm', 'refaireFilm2']) $(i).onclick = () => { D.refaire = true; dessiner(); corps.scrollTop = 0; };
+for (const i of ['refaireFilm', 'refaireFilm2']) $(i).onclick = () => { D.refaire = true; dessiner(); $('avantFilm').scrollIntoView({ behavior: 'smooth', block: 'center' }); };
 
 // ---------- la carte telle que le client la verra ----------
 function carteComplete(local) {
@@ -246,9 +187,10 @@ function carteComplete(local) {
   return c;
 }
 window.carteEnCours = () => Coffre.relier(carteComplete(true), D.fichiers);      // lue par carte.html?apercu
-const grand = () => { const i = $('grand').querySelector('iframe'); i.src = D.enLigne && !D.change ? Demo.adresse(D) : 'carte.html?apercu=' + Date.now(); $('grand').showModal(); veiller(); };
-$('regarder').onclick = grand;
-$('grand').addEventListener('close', () => { $('grand').querySelector('iframe').src = 'about:blank'; veiller(); });
+let attenteApercu = 0; function apercu() { clearTimeout(attenteApercu); attenteApercu = setTimeout(() => { if (D.carte && !D.sansPdf) $('miniVue').src = 'carte.html?apercu=' + Date.now(); }, 350); }
+const grand = () => { const i = $('grand').querySelector('iframe'); i.src = D.enLigne && !D.change ? Demo.adresse(D) : 'carte.html?apercu=' + Date.now(); $('grand').showModal(); };
+$('mini').onclick = $('regarder').onclick = grand;
+$('grand').addEventListener('close', () => { $('grand').querySelector('iframe').src = 'about:blank'; });
 document.querySelectorAll('dialog .croix').forEach((b) => { b.onclick = () => b.closest('dialog').close(); });
 
 // ---------- créer, enregistrer ----------
@@ -257,7 +199,7 @@ let occupe = false;
 function modifie() { D.change = true; dessiner(); }
 $('creer').onclick = async () => {
   if (occupe) return; if (!Depot.cle()) return demanderCle();
-  if (!nomResto()) { aller('nom'); dire('Écris d’abord le nom du resto.', 'ko'); $('nom').focus(); return; }
+  if (!nomResto()) { dire('Écris d’abord le nom du resto.', 'ko'); $('nom').focus(); return; }
   occupe = true; dessiner(); const fil = $('fil').firstChild; fil.style.width = '4%'; montre('fil', true); const P = D.plat, neuf = !!(P && D.film && !P.range);
   try {
     if (neuf) { if (P.etat === 'rate') envoyerPhotos(P); if (P.etat !== 'calcul') { dire('J’envoie les photos du plat…'); await P.envoi; } if (P.etat === 'rate') throw P.erreur; }
@@ -270,21 +212,19 @@ $('creer').onclick = async () => {
     if (relancer) fichiers.push(...P.sha.map((s, k) => [`scans/${P.id}/photos-${k + 1}.tar`, s]));
     await Depot.envoyer({ fichiers, message: 'Démo', avance: (k) => { fil.style.width = 4 + k * 92 + '%'; }, retirer: vieux.length || relancer ? (c) => vieux.some((v) => fichiersDe(v)(c)) || (relancer && c === `plats/etiquettes/${P.id}.json`) : null,
       modifier: neuf || autres || vieux.length ? { 'plats/plats.json': (l = []) => l.filter((x) => !vieux.includes(x.id)).map((x) => { if (!(neuf || autres) || x.id !== P.id) return x; const { attend, ...y } = x; void attend; return relancer ? { ...y, statut: 'calcul', essai: (x.essai || 0) + 1, images: 'scans/' + P.id, touches: doigts } : { ...y, touches: doigts }; }) } : {} });
-    if (neuf) P.range = true; if (P) P.doigts = code; if (relancer) P.etat = 'calcul'; D.vieux = []; D.enLigne = true; D.change = false; history.replaceState(null, '', Demo.adresse(D, 'demo.html')); dire('La démo est en ligne.', 'ok'); if (P && P.etat !== 'pret') suivre(); allumerQr();
+    if (neuf) P.range = true; if (P) P.doigts = code; if (relancer) P.etat = 'calcul'; D.vieux = []; D.enLigne = true; D.change = false; history.replaceState(null, '', Demo.adresse(D, 'demo.html')); dire('La démo est en ligne.', 'ok'); if (P && P.etat !== 'pret') suivre();
   } catch (e) {
     console.error(e); if (Depot.refuse(e)) { dire('Remets une clé, puis recommence : rien n’est perdu.', 'ko'); cleRefusee(); } else dire('L’envoi a échoué. Vérifie la connexion et réessaie : rien n’est perdu tant que cette page reste ouverte.', 'ko');
   } finally { occupe = false; montre('fil', false); dessiner(); if (D.enLigne && !D.change) direEtat(); }
 };
-// tout est là : on recule dans la rue, et le QR code s'éclaire à côté de la vitrine
-function allumerQr() { D.montre = false; $('titre').textContent = 'Sa démo est prête'; montre('dit', true); aller('pret'); dessiner(); setTimeout(() => { regarder('qr', 3400); setTimeout(qrEnVitrine, 900); }, 1500); }
 // du calcul jusqu'à la 3D
 let horloge = 0;
 function suivre() {
   const P = D.plat; arreter(); clearInterval(horloge); if (!P || !P.cree) return; horloge = setInterval(direEtat, 5000); direEtat();
-  arreter = Demo.suivre(P.id, P.cree, (x) => { clearInterval(horloge); P.etat = x && x.statut === 'pret' ? 'pret' : 'echec'; if (P.etat === 'pret') { MesDemos.noter({ id: D.id, pret: true }); platEnVitrine(); } direEtat(); dessiner(); });
+  arreter = Demo.suivre(P.id, P.cree, (x) => { clearInterval(horloge); P.etat = x && x.statut === 'pret' ? 'pret' : 'echec'; if (P.etat === 'pret') MesDemos.noter({ id: D.id, pret: true }); direEtat(); dessiner(); });
 }
 function direEtat() {
-  const P = D.plat; if (V) V.avancer(P && P.etat === 'calcul' && P.cree ? Demo.part(P.cree) : 0); if (!P || occupe) return;
+  const P = D.plat; if (!P || occupe) return;
   const parts = Object.values(P.parts || {}), envoi = parts.length ? Math.round(parts.reduce((a, b) => a + b, 0) / 2 * 100) : 0;
   if (P.etat === 'pret') dire('Le plat est en 3D.', 'ok');
   else if (P.etat === 'echec') dire('La 3D n’a pas marché, la démo garde le plat en photos. Pour la 3D, refais le film plus lentement, avec plus de lumière.', 'ko');
@@ -295,27 +235,28 @@ function direEtat() {
 }
 
 // ---------- le QR ----------
-// La vitrine passe en plein écran, avec le QR code dessous. Pour une autre démo de la liste, elle prend son nom, et son plat s'il est en 3D.
-function ouvrirQr(d) {
-  const url = Depot.SITE + Demo.adresse(d), q = qrDe(d), A = $('affiche'), ici = d.id === D.id;
-  $('afQr').src = q.createDataURL(12, 0); $('afDl').href = q.createDataURL(16, 64); $('afDl').download = 'qr-' + (d.nom || 'demo').normalize('NFD').replace(/[^\w]+/g, '-').toLowerCase() + '.png';
+function ouvrirQr(d, t = {}) {
+  const url = Depot.SITE + Demo.adresse(d), q = qrcode(0, 'M'); q.addData(url); q.make(); const src = q.createDataURL(12, 0), A = $('affiche');
+  $('afNom').textContent = d.nom; $('afQr').src = src; $('afDl').href = q.createDataURL(16, 64); $('afDl').download = 'qr-' + (d.nom || 'demo').normalize('NFD').replace(/[^\w]+/g, '-').toLowerCase() + '.png';
+  A.style.background = d.id === D.id && D.carte ? fondDe(t) : ''; A.style.setProperty('--encre', t.texte || '#fff'); A.style.setProperty('--titre', t.police_titre ? `"${t.police_titre}",system-ui` : '"Figtree",system-ui');
   $('afLien').onclick = async () => { try { if (navigator.share) await navigator.share({ title: d.nom, url }); else { await navigator.clipboard.writeText(url); $('afLien').textContent = 'Lien copié'; } } catch { /* partage annulé */ } }; $('afLien').textContent = navigator.share ? 'Envoyer le lien' : 'Copier le lien';
-  if (V) V.maj({ nom: d.nom, ...(ici ? { ...enseigne(), ...enVitrine, qr: null } : { plat: d.pret && d.plat ? { modele: `plats/${d.plat}.glb` } : null }) }); else $('enseigne').textContent = d.nom;
-  A.prepend(vitrine); A.showModal(); veiller(); if (V) { V.hauteur(); V.viser(large.matches ? 'rue' : 'haute'); }
+  A.showModal();
 }
-$('affiche').addEventListener('close', () => { comptoir.before(vitrine); garnir(); veiller(); cadrer(); });
-$('montrerQr').onclick = () => ouvrirQr({ id: D.id, cle: D.cle, nom: nomResto() });
+$('montrerQr').onclick = () => ouvrirQr({ id: D.id, cle: D.cle, nom: nomResto() }, D.carte.theme);
 
-// ---------- la clé ----------
+// ---------- la clé : sans elle, la page reste fermée (.ferme, demo.html) ----------
 const CLE = $('cleTexte').textContent;
-function demanderCle(texte) { $('cleTexte').textContent = typeof texte === 'string' ? texte : CLE; $('cleMsg').textContent = ''; $('cleFaire').href = Depot.FAIRE; if (!$('reglage').open) $('reglage').showModal(); $('cle').focus(); }
+const fermer = (oui) => document.documentElement.classList.toggle('ferme', oui);
+function demanderCle(texte) { fermer(true); $('cleTexte').textContent = typeof texte === 'string' ? texte : CLE; $('cleMsg').textContent = ''; $('cleFaire').href = Depot.FAIRE; if (!$('reglage').open) $('reglage').showModal(); $('cle').focus(); }
 const cleRefusee = () => { Depot.oublier(); demanderCle('Ta clé a expiré, ou elle a été supprimée sur GitHub. Fais-en une nouvelle et colle-la ici. Rien n’est perdu.'); };
-$('cleForm').onsubmit = async (e) => { e.preventDefault(); $('cleMsg').textContent = 'Je vérifie…'; try { await Depot.essayer($('cle').value.trim()); $('cle').value = ''; $('reglage').close(); reprendre(); lister(); } catch { $('cleMsg').textContent = 'Cette clé ne marche pas. Vérifie qu’elle donne « Contents : Read and write » sur scan-plat.'; } };
+// la touche Échap ou le bouton retour du téléphone n'ouvrent pas la page
+$('reglage').addEventListener('close', () => { if (document.documentElement.classList.contains('ferme')) $('reglage').showModal(); });
+$('cleForm').onsubmit = async (e) => { e.preventDefault(); $('cleMsg').textContent = 'Je vérifie…'; try { await Depot.essayer($('cle').value.trim()); $('cle').value = ''; fermer(false); $('reglage').close(); reprendre(); lister(); } catch { $('cleMsg').textContent = 'Cette clé ne marche pas. Vérifie qu’elle donne « Contents : Read and write » sur scan-plat.'; } };
 
 // ---------- mes démos ----------
 const etatDe = (d) => (!d.plat ? 'Le plat reste à filmer' : d.pret ? d.nomPlat + ', en 3D' : d.nomPlat + ', 3D en route');
 function dessinerListe(l) {
-  montre('versMes', l.length && !D.ouverte); $('liste').replaceChildren(...l.map((d) => el('div', { class: 'une' }, el('b', {}, d.nom), el('small', {}, etatDe(d)), el('div', { class: 'menu' }, el('button', { type: 'button', onclick: () => ouvrirQr(d) }, 'QR code'), el('a', { class: 'bouton', href: Demo.adresse(d, 'demo.html') }, 'Ouvrir')))));
+  montre('mes', l.length && !D.ouverte); $('liste').replaceChildren(...l.map((d) => el('div', { class: 'une' }, el('b', {}, d.nom), el('small', {}, etatDe(d)), el('div', { class: 'menu' }, el('button', { type: 'button', onclick: () => ouvrirQr(d) }, 'QR code'), el('a', { class: 'bouton', href: Demo.adresse(d, 'demo.html') }, 'Ouvrir')))));
 }
 async function lister() {
   dessinerListe(MesDemos.visibles()); const l = await MesDemos.retrouver(); if (l.some((d) => d.plat && !d.pret)) { const P = await Depot.json('plats/plats.json').catch(() => []); for (const d of l) if (d.plat && !d.pret && P.some((p) => p.id === d.plat && p.modele)) MesDemos.noter({ id: d.id, pret: true }); }
@@ -334,27 +275,24 @@ function dessiner() {
   montre('choixCarte', !D.carte); montre('lue', D.carte && !D.sansPdf); $('pCarte').classList.toggle('fait', !!D.carte && !!nomResto()); montre('pStyle', D.carte && (!D.sansPdf || saisi().nom));
   if (D.carte && !D.sansPdf) { const C = D.carte.categories, n = C.reduce((a, c) => a + (c.plats || []).length, 0); $('luNom').textContent = nomResto(); $('luTaille').textContent = `${n} plats, ${C.length} rubriques`; }
   remplirPlats(); montre('avantFilm', !P || D.refaire); montre('doigt', film && D.montre && !D.refaire); const pret = !!P && P.etat === 'pret'; montre('fleches', film && !D.montre && filme && !pret); montre('platPret', filme && (!film || (pret && !D.montre)));
-  if (filme) { montre('ajuster', pret); $('ajuster').href = `fleches.html?p=${P.id}&d=${D.id}${Lettrage.suite}#${D.cle}`; }
-  const fini = D.enLigne && !D.change, sansPlat = !!D.carte && !P && !D.enLigne; montre('actions2', etape === 'pret' && fini); montre('suite', !D.enLigne && (etape === 'nom' || (etape === 'carte' && D.carte && !D.question)));
-  montre('creer', D.enLigne ? D.change && etape !== 'mes' : etape === 'plat' && D.carte); $('creer').disabled = occupe || !D.carte || (!!P && P.etat === 'photos'); $('creer').textContent = D.enLigne ? 'Enregistrer les changements' : sansPlat ? 'Créer la démo sans plat' : 'Créer la démo'; $('creer').classList.toggle('principal', !sansPlat); $('creer').classList.toggle('discret', sansPlat); $('voirCarte').href = Demo.adresse(D); montre('supprimer', D.enLigne);
-  // les ampoules des étapes : allumées une fois faites
-  const faites = { nom: !!nomResto(), carte: !!D.carte && !D.question, plat: filme && !D.montre, pret: D.enLigne }; montre('etapes', etape !== 'mes'); for (const b of document.querySelectorAll('#etapes button')) { const e = b.dataset.vers; b.classList.toggle('fait', !!faites[e]); b.disabled = (e === 'plat' && !D.carte) || (e === 'pret' && !D.enLigne); if (e === etape) b.setAttribute('aria-current', 'step'); else b.removeAttribute('aria-current'); }
-  $('versMes').textContent = etape === 'mes' ? 'Nouvelle démo' : 'Mes démos';
-  document.documentElement.classList.toggle('libre', etape === 'plat' && !!film && !D.refaire && !pret && !fini); veiller(); cadrer();
+  $('pPlat').classList.toggle('fait', filme && !D.montre); if (filme) { montre('ajuster', pret); $('ajuster').href = `fleches.html?p=${P.id}&d=${D.id}${Lettrage.suite}#${D.cle}`; }
+  const fini = D.enLigne && !D.change; montre('actions', !fini); montre('actions2', fini); $('barre').classList.toggle('vide', !D.carte); $('creer').disabled = occupe || !D.carte || (!!P && P.etat === 'photos'); $('creer').textContent = D.enLigne ? 'Enregistrer les changements' : P ? 'Créer la démo' : 'Créer la démo sans plat'; $('creer').classList.toggle('principal', !!P || D.enLigne); $('voirCarte').href = Demo.adresse(D); montre('supprimer', D.enLigne);
 }
+// une coche peinte, une fois pour chaque titre
+document.querySelectorAll('.part>h2 svg').forEach((s, k) => { s.innerHTML = `<path fill="currentColor" d="${Pinceau.courbe([[2, 13], [6, 17], [9, 21], [11, 23]], { e: 4.4, graine: 4 + k })}${Pinceau.courbe([[10, 23], [14, 14], [21, 6], [29, 1]], { e: 4.2, graine: 9 + k })}"/>`; });
 addEventListener('beforeunload', (e) => { if (D.change && (D.carte || D.film)) e.preventDefault(); });
 
 // ---------- départ : une nouvelle démo, ou une démo rouverte (demo.html?d=<id>#<clé>) ----------
 (async () => {
-  D = vide(); const l = Demo.lien(); dessiner(); if (Depot.cle()) Depot.verifier().then((bonne) => { if (!bonne) cleRefusee(); });
-  if (!l) { lister(); return; }
-  Object.assign(D, l, { ouverte: true, enLigne: true }); $('titre').textContent = 'La démo arrive…'; montre('dit', false); aller('pret'); $('retour').href = 'demo.html'; $('retour').lastElementChild.textContent = 'Mes démos';
+  D = vide(); const l = Demo.lien(); dessiner(); if (Depot.cle()) { fermer(false); Depot.verifier().then((bonne) => { if (!bonne) cleRefusee(); }); } else demanderCle();
+  if (!l) { if (Depot.cle()) lister(); return; }
+  Object.assign(D, l, { ouverte: true, enLigne: true }); $('titre').textContent = 'La démo arrive…'; montre('intro', false); $('retour').href = 'demo.html'; $('retour').lastElementChild.textContent = 'Mes démos';
   try {
     const { carte: c, fichiers } = await Demo.ouvrir(l), S = c.demo || {}, id = c.vedette; D.fichiers = fichiers; D.sansPdf = !!S.sansPdf; D.choix = S.choix || null; D.sur = true; D.style = c.theme.style_noms; D.avis = {};
     // on retire ce que la démo a ajouté, pour retrouver sa carte d'origine
     if (id) { D.attente = c.attente[id]; D.plat = { id, cree: D.attente.cree, etat: 'calcul', range: true }; if (S.saisi) { $('pNom').value = S.saisi.nom; $('pPrix').value = S.saisi.prix; $('pDesc').value = S.saisi.description; if (D.sansPdf) c.categories[0].plats.shift(); else c.categories.shift(); } else if (D.choix) delete c.categories[D.choix[0]].plats[D.choix[1]].plat; delete c.vedette; delete c.attente; }
-    delete c.demo; D.carte = c; $('nom').value = c.nom; $('titre').textContent = 'Sa démo'; montre('dit', true); const connue = MesDemos.visibles().find((x) => x.id === D.id); if (connue) D.cree = connue.cree; else MesDemos.noter({ id: D.id, cle: D.cle, nom: c.nom, cree: D.cree, plat: id || '', nomPlat: id ? (choisi() || {}).nom || '' : '', envoye: id ? D.attente.cree : '', pret: false });
-    habiller(); D.change = false; dessiner(); qrEnVitrine(); platEnVitrine(); if (D.plat) suivre();
-  } catch (e) { console.error(e); $('titre').textContent = 'Démo introuvable'; dire('Ce lien n’ouvre pas de démo. Repars de « Mes démos ».', 'ko'); for (const i of ['etapes', 'actions2', 'suite', 'creer', 'supprimer']) montre(i, false); }
+    delete c.demo; D.carte = c; $('nom').value = c.nom; $('titre').textContent = c.nom; const connue = MesDemos.visibles().find((x) => x.id === D.id); if (connue) D.cree = connue.cree; else MesDemos.noter({ id: D.id, cle: D.cle, nom: c.nom, cree: D.cree, plat: id || '', nomPlat: id ? (choisi() || {}).nom || '' : '', envoye: id ? D.attente.cree : '', pret: false });
+    habiller(); D.change = false; dessiner(); if (D.plat) suivre();
+  } catch (e) { console.error(e); $('titre').textContent = 'Démo introuvable'; dire('Ce lien n’ouvre pas de démo. Repars de « Mes démos ».', 'ko'); $('barre').classList.remove('vide'); document.querySelectorAll('.part').forEach((x) => x.classList.add('hide')); montre('actions', false); }
 })();
 })();
