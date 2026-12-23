@@ -48,8 +48,8 @@ function habiller() {
 }
 const fondDe = (t) => { const p = t.fond || '#15161a', b = t.fond_image && D.fichiers.get(t.fond_image), i = b ? Coffre.adresse(b) : t.fond_image; return i ? `${p} url("${encodeURI(i)}") 50%/cover` : t.style === 'ardoise' ? `${p} url(lib/ardoise/ardoise.webp) 50%/300px` : p; };
 function echantillon(x, id) {
-  const t = D.sansPdf ? Ambiance.CARTES[id] : D.carte.theme, papier = t.fond || '#15161a', accent = t.accent || '#ffed00', mot = (choisi() || D.carte.categories.flatMap((c) => c.plats || [])[0] || {}).nom || 'Poulet';
-  Lettrage.habiller(x, id, { papier, accent }); Lettrage.ecrire(x, mot.replace(/\s*\(.*$/, '').split(' ').slice(0, 2).join(' ').replace(/ (?:à|a|au|aux|de|du|des|et|en|l|d)$/i, ''), id); x.style.color = Lettrage.or(id, { papier, accent }) || t.texte || '#fff'; x.style.background = fondDe(t);
+  const t = D.sansPdf ? Ambiance.CARTES[id] : D.carte.theme, papier = t.fond || '#15161a', accent = t.accent || '#ffed00';
+  Lettrage.habiller(x, id, { papier, accent }); Lettrage.ecrire(x, Lettrage.STYLES[id].essai, id); x.style.color = Lettrage.or(id, { papier, accent }) || t.texte || '#fff'; x.style.background = fondDe(t);
 }
 // un mot long rapetisse au lieu de sortir du cadre ; à refaire quand la police arrive
 const zone = document.createRange();
@@ -63,7 +63,7 @@ document.fonts.addEventListener('loadingdone', tenir);
 // une case par ambiance, faite une seule fois : on peut toucher, changer d'avis, ou rendre le choix au site
 const radio = (valeur, onclick) => el('input', { type: 'radio', name: 'style', value: valeur, onclick });
 const auto = { i: radio('', () => { D.sur = false; ambiance(); modifie(); }), dit: el('small') };
-const cases = Object.entries(Lettrage.STYLES).map(([id, s]) => { const c = { id, x: el('span', { class: 'essai' }), i: radio(id, () => { D.style = id; D.sur = true; habiller(); modifie(); }) }; c.tout = el('label', {}, c.i, c.x, s.nom); return c; });
+const cases = Object.entries(Lettrage.STYLES).map(([id, s]) => { const c = { id, x: el('span', { class: 'essai' }), i: radio(id, () => { D.style = id; D.sur = true; habiller(); modifie(); }) }; c.tout = el('label', {}, c.i, c.x, s.nom, el('small', {}, s.lien)); return c; });
 $('styles').append(el('label', { class: 'auto' }, auto.i, el('span', {}, 'Laisser le site choisir', auto.dit)), ...cases.map((c) => c.tout));
 function dessinerStyle() {
   if (!D.carte) return; const mots = (D.avis && D.avis.indices) || [];

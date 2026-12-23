@@ -5,9 +5,9 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Ma carte</title>
 <script src="lib/qrcode.js"></script>
-<script src="lib/lettrage.js?v=5"></script>
+<script src="lib/lettrage.js?v=6"></script>
 <script src="lib/ambiance.js?v=2"></script>
-<link rel="stylesheet" href="lib/fonts/fonts.css?v=8">
+<link rel="stylesheet" href="lib/fonts/fonts.css?v=9">
 <link rel="stylesheet" href="lib/admin.css?v=5">
 <style>
   .reprise{background:var(--surface);border-radius:12px;padding:18px 18px 16px;margin:18px 0 0}
@@ -27,6 +27,7 @@
   /* chaque choix est écrit dans son style, sur le fond et avec les couleurs de la carte */
   .styles{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:14px 10px}
   .styles label{margin:0;color:var(--texte);font-size:15px;line-height:1.3;cursor:pointer}
+  .styles small{display:block;color:var(--doux);font-size:14px}
   .styles input{position:absolute;opacity:0;width:1px;height:1px}
   .styles .essai{display:grid;place-items:center;height:92px;margin-bottom:7px;border-radius:10px;overflow:hidden;font:var(--g-nom) calc(25px*var(--k-nom))/1.1 var(--noms);letter-spacing:var(--e-nom);text-transform:var(--casse-nom);box-shadow:inset 0 0 0 1px var(--ligne)}
   .styles input:checked+.essai{box-shadow:0 0 0 2px var(--fond),0 0 0 4px var(--accent)}
@@ -183,9 +184,9 @@ function dessinerNoms(){
   const t=resto.theme, choisi=Lettrage.STYLES[t.style_noms]?t.style_noms:Lettrage.DEFAUT;
   $('styles').replaceChildren(...Object.entries(Lettrage.STYLES).map(([id,s])=>{
     const essai=el('span',{class:'essai'}), i=el('input',{type:'radio',name:'style_noms',value:id,checked:id===choisi,onchange(){ t.style_noms=id; touche(); }});
-    const papier=t.fond||'#15161a', accent=t.accent||'#ffed00'; Lettrage.habiller(essai,id,{papier,accent}); Lettrage.ecrire(essai,'Poulet',id);
+    const papier=t.fond||'#15161a', accent=t.accent||'#ffed00'; Lettrage.habiller(essai,id,{papier,accent}); Lettrage.ecrire(essai,s.essai,id);
     essai.style.color=Lettrage.or(id,{papier,accent})||t.texte||'#ffffff'; essai.style.background=t.fond_image?`${papier} url("${encodeURI(vue(t.fond_image))}") 50%/cover`:t.style==='ardoise'?`${papier} url(lib/ardoise/ardoise.webp) 50%/300px`:papier;
-    return el('label',{},i,essai,s.nom);
+    return el('label',{},i,essai,s.nom,el('small',{},s.lien));
   }));
 }
 function bouge(L,i,d){ const j=i+d; if(j<0||j>=L.length) return; [L[i],L[j]]=[L[j],L[i]]; touche(); dessiner(); }
