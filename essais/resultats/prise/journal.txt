@@ -1,34 +1,33 @@
 [   0.3 s] 72 photos choisies : 0.3 s
-[   6.6 s] points de repère : 6.3 s
-[  16.9 s] comparaison de 676 paires : 10.3 s
-[  30.6 s] positions du téléphone (72 photos sur 72) : 13.7 s
-[0;93m2026-12-23 09:26:13.595560120 [W:onnxruntime:Default, device_discovery.cc:95 GetPciBusId] Skipping pci_bus_id for PCI path at "/sys/devices/LNXSYSTM:00/LNXSYBUS:00/ACPI0004:00/MSFT1000:00/5620e0c7-8062-4dce-aeb7-520c7ef76171" because filename "5620e0c7-8062-4dce-aeb7-520c7ef76171" did not match expected pattern of [0-9a-f]+:[0-9a-f]+:[0-9a-f]+[.][0-9a-f]+[m
-[  43.7 s] détourage : 13.1 s
-table : 6081 repères, à 0.0° de la verticale du téléphone
-taille du plat 2.674 cubes 78872 hauteur 0.384 emprise [1.12 1.12]
-[  44.7 s] silhouette : 1.0 s
+[   6.0 s] points de repère : 5.7 s
+[  14.8 s] comparaison de 676 paires : 8.8 s
+[  27.1 s] positions du téléphone (72 photos sur 72) : 12.3 s
+[  35.1 s] détourage : 8.0 s
+table : 6107 repères, à 0.0° de la verticale du téléphone
+taille du plat 2.668 cubes 78899 hauteur 0.384 emprise [1.14 1.13]
+[  36.2 s] silhouette : 1.1 s
 le plat occupe 34 % des photos
-[  45.9 s] préparation du relief : 1.2 s
-[  75.1 s] relief : 29.2 s
-[  79.9 s] surface : 4.9 s
-surface brute 119219 faces
+[  37.2 s] préparation du relief : 1.0 s
+[  60.9 s] relief : 23.6 s
+[  65.3 s] surface : 4.4 s
+surface brute 122453 faces
 /opt/plat3d/py/numpy/lib/_nanfunctions_impl.py:1593: RuntimeWarning: All-NaN slice encountered
   return fnb._ureduce(a,
-courbe libre 0.80, forme simple 0.77
-bord du plat : à 2.0 cm de la table, netteté 0.80
-côtés du plat vus sur 28 % du tour
-[  84.3 s] découpe : 4.4 s
+courbe libre 0.81, forme simple 0.79
+bord du plat : à 2.0 cm de la table, netteté 0.81
+côtés du plat vus sur 27 % du tour
+[  70.6 s] découpe : 5.3 s
 faces rendues sans couleur par OpenMVS : 0
-[  93.1 s] couleurs : 8.8 s
-faces sans photo : 321
+[  78.3 s] couleurs : 7.7 s
+faces sans photo : 337
 silhouettes justes : 7
-paroi mesurée sur 6 silhouettes : écart 4.0 % (de 4.0 à 19.5 %)
+paroi mesurée sur 6 silhouettes : écart 3.9 % (de 3.9 à 22.4 %)
 paroi : bord à 2.0 cm, pied en retrait de 4.0 cm, arrondi 1.1
 points parasites corrigés : 0.0 % des pixels
-texture refaite : 72384 faces, 2048 x 2048
-[  99.0 s] finition : 5.9 s
-Warning: in _EnqueueDependency at line 145 of /opt/USD/pxr/usd/usdUtils/assetLocalization.cpp -- Failed to resolve reference @0/texture.jpg@ with computed asset path @0/texture.jpg@ found in layer @/tmp/tmpedc2h3u0/plat.usdc@.
+texture refaite : 73837 faces, 2048 x 2048
+[  83.6 s] finition : 5.2 s
+Warning: in _EnqueueDependency at line 145 of /opt/USD/pxr/usd/usdUtils/assetLocalization.cpp -- Failed to resolve reference @0/texture.jpg@ with computed asset path @0/texture.jpg@ found in layer @/tmp/tmpul1tet_q/plat.usdc@.
 matières corrigées, 2.6 Mo essais/resultats/prise/fini.glb
-usdz True /home/runner/work/scan-plat/scan-plat/essais/resultats/prise/fini.usdz 2435389
-[ 100.0 s] fichiers : 0.9 s
+usdz True /home/runner/work/scan-plat/scan-plat/essais/resultats/prise/fini.usdz 2456139
+[  84.4 s] fichiers : 0.9 s
 ok essais/resultats/prise/fini.glb
