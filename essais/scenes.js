@@ -112,5 +112,7 @@ export async function preparer(nom, lar, hau) {
   const cam = new THREE.PerspectiveCamera(60, lar / hau, .02, 12), N = 72, v = [[72, 1], [47, 1], [22, 1.02]], base = Math.max(.27, d * 2.75 + h * .6);
   const filmer = (i) => { const q = i / N * 3, k = Math.min(2, Math.floor(q)), f = q - k, m = Math.max(0, (f - .86) / .14), e = l(v[k][0], v[Math.min(2, k + 1)][0], s(m)) + 3 * Math.sin(i * 1.7) * (k ? 1 : .6), a = q * 2 * Math.PI * 1.03 + .4, D = base * (1 + .05 * Math.sin(i * .9)), E = e * Math.PI / 180;
     cam.position.set(Math.sin(a) * Math.cos(E) * D, h * .4 + Math.sin(E) * D, Math.cos(a) * Math.cos(E) * D); cam.up.set(.06 * Math.sin(i * .6), 1, .05 * Math.cos(i * .8)); cam.lookAt(.01 * Math.sin(i * 1.3), h * .4 + .008 * Math.cos(i * 1.1), .01 * Math.cos(i * .7)); r.toneMappingExposure = .95 * (1 + .05 * Math.sin(i * .37)); r.render(S, cam); return r.domElement.toDataURL('image/jpeg', .9); };
-  return { N, filmer, d, h };
+  // une pose quelconque : tour (radians), hauteur (degrés au-dessus de la table), distance (1 : celle du film)
+  const poser = (a, e, D = 1) => { const E = e * Math.PI / 180; D *= base; cam.position.set(Math.sin(a) * Math.cos(E) * D, h * .4 + Math.sin(E) * D, Math.cos(a) * Math.cos(E) * D); cam.up.set(0, 1, 0); cam.lookAt(0, h * .4, 0); r.toneMappingExposure = .95; r.render(S, cam); return r.domElement.toDataURL('image/jpeg', .9); };
+  return { N, filmer, poser, d, h };
 }
