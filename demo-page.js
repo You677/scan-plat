@@ -72,7 +72,7 @@ function graver() {
   if (!scene) return; const t = D.carte && D.carte.theme; if (!t) return scene.ecriture(null);
   const s = Lettrage.STYLES[D.style], papier = t.fond || '#15161a', accent = t.accent || '#ffed00', texte = t.texte || '#ffffff', or = Lettrage.or(D.style, { papier, accent });
   // sur une carte claire, l'encre est sombre : les lettres prennent la couleur du papier, et leur épaisseur celle de l'accent
-  scene.ecriture({ police: s.police, capitales: s.capitales, espace: s.espace[1], danse: s.danse && ((c, i) => Lettrage.danse(D.style, c, i)), face: or || (Lettrage.clarte(texte) > 0.55 ? texte : papier), cote: or ? melange(or, 0.45) : accent });
+  scene.ecriture({ police: s.police, capitales: s.capitales, espace: s.espace[1], danse: s.danse && ((c, i) => Lettrage.danse(D.style, c, i)), face: or || (Lettrage.clarte(texte) > 0.55 ? texte : papier), cote: or ? melange(or, 0.45) : accent, neon: s.neon });
 }
 const melange = (h, k) => '#' + h.slice(1).match(/../g).map((x) => Math.round(parseInt(x, 16) * k).toString(16).padStart(2, '0')).join('');
 function dessinerStyle() {
@@ -207,7 +207,7 @@ const garnir = () => { const n = nomResto(); if (scene) scene.nom(n || 'Nom du r
 const veiller = () => { if (scene) scene.dormir(occupee || !!document.querySelector('dialog[open]')); };
 async function animer() {
   if (lancee) return; lancee = true;
-  try { const { creer } = await import('./lib/braise.js?v=9'); scene = creer($('toile'), { prise: $('prise'), champ: $('nom'), entree: $('scene'), vue: $('vue'), fenetre: $('fenetre'), large: LARGE }); }
+  try { const { creer } = await import('./lib/braise.js?v=10'); scene = creer($('toile'), { prise: $('prise'), champ: $('nom'), entree: $('scene'), vue: $('vue'), fenetre: $('fenetre'), large: LARGE }); }
   catch (e) { console.error(e); $('scene').classList.add('sans'); $('toile').replaceChildren(el('img', { src: 'lib/braise.webp?v=3', alt: '' })); return garnir(); }
   garnir(); graver(); veiller(); new ResizeObserver(() => scene.mesurer()).observe(document.querySelector('.travail')); for (const d of document.querySelectorAll('dialog')) new MutationObserver(veiller).observe(d, { attributes: true, attributeFilter: ['open'] });
   if (D.plat && D.plat.etat === 'pret') platEnScene(D.plat.id); else scene.ombre();
