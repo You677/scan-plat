@@ -39,7 +39,9 @@
 @font-face{font-family:"Jaini";src:url(jaini-latin-400-normal.woff2) format("woff2");font-weight:400;font-display:swap}
 @font-face{font-family:"Caesar Dressing";src:url(caesar-dressing-latin-400-normal.woff2) format("woff2");font-weight:400;font-display:swap}
 @font-face{font-family:"Saira Stencil One";src:url(saira-stencil-one-latin-400-normal.woff2) format("woff2");font-weight:400;font-display:swap}
-@font-face{font-family:"Leckerli One";src:url(leckerli-one-latin-400-normal.woff2) format("woff2");font-weight:400;font-display:swap}
+@font-face{font-family:"Fondant";src:url(fondant.woff2) format("woff2");font-weight:400;font-display:swap}
+@font-face{font-family:"Fondant Reflet";src:url(fondant-reflet.woff2) format("woff2");font-weight:400;font-display:swap}
+@font-face{font-family:"Chango";src:url(chango-latin-400-normal.woff2) format("woff2");font-weight:400;font-display:swap}
 @font-face{font-family:"Pirata One";src:url(pirata-one-latin-400-normal.woff2) format("woff2");font-weight:400;font-display:swap}
 @font-face{font-family:"Cherry Bomb One";src:url(cherry-bomb-one-latin-400-normal.woff2) format("woff2");font-weight:400;font-display:swap}
 @font-face{font-family:"Monoton";src:url(monoton-latin-400-normal.woff2) format("woff2");font-weight:400;font-display:swap}
