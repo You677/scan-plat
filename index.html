@@ -95,18 +95,19 @@ p{color:#b9b8b4;max-width:32ch}
 
 <section class="screen hide" id="setup">
   <h1>Ta clé GitHub</h1>
-  <p id="tokTexte">Colle-la ici, une seule fois par appareil. Elle reste sur ce téléphone et sert à enregistrer tes plats sur ton site.</p>
-  <input id="tokIn" class="tok" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="github_pat_…">
-  <button class="go" id="tokSave">Enregistrer la clé</button>
+  <p id="tokTexte">Colle-la ici. Elle reste sur ce téléphone et sert à enregistrer tes plats sur ton site. Si le navigateur propose de l’enregistrer comme mot de passe, dis oui : elle reviendra en un toucher.</p>
+  <form id="tokForm" style="display:contents"><input type="text" autocomplete="username" value="scan-plat" readonly tabindex="-1" aria-hidden="true" style="position:absolute;width:1px;height:1px;opacity:0;pointer-events:none">
+  <input id="tokIn" class="tok" type="password" aria-label="Clé GitHub" autocomplete="current-password" autocapitalize="off" spellcheck="false" placeholder="github_pat_…">
+  <button class="go" id="tokSave">Enregistrer la clé</button></form>
   <p class="err" id="tokErr"></p>
   <p>Pas de clé ? <a id="tokFaire" style="color:#f2f1ee;text-underline-offset:4px" target="_blank" rel="noopener">Fais-en une sur GitHub</a> : choisis « Only select repositories », puis scan-plat, et touche « Generate token ».</p>
   <button class="ghost" id="tokBack">Retour</button>
 </section>
 
 <script src="lib/qrcode.js"></script>
-<script src="lib/depot.js?v=2"></script>
+<script src="lib/depot.js?v=3"></script>
 <script src="lib/scan.js?v=4"></script>
 <script src="lib/film.js?v=2"></script>
-<script src="creer.js?v=8"></script>
+<script src="creer.js?v=9"></script>
 </body>
 </html>

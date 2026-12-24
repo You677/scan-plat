@@ -11,6 +11,7 @@
 <style>
   /* la page est à toi seul : tant que ta clé n'est pas là, on ne voit que la porte (demo-page.js) */
   .ferme body>:not(#reglage){visibility:hidden}
+  .compte{position:absolute!important;width:1px!important;height:1px!important;padding:0!important;opacity:0;pointer-events:none}   /* le nom sous lequel le téléphone range la clé dans ses mots de passe */
   body{padding-bottom:calc(env(safe-area-inset-bottom) + 150px)}
   .deux{display:grid;grid-template-columns:1fr 1fr;gap:8px}.deux.large{grid-template-columns:1.5fr 1fr}
   .seul{width:100%}
@@ -143,9 +144,9 @@
   <div class="c"><h2 id="afNom"></h2><div class="q"><img id="afQr" alt="QR code de la carte"></div><p>Scannez avec votre téléphone : votre carte s’ouvre, avec votre plat en 3D.</p>
   <div class="deux"><a class="bouton" id="afDl">Télécharger</a><button type="button" id="afLien">Envoyer le lien</button></div></div></dialog>
 <dialog id="reglage" aria-labelledby="cleT">
-  <form method="dialog" style="max-width:420px;margin:0 auto;padding:90px 22px" id="cleForm"><h1 id="cleT">Page privée</h1><p class="sous" id="cleTexte">Colle ta clé GitHub pour entrer. Ce téléphone s’en souviendra.</p>
+  <form method="dialog" style="max-width:420px;margin:0 auto;padding:90px 22px" id="cleForm"><h1 id="cleT">Page privée</h1><p class="sous" id="cleTexte">Colle ta clé GitHub pour entrer. Si le navigateur propose de l’enregistrer comme mot de passe, dis oui : elle reviendra en un toucher.</p>
   <p class="sous">Pas de clé ? <a id="cleFaire" target="_blank" rel="noopener">Fais-en une sur GitHub</a> : choisis « Only select repositories », puis scan-plat, et touche « Generate token ».</p>
-  <label for="cle">Clé</label><input id="cle" type="password" autocomplete="off" placeholder="github_pat_…"><button class="principal seul" style="margin-top:14px">Entrer</button><p class="msg ko" id="cleMsg" aria-live="polite"></p></form></dialog>
+  <input class="compte" type="text" autocomplete="username" value="scan-plat" readonly tabindex="-1" aria-hidden="true"><label for="cle">Clé</label><input id="cle" type="password" autocomplete="current-password" placeholder="github_pat_…"><button class="principal seul" style="margin-top:14px">Entrer</button><p class="msg ko" id="cleMsg" aria-live="polite"></p></form></dialog>
 
 <script type="importmap">{"imports":{"three":"./lib/three/three.module.js","three/addons/":"./lib/three/"}}</script>
 <script src="lib/qrcode.js"></script>
@@ -153,7 +154,7 @@
 <script src="lib/pinceau.js?v=6"></script>
 <script src="lib/lettrage.js?v=10"></script>
 <script src="lib/ambiance.js?v=4"></script>
-<script src="lib/depot.js?v=2"></script>
+<script src="lib/depot.js?v=3"></script>
 <script src="lib/coffre.js?v=1"></script>
 <script src="lib/demo.js?v=2"></script>
 <script src="lib/mes-demos.js?v=1"></script>
@@ -161,6 +162,6 @@
 <script src="lib/scan.js?v=4"></script>
 <script src="lib/film.js?v=2"></script>
 <script src="lib/montrer.js?v=1"></script>
-<script src="demo-page.js?v=23"></script>
+<script src="demo-page.js?v=24"></script>
 </body>
 </html>

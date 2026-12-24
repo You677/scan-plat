@@ -136,7 +136,7 @@ function envoyerPhotos(P) {
       await Depot.envoyer({ fichiers: sha.map((s, k) => [`scans/${P.id}/photos-${k + 1}.tar`, s]), message: 'Plat de démo', retirer: vieux.length ? (c) => vieux.some((v) => fichiersDe(v)(c)) : null,
         modifier: { 'plats/plats.json': (l = []) => [...l.filter((x) => x.id !== P.id && !vieux.includes(x.id)), ficheDe(P)] } });
       P.cree = new Date().toISOString(); P.etat = 'calcul'; D.vieux = D.vieux.filter((v) => !vieux.includes(v));
-    } catch (e) { console.error(e); Object.assign(P, { etat: 'rate', erreur: e, paquets: null, parts: {} }); if (Depot.refuse(e) && !occupe) cleRefusee(); }
+    } catch (e) { console.error(e); Object.assign(P, { etat: 'rate', erreur: e, paquets: null, parts: {} }); if (Depot.refuse(e) && !occupe) cleRefusee(e); }
     direEtat();
   })();
 }
@@ -242,7 +242,7 @@ $('creer').onclick = async () => {
       modifier: neuf || autres || vieux.length ? { 'plats/plats.json': (l = []) => l.filter((x) => !vieux.includes(x.id)).map((x) => { if (!(neuf || autres) || x.id !== P.id) return x; const { attend, ...y } = x; void attend; return relancer ? { ...y, statut: 'calcul', essai: (x.essai || 0) + 1, images: 'scans/' + P.id, touches: doigts } : { ...y, touches: doigts }; }) } : {} });
     if (neuf) P.range = true; if (P) P.doigts = code; if (relancer) P.etat = 'calcul'; D.vieux = []; D.enLigne = true; D.change = false; history.replaceState(null, '', Demo.adresse(D, 'demo.html')); dire('La démo est en ligne.', 'ok'); if (P && P.etat !== 'pret') suivre();
   } catch (e) {
-    console.error(e); if (Depot.refuse(e)) { dire('Remets une clé, puis recommence : rien n’est perdu.', 'ko'); cleRefusee(); } else dire('L’envoi a échoué. Vérifie la connexion et réessaie : rien n’est perdu tant que cette page reste ouverte.', 'ko');
+    console.error(e); if (Depot.refuse(e)) { dire('Remets une clé, puis recommence : rien n’est perdu.', 'ko'); cleRefusee(e); } else dire('L’envoi a échoué. Vérifie la connexion et réessaie : rien n’est perdu tant que cette page reste ouverte.', 'ko');
   } finally { occupe = false; montre('fil', false); dessiner(); if (D.enLigne && !D.change) direEtat(); }
 };
 // du calcul jusqu'à la 3D
@@ -275,11 +275,11 @@ $('montrerQr').onclick = () => ouvrirQr({ id: D.id, cle: D.cle, nom: nomResto() 
 // ---------- la clé : sans elle, la page reste fermée (.ferme, demo.html) ----------
 const CLE = $('cleTexte').textContent;
 const fermer = (oui) => document.documentElement.classList.toggle('ferme', oui);
-function demanderCle(texte) { fermer(true); $('cleTexte').textContent = typeof texte === 'string' ? texte : CLE; $('cleMsg').textContent = ''; $('cleFaire').href = Depot.FAIRE; if (!$('reglage').open) $('reglage').showModal(); $('cle').focus(); }
-const cleRefusee = () => { Depot.oublier(); demanderCle('Ta clé a expiré, ou elle a été supprimée sur GitHub. Fais-en une nouvelle et colle-la ici. Rien n’est perdu.'); };
+function demanderCle(texte) { fermer(true); $('cleTexte').textContent = typeof texte === 'string' ? texte : CLE; $('cleMsg').textContent = $('cle').value = ''; $('cleFaire').href = Depot.FAIRE; if (!$('reglage').open) $('reglage').showModal(); $('cle').focus(); }
+const cleRefusee = (e) => demanderCle(Depot.refusee(e) + ' Rien n’est perdu.');
 // la touche Échap ou le bouton retour du téléphone n'ouvrent pas la page
 $('reglage').addEventListener('close', () => { if (document.documentElement.classList.contains('ferme')) $('reglage').showModal(); });
-$('cleForm').onsubmit = async (e) => { e.preventDefault(); $('cleMsg').textContent = 'Vérification…'; try { await Depot.essayer($('cle').value.trim()); $('cle').value = ''; fermer(false); animer(); $('reglage').close(); reprendre(); lister(); } catch { $('cleMsg').textContent = 'Cette clé ne marche pas. Vérifie qu’elle donne « Contents : Read and write » sur scan-plat.'; } };
+$('cleForm').onsubmit = async (e) => { e.preventDefault(); $('cleMsg').textContent = 'Vérification…'; try { await Depot.essayer($('cle').value.trim()); fermer(false); animer(); $('reglage').close(); reprendre(); lister(); } catch (x) { $('cleMsg').textContent = Depot.raison(x); } };
 
 // ---------- mes démos ----------
 const etatDe = (d) => (!d.plat ? 'Le plat reste à filmer' : d.pret ? d.nomPlat + ', en 3D' : d.nomPlat + ', 3D en route');
