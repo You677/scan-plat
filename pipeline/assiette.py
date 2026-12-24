@@ -222,7 +222,7 @@ def autour_du_bord(vues, C, R, bord, pres, V, F, teintes):
         x = np.stack(tables); k = ~np.isnan(x[..., 0]).all(0)
         if k.sum() > K / 4: m = np.nanmedian(x[:, k], axis=0); i = np.nonzero(k)[0]; table = lisser(np.stack([np.interp(np.arange(K), i, m[:, c], period=K) for c in range(3)], 1), 2, 6)
     clair = pres.sum(1); deux, groupe = kmeans2(pres.astype(float), pres[[clair.argmin(), clair.argmax()]].astype(float), minit='matrix'); nb = np.bincount(groupe, minlength=2)
-    if len(autres) < 2: return np.median(pres[groupe == nb.argmax()], axis=0), table
+    if len(autres) < 2: return np.median(pres[groupe == (1 if nb[1] >= 0.15 * nb.sum() else 0)], axis=0), table      # sans photo du dehors : le plus clair, car un liseré ou une sauce sont plus foncés que l'assiette
     teinte = lambda c: c / np.maximum(c.mean(-1, keepdims=True), 1); vu = np.median(np.concatenate(autres), axis=0) / 0.6
     dehors = np.median(pres[groupe == (np.abs(teinte(deux) - teinte(vu)).max(1) + (nb < 0.15 * nb.sum())).argmin()], axis=0)
     if evasee: vu *= dehors.mean() / vu.mean()      # vue d'aussi loin de face, elle est dans l'ombre : seule sa teinte est sûre

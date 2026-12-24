@@ -256,7 +256,7 @@ def assembler(libre, simple, hauteur):
     if autre < note - 0.15:      # vue de trop peu de côtés, la forme simple n'accroche pas : on la reprend de la courbe libre, qui s'est trompée là où elle s'en écarte
         q = simplifier(C)[0]; t = lisser(nd.median_filter((rayon(q, C) - 1) * q[3:5].mean(), 9, mode='wrap'), 3); print(f'courbe à moins de 5 mm de sa forme simple : {np.mean(np.abs(t) < 0.005):.0%}', flush=True)
         if np.mean(np.abs(t) < 0.005) < 0.6: return libre
-        k = np.abs(t) < 0.005; i = np.arange(POINTS); return C - vers_dehors(C) * (t - np.clip(t, -0.003, 0.003))[:, None], lisser(np.interp(i, i[k], y[k], period=POINTS), 3, 8), note
+        k = np.abs(t) < 0.005; i = np.arange(POINTS); return C - vers_dehors(C) * (t - np.clip(t, -0.0015, 0.0015))[:, None], lisser(np.interp(i, i[k], y[k], period=POINTS), 3, 8), note
     c, u = serrer(C, y, 10); k = cKDTree(c).query(S)[1]; e = np.c_[((c[k] - S) * n).sum(1), u[k] - h]; e = lisser(nd.median_filter(e, (9, 1), mode='wrap'), 3, 8); return S + n * e[:, :1], h + e[:, 1], note
 
 
@@ -304,7 +304,7 @@ def garder(V, F, bien, C, y, vues, coupe, depasse):
     if vus.mean() > 0.75:      # autour, une anse se garde, mais pas la table qui remonte au pied du plat
         autour = (loin < -0.0025) & ~table; q = morceaux(F[autour], len(V)); monte = np.zeros(q.max() + 1); np.maximum.at(monte, q[F[autour][:, 0]], m[autour][:, 1]); autour[autour] = monte[q[F[autour][:, 0]]] < max(0.02, np.median(y) + 0.003)
         garde = np.nonzero((loin > -0.06) & ~table & ~autour)[0]; return garde[sans_dents(F[garde])], False
-    ici = loin > coupe; dehors = bien & (haut > depasse) & ~ici; carte = np.zeros(dans.shape, bool); carte[case(m[dehors | ici][:, [0, 2]])] = True; carte = nd.binary_closing(carte)      # dehors : ce qui dépasse du bord, comme une frite,
+    ici = loin > coupe; dehors = bien & (haut > depasse) & ~ici; dehors[dehors] = dans_les_silhouettes(vues, m[dehors]); carte = np.zeros(dans.shape, bool); carte[case(m[dehors | ici][:, [0, 2]])] = True; carte = nd.binary_closing(carte)      # dehors : ce qui dépasse du bord, comme une frite,
     ici |= dehors & nd.binary_dilation(nd.binary_erosion(carte, iterations=2), iterations=3)[case(m[:, [0, 2]])]      # mais pas les éclats
     faux = ici & ~bien & (haut < 0); q = morceaux(F[faux], len(V)); bas = np.zeros(q.max() + 1, bool); bas[q[F[ici & table]]] = True
     faux[faux] = bas[q[F[faux][:, 0]]]; ici &= ~table & ~(faux & (m[:, 1] < 0.6 * y[k])); garde = np.nonzero(ici)[0]
@@ -312,6 +312,15 @@ def garder(V, F, bien, C, y, vues, coupe, depasse):
     cache = vu_de_haut(V, F[garde])[2] > 0.0015; garde = garde[~(cache & (haut[garde] < 0) & (n[garde] < 0.2))]
     garde = garde[~eclats(V, F, garde, m, loin, haut, vues, depasse)]
     q = morceaux(F[garde], len(V))[F[garde][:, 0]]; tient = np.bincount(q, loin[garde] > 0) > 0; return garde[((np.bincount(q) >= 150) & tient)[q]], True      # sans les miettes, ni ce qui flotte à côté du plat
+
+
+def dans_les_silhouettes(vues, P):
+    """Les points que presque toutes les silhouettes contiennent : une frite qui dépasse en fait partie, la serviette posée derrière l'assiette non."""
+    dedans, nb = np.zeros((2, len(P)))
+    for v in vues:
+        if v.get('mask') is None: continue
+        q = projeter(P, v).round().astype(int); k = (q >= 0).all(1) & (q[:, 0] < v['mask'].shape[1]) & (q[:, 1] < v['mask'].shape[0]); nb += k; dedans[k] += v['mask'][q[k, 1], q[k, 0]]
+    return (nb < 5) | (dedans > 0.7 * nb)
 
 
 def eclats(V, F, garde, m, loin, haut, vues, depasse):
