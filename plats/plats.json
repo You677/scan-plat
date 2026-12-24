@@ -67,15 +67,14 @@
   "nom": "Plat de démo",
   "description": "",
   "prix": "",
-  "statut": "calcul",
+  "statut": "pret",
   "demo": "9v3qhd4z",
   "cree": "2026-12-24T16:24:48.000Z",
   "modele": "plats/d-xb9x5mc5.glb",
   "usdz": "plats/d-xb9x5mc5.usdz",
   "vue": [
-   0.1391,
-   0.1009
-  ],
-  "essai": 3
+   0.1324,
+   0.1012
+  ]
  }
 ]
