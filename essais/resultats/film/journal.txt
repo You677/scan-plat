@@ -1,36 +1,36 @@
-[   0.6 s] 72 photos choisies : 0.6 s
-[  14.3 s] points de repère : 13.7 s
-[  31.7 s] comparaison de 741 paires : 17.4 s
-photos mal placées, écartées : p_015.jpg p_058.jpg p_059.jpg
-[  45.9 s] positions du téléphone (65 photos sur 72) : 14.2 s
-[0;93m2026-12-24 16:27:14.342699329 [W:onnxruntime:Default, device_discovery.cc:95 GetPciBusId] Skipping pci_bus_id for PCI path at "/sys/devices/LNXSYSTM:00/LNXSYBUS:00/ACPI0004:00/MSFT1000:00/5620e0c7-8062-4dce-aeb7-520c7ef76171" because filename "5620e0c7-8062-4dce-aeb7-520c7ef76171" did not match expected pattern of [0-9a-f]+:[0-9a-f]+:[0-9a-f]+[.][0-9a-f]+[m
-cadrage : taille 3.302, flou 0.016, 0 silhouettes fausses, 20 gardées
-[  62.4 s] détourage : 16.5 s
-table : 3050 repères, à 2.3° de la verticale du téléphone
-taille du plat 3.302 cubes 132223 hauteur 0.331 emprise [0.98 1.  ]
-[  63.9 s] silhouette : 1.5 s
+[   0.5 s] 72 photos choisies : 0.5 s
+[  25.3 s] points de repère : 24.8 s
+[  41.7 s] comparaison de 738 paires : 16.4 s
+photos mal placées, écartées : p_015.jpg
+[  57.1 s] positions du téléphone (67 photos sur 72) : 15.4 s
+[0;93m2026-12-24 16:50:03.049516783 [W:onnxruntime:Default, device_discovery.cc:95 GetPciBusId] Skipping pci_bus_id for PCI path at "/sys/devices/LNXSYSTM:00/LNXSYBUS:00/ACPI0004:00/MSFT1000:00/5620e0c7-8062-4dce-aeb7-520c7ef76171" because filename "5620e0c7-8062-4dce-aeb7-520c7ef76171" did not match expected pattern of [0-9a-f]+:[0-9a-f]+:[0-9a-f]+[.][0-9a-f]+[m
+cadrage : taille 3.306, flou 0.024, 0 silhouettes fausses, 20 gardées
+[  73.8 s] détourage : 16.8 s
+table : 3512 repères, à 2.2° de la verticale du téléphone
+taille du plat 3.306 cubes 134592 hauteur 0.32 emprise [1.   0.99]
+[  75.4 s] silhouette : 1.5 s
 le plat occupe 35 % des photos
-[  66.0 s] préparation du relief : 2.1 s
-[ 116.3 s] relief : 50.3 s
-[ 122.7 s] surface : 6.4 s
-surface brute 211440 faces
-courbe libre 0.74, forme simple 0.67
-bord du plat : à 5.1 cm de la table, netteté 0.74
-côtés du plat vus sur 3 % du tour
-éclats de table au bord du plat : 455 faces
-[ 129.2 s] découpe : 6.5 s
+[  77.5 s] préparation du relief : 2.1 s
+[ 127.4 s] relief : 49.9 s
+[ 134.4 s] surface : 7.0 s
+surface brute 221089 faces
+courbe libre 0.70, forme simple 0.63
+bord du plat : à 5.0 cm de la table, netteté 0.70
+côtés du plat vus sur 8 % du tour
+éclats de table au bord du plat : 107 faces
+[ 141.1 s] découpe : 6.7 s
 faces rendues sans couleur par OpenMVS : 0
-[ 147.8 s] couleurs : 18.5 s
-faces sans photo : 614
-silhouettes justes : 11
-paroi mesurée sur 9 silhouettes : écart 7.2 % (de 7.2 à 29.2 %)
-dehors du plat : [189. 157. 129.] sur les photos, [237. 216. 191.] au bord, donc la même
-paroi : bord à 5.1 cm, pied en retrait de 8.7 cm, arrondi 1.5
+[ 156.1 s] couleurs : 15.0 s
+faces sans photo : 634
+silhouettes justes : 10
+paroi mesurée sur 8 silhouettes : écart 10.0 % (de 10.0 à 23.8 %)
+dehors du plat : [194. 160. 127.] sur les photos, [238. 218. 192.] au bord, donc la même
+paroi : bord à 5.0 cm, pied en retrait de 6.8 cm, arrondi 1.3
 points parasites corrigés : 0.0 % des pixels
-texture refaite : 74144 faces, 2048 x 2048
-[ 154.9 s] finition : 7.1 s
-Warning: in _EnqueueDependency at line 145 of /opt/USD/pxr/usd/usdUtils/assetLocalization.cpp -- Failed to resolve reference @0/texture.jpg@ with computed asset path @0/texture.jpg@ found in layer @/tmp/tmp9agimz93/plat.usdc@.
+texture refaite : 73568 faces, 2048 x 2048
+[ 163.4 s] finition : 7.2 s
+Warning: in _EnqueueDependency at line 145 of /opt/USD/pxr/usd/usdUtils/assetLocalization.cpp -- Failed to resolve reference @0/texture.jpg@ with computed asset path @0/texture.jpg@ found in layer @/tmp/tmprryuaqfe/plat.usdc@.
 matières corrigées, 2.4 Mo essais/resultats/film/fini.glb
-usdz True /home/runner/work/scan-plat/scan-plat/essais/resultats/film/fini.usdz 2113019
-[ 156.0 s] fichiers : 1.1 s
+usdz True /home/runner/work/scan-plat/scan-plat/essais/resultats/film/fini.usdz 2154409
+[ 164.4 s] fichiers : 1.1 s
 ok essais/resultats/film/fini.glb
