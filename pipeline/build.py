@@ -12,6 +12,7 @@ from PIL import Image
 from scipy import ndimage as nd
 from scipy.sparse.csgraph import connected_components
 from scipy.spatial import cKDTree
+from skimage import measure
 from skimage.morphology import convex_hull_image
 import open3d as o3d, pycolmap, trimesh
 
@@ -273,14 +274,17 @@ def trouver_table(cams, pts, X0, S):
     if not large and autour.sum() > 50:      # filmé d'un seul côté : la verticale vient alors des repères eux-mêmes
         n = np.array(o3d.geometry.PointCloud(o3d.utility.Vector3dVector(pts[autour])).segment_plane(S * 0.03, 3, 3000)[0][:3])
     droit = n = n * np.sign(np.median((C - X0) @ n)); h = (pts - X0) @ n / S; loin = np.linalg.norm(pts - X0 - h[:, None] * S * n, axis=1) / S
-    k = autour & (loin < 2.2) & (h > -1.1) & (h < 0.25); P, poids = pts[k], 1 / (1 + loin[k] ** 2)
+    k = autour & (loin < 1) & (h > -1.1) & (h < 0.25)      # tout près du plat, il n'y a guère que la table
+    if k.sum() < 40: k = autour & (loin < 2.2) & (h > -1.1) & (h < 0.25)
+    P, poids = pts[k], 1 / (1 + loin[k] ** 2)
     if len(P) < 12: return n, 0.1 * S - X0 @ n
-    H, b = np.histogram(h[k], bins=270, range=(-1.1, 0.25), weights=poids); d = -(X0 @ n) - (b[nd.gaussian_filter1d(H, 3).argmax()] + 0.0025) * S
+    # une table unie a peu de repères, et les objets posés autour en ont beaucoup : la table est le plus bas des plans bien marqués, car rien ne se voit dessous
+    H, b = np.histogram(h[k], bins=270, range=(-1.1, 0.25), weights=poids); H = nd.gaussian_filter1d(H, 3); pics = np.nonzero((H >= nd.maximum_filter1d(H, 9)) & (H > 0.45 * H.max()))[0]; d = -(X0 @ n) - (b[pics[0]] + 0.0025) * S
     for tol in (.06, .04, .025, .015, .01, .01):
         i = np.abs(P @ n + d) < tol * S
         if i.sum() < 12: break
         c = np.average(P[i], axis=0, weights=poids[i]); q = np.linalg.svd((P[i] - c) * np.sqrt(poids[i])[:, None], full_matrices=False)[2][2]; q *= np.sign(q @ droit)
-        n = q if q @ droit > np.cos(np.radians(10)) else droit; d = -(n @ c)
+        n = q if q @ droit > np.cos(np.radians(10)) and i.sum() > 150 else droit; d = -(n @ c)      # trop peu de repères : la pente du téléphone est plus sûre
     print(f'table : {i.sum()} repères, à {np.degrees(np.arccos(min(n @ droit, 1))):.1f}° de la verticale du téléphone', flush=True)
     return n, d
 
@@ -352,10 +356,11 @@ def detacher(m, cams, G):
     """Le plat seul, séparé de la table et de tout ce qui l'entoure, et son bord (voir bord.py). G prend la hauteur et la pente exactes de la table,
     et dans G['ref'] la vraie taille du plat : son bord mesure taille_cm, ou la taille habituelle. None si rien ne dépasse de la table."""
     F = np.asarray(m.faces); haut = np.where(G['plein'])[2].max() * G['vs']; taille = (taille_cm or taille_habituelle(G['S'], 0, haut)) / 100
+    c = bord.lisser(max(measure.find_contours(np.pad(G['plein'].any(2), 1).astype(float), 0.5), key=len)[:-1], 2) - 1; ombre = G['base'] + (c * G['vs'] - G['half']) @ np.array([G['e1'], G['e2']])
     G['ref'] = taille / G['S'], np.zeros(3); V = vers_glb(m.vertices, G); bien = bord.bien_vues(V, F); a, b, c = bord.aplanir(V, F, bien)
     n = G['haut'] - a * G['e1'] + b * G['e2']; G['base'] = G['base'] + c / G['ref'][0] * G['haut']; G['haut'] = n / np.linalg.norm(n)
     e = np.cross(G['e2'], G['haut']); G['e1'] = e / np.linalg.norm(e); G['e2'] = np.cross(G['haut'], G['e1']); V = vers_glb(m.vertices, G)
-    vues = photos(cams, G); r = bord.chercher(V, F, vues, bien, taille)
+    vues = photos(cams, G); r = bord.chercher(V, F, vues, bien, taille, vers_glb(ombre, G)[:, [0, 2]])
     if r is None: return None, None
     C, y, note = r; l = bord.longueur(C); taille = (taille_cm or taille_habituelle(l, np.median(y), haut * G['ref'][0])) / 100; k = taille / l; o = (C.min(0) + C.max(0)) / 2 * k; C, y = C * k - o, y * k; G['ref'] = k * G['ref'][0], np.array([o[0], 0, o[1]]); V = vers_glb(m.vertices, G)
     print(f'largeur : {taille * 100:.0f} cm', '' if taille_cm else '(taille habituelle)', flush=True)

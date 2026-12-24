@@ -207,26 +207,28 @@ def ajuster_forme(q, h, D, Y, N, hasard):
     q = q + e[:6]; q[3:5], q[5] = np.maximum(q[3:5], 0.01), np.clip(q[5], 1.8, 14); return q, max(h + e[6], 0.001), float(valeur(e))
 
 
-def chercher(V, F, vues, bien, S):
-    """Le bord du plat : C (x, z), y, et sa netteté de 0 à 1. None si rien ne dépasse de la table. S : la taille du plat, à peu près."""
+def chercher(V, F, vues, bien, S, ombre):
+    """Le bord du plat : C (x, z), y, et sa netteté de 0 à 1. None si rien ne dépasse de la table. S : la taille du plat, à peu près ; ombre : son contour
+    d'après les silhouettes. Un bord bien plus petit qu'elle est celui de la nourriture, plus net que celui d'une assiette blanche sur une nappe blanche."""
+    ombre = repartir(ombre if aire(ombre) > 0 else ombre[::-1], POINTS); petit = lambda C: 0.2 * np.clip((0.85 - aire(C) / aire(ombre)) / 0.15, 0, 1)
     ids, o = dessus(V, F[bien], CASE, (np.full(2, -0.9 * S), np.full(2, 0.9 * S))); Z = np.where(ids >= 0, V[F[bien]].mean(1)[:, 1][ids], np.nan); L = []
     vues = vues[::max(len(vues) // 24, 1)]; rayons = scene(V, F)
     d = nd.distance_transform_edt(~(np.nan_to_num(Z) > 0.0035)) * CASE; i, j = np.nonzero((np.abs(Z) < 0.003) & (d > 0.01) & (d < 0.1)); k = slice(None, None, max(len(i) // 4000, 1)); P = np.c_[o[0] + (j[k] + 0.5) * CASE, Z[i[k], j[k]], o[1] + (i[k] + 0.5) * CASE]
     for v, x in zip(vues, vus(rayons, vues, P, 0.005)): v['table'] = couleurs_table(v, P, x)
-    for C in departs(Z, o):      # hauteur de départ : celle du plat juste à l'intérieur du contour
+    for C in departs(Z, o) + [ombre]:      # hauteur de départ : celle du plat juste à l'intérieur du contour
         h = lire(Z, o, C - vers_dehors(C) * np.arange(.002, .02, .001)[:, None, None]); h = np.nanpercentile(np.where(h > 0.003, h, np.nan), 60, axis=0); k = np.nonzero(~np.isnan(h))[0]
         if len(k): L.append((C, lisser(np.interp(np.arange(POINTS), k, h[k], period=POINTS), 3, 8), 0))
     if not L: return None
     simples = differents([(q, np.median(y), 0) for C, y, _ in L for q in simplifier(C)], lambda x: tracer(x[0])); hasard = np.random.default_rng(0)
     for etape, (reduit, flou, D, Y, plat) in enumerate(ETAPES):
         with ThreadPoolExecutor() as fils: G = list(fils.map(lambda v: pentes(v, reduit, flou), vues))
-        notes = lambda C, y, D, Y: noter(C, y, vues, G, D, Y, plat, Z, o, rayons); L = sorted((ajuster(C, y, D, Y, notes(C, y, D, Y)) for C, y, _ in L), key=lambda x: -x[2])
+        notes = lambda C, y, D, Y: noter(C, y, vues, G, D, Y, plat, Z, o, rayons); L = sorted(((*x[:2], x[2] - petit(x[0])) for x in (ajuster(C, y, D, Y, notes(C, y, D, Y)) for C, y, _ in L)), key=lambda x: -x[2])
         for E in ([(D, Y)], [LARGE, (D, Y)], [])[etape]:      # sur les photos les plus fines, une forme simple n'accroche plus partout à la fois
-            simples = sorted((ajuster_forme(q, h, *E, notes(tracer(q), np.full(POINTS, h), *E), hasard) for q, h, _ in simples), key=lambda x: -x[2])
+            simples = sorted(((*x[:2], x[2] - petit(tracer(x[0]))) for x in (ajuster_forme(q, h, *E, notes(tracer(q), np.full(POINTS, h), *E), hasard) for q, h, _ in simples)), key=lambda x: -x[2])
             simples = [x for x in differents(simples, lambda x: tracer(x[0]))[:2] if x[2] > simples[0][2] - 0.2]
         # la suite part de la meilleure courbe, de la forme simple, et de la même courbe sans ses bosses
         if etape < 2: L = differents([L[0], (tracer(simples[0][0]), np.full(POINTS, simples[0][1])), raboter(*L[0][:2]), *L[1:]], lambda x: np.c_[x[0], x[1]])[:3 - etape]; L = [(*x[:2], 0) for x in L]
-    return assembler(L[0], simples[0], lambda P: lire(Z, o, P))
+    print(f'bord : {aire(L[0][0]) / aire(ombre):.0%} de la surface des silhouettes', flush=True); return assembler(L[0], simples[0], lambda P: lire(Z, o, P))
 
 
 def differents(L, points):
