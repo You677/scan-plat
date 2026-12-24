@@ -53,10 +53,14 @@
   "description": "",
   "prix": "",
   "taille": 50,
-  "images": "scans/d-7kz8qcp3",
-  "statut": "calcul",
+  "statut": "pret",
   "demo": "9jnza3ke",
   "cree": "2026-12-24T15:59:03.639Z",
-  "touches": []
+  "modele": "plats/d-7kz8qcp3.glb",
+  "usdz": "plats/d-7kz8qcp3.usdz",
+  "vue": [
+   0.2597,
+   0.092
+  ]
  }
 ]
