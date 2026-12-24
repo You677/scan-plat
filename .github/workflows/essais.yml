@@ -53,7 +53,7 @@ jobs:
           sudo mkdir -p /opt/plat3d && sudo chown "$USER" /opt/plat3d
           curl -sSfL --retry 3 "https://github.com/${{ github.repository }}/releases/download/outils-v1/outils-plat3d.tar.zst" | tar --zstd -x -C /opt
       - name: Film
-        run: if [[ "${{ matrix.scene }}" = pates* ]]; then mkdir /tmp/film; for i in 1 2; do curl -sSfL -o /tmp/film/photos-$i.tar "https://raw.githubusercontent.com/${{ github.repository }}/retire/scans/d-7kz8qcp3/photos-$i.tar"; done; elif [ "${{ matrix.scene }}" = couscous ]; then cp -r scans/couscous-s9sf /tmp/film; elif [ -d "scans/${{ matrix.scene }}" ]; then cp -r "scans/${{ matrix.scene }}" /tmp/film; else node essais/filmer.js ${{ matrix.scene }} /tmp/film; fi   # le couscous est le vrai film
+        run: if [[ "${{ matrix.scene }}" = pates* ]]; then mkdir /tmp/film; for i in 1 2; do curl -sSfL -o /tmp/film/photos-$i.tar "https://raw.githubusercontent.com/${{ github.repository }}/retire/scans/d-7kz8qcp3/photos-$i.tar"; done; elif [ "${{ matrix.scene }}" = couscous ]; then cp -r scans/couscous-s9sf /tmp/film; elif [ -d "scans/${{ matrix.scene }}" ]; then cp -r "scans/${{ matrix.scene }}" /tmp/film; else node essais/filmer.js "$(echo ${{ matrix.scene }} | tr -d 0-9)" /tmp/film; fi   # le couscous est le vrai film
       - name: Calcul
         run: |
           mkdir -p "essais/resultats/${{ matrix.scene }}"

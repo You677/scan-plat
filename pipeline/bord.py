@@ -210,7 +210,7 @@ def ajuster_forme(q, h, D, Y, N, hasard):
 def chercher(V, F, vues, bien, S, ombre):
     """Le bord du plat : C (x, z), y, et sa netteté de 0 à 1. None si rien ne dépasse de la table. S : la taille du plat, à peu près ; ombre : son contour
     d'après les silhouettes. Un bord bien plus petit qu'elle est celui de la nourriture, plus net que celui d'une assiette blanche sur une nappe blanche."""
-    ombre = repartir(ombre if aire(ombre) > 0 else ombre[::-1], POINTS); petit = lambda C: 0.2 * np.clip((0.85 - aire(C) / aire(ombre)) / 0.15, 0, 1)
+    ombre = repartir(ombre if aire(ombre) > 0 else ombre[::-1], POINTS); petit = lambda C: 0.6 * np.clip((0.85 - aire(C) / aire(ombre)) / 0.15, 0, 1)
     ids, o = dessus(V, F[bien], CASE, (np.full(2, -0.9 * S), np.full(2, 0.9 * S))); Z = np.where(ids >= 0, V[F[bien]].mean(1)[:, 1][ids], np.nan); L = []
     vues = vues[::max(len(vues) // 24, 1)]; rayons = scene(V, F)
     d = nd.distance_transform_edt(~(np.nan_to_num(Z) > 0.0035)) * CASE; i, j = np.nonzero((np.abs(Z) < 0.003) & (d > 0.01) & (d < 0.1)); k = slice(None, None, max(len(i) // 4000, 1)); P = np.c_[o[0] + (j[k] + 0.5) * CASE, Z[i[k], j[k]], o[1] + (i[k] + 0.5) * CASE]
