@@ -71,11 +71,13 @@ def choisir_photos():
 
 
 # ---- 2. Position du téléphone pour chaque photo ----
-def positions(L, points, octave, voisines):
+def positions(L, points, voisines, fin=False):
     db = W + '/db.db'
     if os.path.exists(db): os.remove(db)
     ex = pycolmap.FeatureExtractionOptions(); ex.use_gpu = False
-    ex.sift.max_num_features = points; ex.sift.peak_threshold = 0.0015; ex.sift.edge_threshold = 15; ex.sift.first_octave = octave
+    ex.sift.max_num_features = points; ex.sift.peak_threshold = 0.0015; ex.sift.edge_threshold = 15; ex.sift.first_octave = 0
+    # les repères suivent la pente : sans ça, un plat vu d'en haut et le même vu de côté n'ont plus rien en commun
+    ex.sift.estimate_affine_shape = True; ex.sift.domain_size_pooling = fin
     lecture = pycolmap.ImageReaderOptions(); lecture.camera_model = 'SIMPLE_RADIAL'
     pycolmap.extract_features(db, W + '/images', image_names=L, camera_mode=pycolmap.CameraMode.SINGLE, reader_options=lecture, extraction_options=ex, device=pycolmap.Device.cpu)
     etape('points de repère')
@@ -141,7 +143,7 @@ def ecarter(rec):
             P = [(p.xy, X[p.point3D_id]) for p in i.points2D if p.has_point3D()]; x, Y = (np.array(q) for q in zip(*P)); p = i.cam_from_world(); q = o.get_cam_cov_from_world(i.image_id)
             ecart[k] = np.median(np.linalg.norm(rec.cameras[i.camera_id].img_from_cam(Y @ p.rotation.matrix().T + p.translation) - x, axis=1))
             if q is not None: flou[k] = np.sqrt(np.trace(np.asarray(q)[3:, 3:])) / np.linalg.norm(i.projection_center() - milieu)
-        douteuse = (ecart > 2 * np.median(ecart)) | (flou > max(2.5 * np.median(flou), 0.008)); fausses = [i for i, k in zip(L, douteuse) if k]
+        douteuse = (ecart > 2 * np.median(ecart)) | (flou > max(2.5 * np.median(flou), 0.015)); fausses = [i for i, k in zip(L, douteuse) if k]
         if not fausses or len(L) - len(fausses) < 0.6 * n: break
 
 
@@ -221,10 +223,11 @@ def verticale(cams, X0):
     return n * np.sign(np.median((C - X0) @ n)), w[1] >= 0.25 * w[0]
 
 
-def cadrer(cams, combien):
+def cadrer(cams, pts, combien):
     """Détoure des photos bien réparties, puis cherche le plat entier : son centre X0 et sa taille S. Une photo prise de tout près montre un bout du plat, et le
     détourage n'y garde parfois qu'un piment : aucune silhouette n'est sûre à elle seule. Mises à plat, à la bonne hauteur, celles qui montrent le plat
     entier se superposent. On les fait voter, puis on oublie celles qui contredisent le vote et on en détoure d'autres à leur place.
+    La bonne hauteur est près de celle des repères du plat (pts), que presque toutes les silhouettes contiennent.
     Chaque photo garde `part`, la part du plat qu'elle montre."""
     for tour in range(3):
         detourer(espacer([c for c in cams if 'essayee' not in c and c.get('part', 1) > 0.4], combien - sum('mask' in c for c in cams)))
@@ -233,9 +236,10 @@ def cadrer(cams, combien):
         if not tour:
             X0, S = centrer(cams); n, large = verticale(cams, X0)
             if not large: break      # filmé d'un seul côté
-        f = np.cross(n, cams[0]['R'][0]); f /= np.linalg.norm(f); g = np.cross(f, n); a = ((np.arange(150) + 0.5) / 75 - 1) * 2.5 * S; A, B = np.meshgrid(a, a, indexing='ij'); plan = X0 + A[..., None] * f + B[..., None] * g
+        part, vu = dedans(pts, cams); k = (part > 0.7) & (vu >= 0.5 * sum('mask' in c for c in cams)); milieu = np.median(pts[k], axis=0) if k.sum() > 100 else X0
+        f = np.cross(n, cams[0]['R'][0]); f /= np.linalg.norm(f); g = np.cross(f, n); a = ((np.arange(150) + 0.5) / 75 - 1) * 2.5 * S; A, B = np.meshgrid(a, a, indexing='ij'); plan = milieu + A[..., None] * f + B[..., None] * g
         mieux = None
-        for h in np.arange(-0.5, 0.51, 0.05) * S:
+        for h in np.arange(-0.3, 0.21, 0.025) * S:
             part, vu = dedans((plan + h * n).reshape(-1, 3), cams); vote = np.where(vu >= 0.4 * sum('mask' in c for c in cams), part, 0).reshape(A.shape); lab, k = nd.label(vote > 0.4)
             if not k: continue
             plat = nd.binary_fill_holes(lab == 1 + np.argmax(nd.sum(vote, lab, range(1, k + 1))))
@@ -244,7 +248,7 @@ def cadrer(cams, combien):
             if mieux is None or flou < mieux[0]: mieux = flou, h, plat
         if mieux is None: break
         flou, h, plat = mieux; i = np.argwhere(plat); q = np.c_[a[i[:, 0]], a[i[:, 1]]]; t = np.radians(np.arange(0, 180, 10)); etendue = np.ptp(q @ np.array([np.cos(t), np.sin(t)]), axis=0)
-        X0, S = X0 + h * n + np.array([f, g]).T @ ((q.min(0) + q.max(0)) / 2), float(np.median(etendue)); P = plan[plat] + h * n; faux = []
+        X0, S = milieu + h * n + np.array([f, g]).T @ ((q.min(0) + q.max(0)) / 2), float(np.median(etendue)); P = plan[plat] + h * n; faux = []
         for c in cams:
             u, v, z = projeter(P, c); k = (u >= 0) & (u < c['L'] - 1) & (v >= 0) & (v < c['H'] - 1) & (z > 0); c['part'] = k.mean()
             if 'mask' not in c: continue
@@ -454,15 +458,15 @@ def finir(script, *a):
 
 shutil.rmtree(W, ignore_errors=True); os.makedirs(W + '/images')
 L = choisir_photos(); etape(f'{len(L)} photos choisies')
-rec = positions(L, N['points'], 0, N['paires'])
-if rec is None or rec.num_reg_images() < 0.7 * len(L):   # photos difficiles : on cherche plus finement
-    r2 = positions(L, 8000, -1, 40)
+rec = positions(L, N['points'], N['paires'])
+if rec is None or rec.num_reg_images() < 0.55 * len(L):   # photos difficiles : on cherche plus finement
+    r2 = positions(L, 8000, 40, True)
     if r2 is not None and (rec is None or r2.num_reg_images() > rec.num_reg_images()): rec = r2
 if rec is None: sys.exit('photos impossibles à relier entre elles')
 os.makedirs(W + '/modele'); rec.write(W + '/modele'); cams = cameras(rec)
-X0, S = cadrer(cams, N['masques']); etape('détourage'); toutes = cams
+pts = np.array([p.xyz for p in rec.points3D.values()]); X0, S = cadrer(cams, pts, N['masques']); etape('détourage'); toutes = cams
 cams = [c for c in cams if c.get('part', 1) >= 0.3]      # les photos où le plat est presque hors du cadre n'apprennent rien sur lui
-G = sculpter(cams, np.array([p.xyz for p in rec.points3D.values()]), X0, S); etape('silhouette')
+G = sculpter(cams, pts, X0, S); etape('silhouette')
 preparer(cams, G); etape('préparation du relief')
 for essai in 1, 2:      # le relief n'est jamais deux fois le même : une seconde tentative suffit souvent
     try:

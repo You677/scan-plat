@@ -302,7 +302,7 @@ def garder(V, F, bien, C, y, vues, coupe, depasse):
     # sous le bord, ce qui regarde vers le bas et que le plat cache est le dehors de l'assiette : la paroi le remplace
     cache = vu_de_haut(V, F[garde])[2] > 0.0015; garde = garde[~(cache & (haut[garde] < 0) & (n[garde] < 0.2))]
     garde = garde[~eclats(V, F, garde, m, loin, haut, vues, depasse)]
-    q = morceaux(F[garde], len(V))[F[garde][:, 0]]; return garde[(np.bincount(q) >= 150)[q]], True      # sans les miettes
+    q = morceaux(F[garde], len(V))[F[garde][:, 0]]; tient = np.bincount(q, loin[garde] > 0) > 0; return garde[((np.bincount(q) >= 150) & tient)[q]], True      # sans les miettes, ni ce qui flotte à côté du plat
 
 
 def eclats(V, F, garde, m, loin, haut, vues, depasse):
