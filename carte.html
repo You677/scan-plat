@@ -11,6 +11,7 @@
 <link rel="stylesheet" href="lib/fonts/fonts.css?v=13">
 <script>self.ModelViewerElement={meshoptDecoderLocation:'data:text/javascript,'}</script>
 <script type="module" src="lib/model-viewer.min.js"></script>
+<script src="lib/lien.js?v=1"></script>
 <script src="lib/pinceau.js?v=6"></script>
 <script src="lib/lettrage.js?v=10"></script>
 <script src="lib/ingredients.js?v=15"></script>
@@ -177,7 +178,7 @@
   .table{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;min-height:54px;border-radius:5px;background:var(--accent);color:var(--sur-accent);font-weight:700;font-size:17px}
   .camera{display:block;margin:4px auto 0;min-height:44px;color:var(--doux);font-size:14px;text-decoration:underline;text-underline-offset:4px}
   .hide{display:none!important}
-  .err{padding:48px 24px;text-align:center}
+  .err{padding:48px 24px;text-align:center}.encore{margin-top:24px;min-height:48px;padding:0 24px;border:0;border-radius:12px;background:#2f3034;color:#fff;font:inherit}
   ::view-transition-group(plat){animation-duration:.42s;animation-timing-function:cubic-bezier(.3,.9,.3,1);z-index:2}
   ::view-transition-old(root),::view-transition-new(root){animation-duration:.24s}
   .retour::view-transition-old(plat){width:100%;height:100%;object-fit:cover}.retour::view-transition-new(plat){width:100%;height:100%;object-fit:contain}
@@ -224,7 +225,7 @@
 <script>
 const Q=new URLSearchParams(location.search), R=Q.get('r')||'essai';
 // une démo : carte.html?d=<id>#<clé>. La carte arrive d'un coffre (lib/demo.js), le plat est montré en photos tant que sa 3D se calcule.
-const DEMO=Q.get('d')?{id:Q.get('d'),cle:location.hash.slice(1)}:null;
+const DEMO=lienDemo();
 // aperçu depuis « Ma carte » : la page affiche la carte en cours de réglage, avant l'enregistrement
 let apercu=null; try{ if(parent!==window&&Q.has('apercu')) apercu=parent.carteEnCours(); }catch{}
 const $=(i)=>document.getElementById(i);
@@ -388,9 +389,10 @@ function invite(d){
 
 // ---- Une démo ----
 const script=(src)=>new Promise((ok,ko)=>{ const x=document.createElement('script'); x.src=src; x.onload=ok; x.onerror=ko; document.head.append(x); });
-const outils=()=>Promise.all(['depot.js?v=3','coffre.js?v=1','tour.js?v=1','demo.js?v=1'].map((n)=>script('lib/'+n)));
+const outils=()=>Promise.all(['depot.js?v=3','coffre.js?v=2','tour.js?v=1','demo.js?v=3'].map((n)=>script('lib/'+n)));
 async function lireDemo(){
   const m=el('meta'); m.name='robots'; m.content='noindex'; document.head.append(m);
+  if(!DEMO.cle) throw { cle:true };
   await outils();
   // un trait de pinceau avance pendant que la carte arrive
   const s=document.createElementNS('http://www.w3.org/2000/svg','svg'); s.setAttribute('viewBox','0 0 300 20'); s.setAttribute('class','arrive'); s.setAttribute('role','img'); s.setAttribute('aria-label','La carte arrive'); document.body.append(s);
@@ -448,7 +450,8 @@ async function arrivee(f,p){
     nav.onclick=(e)=>{ const l=e.target.closest('a'); if(!l) return; e.preventDefault(); choisi=l; actif(l); document.querySelector(l.hash).scrollIntoView({behavior:calme?'auto':'smooth'}); };
     // lien direct vers un plat : carte.html?r=…#plat-<id>
     const id=decodeURIComponent(location.hash.replace(/^#plat-/,'')); if(location.hash.startsWith('#plat-')&&fiches.has(id)) ouvrir(fiches.get(id),true);
-  }catch(e){ console.error(e); document.body.innerHTML=`<p class="err">${DEMO?'Cette démo s’ouvre avec le lien complet du QR code. Scannez-le à nouveau.':'Cette carte est introuvable. Vérifiez le lien ou le QR code.'}</p>`; }
+  }catch(e){ console.error(e); const p=el('p','err',!DEMO?'Cette carte est introuvable. Vérifiez le lien ou le QR code.':e&&(e.cle||e.name==='OperationError'||e.name==='InvalidCharacterError')?'Il manque la fin du lien de cette carte. Ouvrez-la avec son QR code, ou copiez le lien en entier.':'La carte n’arrive pas. Vérifiez la connexion, puis réessayez.');
+    document.body.replaceChildren(p); if(DEMO){ const b=el('button','encore','Réessayer'); b.onclick=()=>location.reload(); p.append(el('br'),b); } }
 })();
 
 // ---- Fiche du plat ----

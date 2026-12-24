@@ -9,6 +9,7 @@
 <script type="module" src="lib/model-viewer.min.js"></script>
 <script src="lib/lettrage.js?v=10"></script>
 <script>Lettrage.regler();</script>
+<script src="lib/lien.js?v=1"></script>
 <script src="lib/depot.js?v=3"></script>
 <script src="lib/ingredients.js?v=15"></script>
 <style>
@@ -166,7 +167,7 @@ addEventListener('beforeunload',(e)=>{ if(modif){ e.preventDefault(); e.returnVa
 (async()=>{
   try{
     // venu d'une démo, on y retourne ; son plat vient souvent d'être calculé, et n'est pas encore arrivé sur le site
-    const demo=new URLSearchParams(location.search).get('d'), chercher=async(r)=>{ plat=(await (await r).json()).find((x)=>x.id===id); }; if(demo){ $('retour').href='demo.html?d='+encodeURIComponent(demo)+location.hash; $('retour').lastElementChild.textContent='La démo'; }
+    const demo=lienDemo(), chercher=async(r)=>{ plat=(await (await r).json()).find((x)=>x.id===id); }; if(demo){ $('retour').href='demo.html?d='+demo.id+'#'+demo.cle; $('retour').lastElementChild.textContent='La démo'; }
     await chercher(Depot.lire('plats/plats.json')); if(!plat||!plat.modele) await chercher(Depot.frais('plats/plats.json')); if(!plat||!plat.modele) throw 0; const base=await Depot.base(plat.modele);
     $('titre').textContent=plat.demo?'Ajuster les flèches':'Flèches : '+plat.nom; const l=Ingredients.charger(id,base), pret=new Promise((ok,ko)=>{ mv.addEventListener('load',ok,{once:true}); mv.addEventListener('error',ko,{once:true}); }); mv.src=base+plat.modele;
     liste=(await l).map((e)=>({...Ingredients.zone(e),nom:e.nom,...(e.detail?{detail:e.detail}:{})})); await pret;

@@ -263,11 +263,17 @@ function direEtat() {
 }
 
 // ---------- le QR ----------
+async function copier(texte) {
+  try { await navigator.clipboard.writeText(texte); return true; } catch { /* l'ancienne façon */ }
+  const t = el('textarea', { readOnly: true, style: 'position:fixed;top:0;opacity:0' }); t.value = texte; $('affiche').append(t); t.select(); const ok = document.execCommand('copy'); t.remove(); return ok;
+}
 function ouvrirQr(d, t = {}) {
   const url = Depot.SITE + Demo.adresse(d), q = qrcode(0, 'M'); q.addData(url); q.make(); const src = q.createDataURL(12, 0), A = $('affiche');
   $('afNom').textContent = d.nom; $('afQr').src = src; $('afDl').href = q.createDataURL(16, 64); $('afDl').download = 'qr-' + (d.nom || 'demo').normalize('NFD').replace(/[^\w]+/g, '-').toLowerCase() + '.png';
   A.style.background = d.id === D.id && D.carte ? fondDe(t) : ''; A.style.setProperty('--encre', t.texte || '#fff'); A.style.setProperty('--titre', t.police_titre ? `"${t.police_titre}",system-ui` : '"Figtree",system-ui');
-  $('afLien').onclick = async () => { try { if (navigator.share) await navigator.share({ title: d.nom, url }); else { await navigator.clipboard.writeText(url); $('afLien').textContent = 'Lien copié'; } } catch { /* partage annulé */ } }; $('afLien').textContent = navigator.share ? 'Envoyer le lien' : 'Copier le lien';
+  $('afLien').textContent = 'Copier le lien'; $('afLien').onclick = async () => { $('afLien').textContent = (await copier(url)) ? 'Lien copié' : 'Copie impossible'; };
+  // envoyé comme du texte : en « url », certains téléphones coupent la fin, et la carte ne s'ouvre plus
+  montre('afEnvoyer', !!navigator.share); $('afEnvoyer').onclick = () => navigator.share({ text: url }).catch(() => { /* partage annulé */ });
   A.showModal();
 }
 $('montrerQr').onclick = () => ouvrirQr({ id: D.id, cle: D.cle, nom: nomResto() }, D.carte.theme);
@@ -318,7 +324,7 @@ addEventListener('beforeunload', (e) => { if (D.change && (D.carte || D.film)) e
 
 // ---------- départ : une nouvelle démo, ou une démo rouverte (demo.html?d=<id>#<clé>) ----------
 (async () => {
-  D = vide(); const l = Demo.lien(); dessiner(); if (Depot.cle()) { fermer(false); animer(); Depot.verifier().then((bonne) => { if (!bonne) cleRefusee(); }); } else demanderCle();
+  D = vide(); const l = lienDemo(); dessiner(); if (Depot.cle()) { fermer(false); animer(); Depot.verifier().then((bonne) => { if (!bonne) cleRefusee(); }); } else demanderCle();
   if (!l) { if (Depot.cle()) lister(); return; }
   Object.assign(D, l, { ouverte: true, enLigne: true }); $('titre').textContent = 'La démo arrive…'; garnir(); $('retour').href = 'demo.html'; $('retour').lastElementChild.textContent = 'Mes démos';
   try {
