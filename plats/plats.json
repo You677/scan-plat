@@ -69,10 +69,14 @@
   "description": "",
   "prix": "",
   "taille": 26,
-  "images": "scans/d-xb9x5mc5",
-  "statut": "calcul",
+  "statut": "pret",
   "demo": "9v3qhd4z",
   "cree": "2026-12-24T16:24:48.000Z",
-  "touches": []
+  "modele": "plats/d-xb9x5mc5.glb",
+  "usdz": "plats/d-xb9x5mc5.usdz",
+  "vue": [
+   0.1317,
+   0.098
+  ]
  }
 ]
