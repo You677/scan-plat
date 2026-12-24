@@ -55,8 +55,8 @@
   "taille": 50,
   "images": "scans/d-7kz8qcp3",
   "statut": "calcul",
-  "attend": true,
   "demo": "9jnza3ke",
-  "cree": "2026-12-24T15:59:03.639Z"
+  "cree": "2026-12-24T15:59:03.639Z",
+  "touches": []
  }
 ]
