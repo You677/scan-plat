@@ -255,7 +255,7 @@ def assembler(libre, simple, hauteur):
     if autre < note - 0.15:      # vue de trop peu de côtés, la forme simple n'accroche pas : on la reprend de la courbe libre, qui s'est trompée là où elle s'en écarte
         q = simplifier(C)[0]; t = lisser(nd.median_filter((rayon(q, C) - 1) * q[3:5].mean(), 9, mode='wrap'), 3); print(f'courbe à moins de 5 mm de sa forme simple : {np.mean(np.abs(t) < 0.005):.0%}', flush=True)
         if np.mean(np.abs(t) < 0.005) < 0.6: return libre
-        k = np.abs(t) < 0.005; i = np.arange(POINTS); return C - vers_dehors(C) * (t - np.clip(t, -0.003, 0.003))[:, None], lisser(np.interp(i, i[k], y[k], period=POINTS), 3, 8), note
+        k = np.abs(t) < 0.005; i = np.arange(POINTS); return C - vers_dehors(C) * (t - np.clip(t, -0.0015, 0.0015))[:, None], lisser(np.interp(i, i[k], y[k], period=POINTS), 3, 8), note
     c, u = serrer(C, y, 10); k = cKDTree(c).query(S)[1]; e = np.c_[((c[k] - S) * n).sum(1), u[k] - h]; e = lisser(nd.median_filter(e, (9, 1), mode='wrap'), 3, 8); return S + n * e[:, :1], h + e[:, 1], note
 
 
