@@ -84,8 +84,8 @@
   "prix": "",
   "images": "scans/d-cpi35qzc",
   "statut": "calcul",
-  "attend": true,
   "demo": "dt37bawq",
-  "cree": "2026-12-24T20:04:27.341Z"
+  "cree": "2026-12-24T20:04:27.341Z",
+  "touches": []
  }
 ]
