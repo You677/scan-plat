@@ -76,5 +76,16 @@
    0.132,
    0.1016
   ]
+ },
+ {
+  "id": "d-cpi35qzc",
+  "nom": "Plat de démo",
+  "description": "",
+  "prix": "",
+  "images": "scans/d-cpi35qzc",
+  "statut": "calcul",
+  "attend": true,
+  "demo": "dt37bawq",
+  "cree": "2026-12-24T20:04:27.341Z"
  }
 ]
