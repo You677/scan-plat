@@ -52,31 +52,29 @@
   "nom": "Plat de démo",
   "description": "",
   "prix": "",
-  "statut": "calcul",
+  "statut": "pret",
   "demo": "9jnza3ke",
   "cree": "2026-12-24T15:59:03.639Z",
   "modele": "plats/d-7kz8qcp3.glb",
   "usdz": "plats/d-7kz8qcp3.usdz",
   "vue": [
-   0.1366,
-   0.0991
-  ],
-  "essai": 5
+   0.1404,
+   0.1002
+  ]
  },
  {
   "id": "d-xb9x5mc5",
   "nom": "Plat de démo",
   "description": "",
   "prix": "",
-  "statut": "calcul",
+  "statut": "pret",
   "demo": "9v3qhd4z",
   "cree": "2026-12-24T16:24:48.000Z",
   "modele": "plats/d-xb9x5mc5.glb",
   "usdz": "plats/d-xb9x5mc5.usdz",
   "vue": [
-   0.1324,
-   0.1012
-  ],
-  "essai": 5
+   0.132,
+   0.1016
+  ]
  }
 ]
