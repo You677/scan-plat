@@ -25,7 +25,7 @@ from rebake import refaire
 N = dict(photos=72, relief=40, cote=1200, points=4000, paires=12, masques=20, vues=4, dense=['--iters', '2', '--geometric-iters', '0'], faces=60000)
 N.update(json.loads(os.environ.get('REGLAGES', '{}')))
 source, sortie = sys.argv[1], sys.argv[2]
-taille_cm = float(sys.argv[3]) if len(sys.argv) > 3 and sys.argv[3] else 25.0
+taille_cm = float(sys.argv[3]) if len(sys.argv) > 3 and sys.argv[3] else None      # sans mesure, la taille habituelle d'un plat de cette forme
 W = os.environ.get('WORK', '/tmp/plat-work')
 pycolmap.logging.minloglevel = 2
 debut = chrono = time.time()
@@ -342,15 +342,23 @@ def repartir(cams, G, combien):
     return {cams[i]['name'] for i in garde}
 
 
+def taille_habituelle(largeur, bord, haut):
+    """La largeur (cm) d'un plat d'après sa forme, car un film ordinaire ne dit pas l'échelle : une assiette fait 27 cm, un bol 17, une tasse 9, ou 15 avec sa
+    soucoupe. largeur, hauteur du bord et du plat entier : dans la même unité."""
+    return 15.0 if bord < 0.25 * largeur and haut > 0.75 * largeur else float(np.interp(bord / largeur, (0.25, 0.45, 0.9), (27, 17, 9)))
+
+
 def detacher(m, cams, G):
     """Le plat seul, séparé de la table et de tout ce qui l'entoure, et son bord (voir bord.py). G prend la hauteur et la pente exactes de la table,
-    et dans G['ref'] la vraie taille du plat : son bord mesure taille_cm. None si rien ne dépasse de la table."""
-    F = np.asarray(m.faces); G['ref'] = taille_cm / 100 / G['S'], np.zeros(3); V = vers_glb(m.vertices, G); bien = bord.bien_vues(V, F); a, b, c = bord.aplanir(V, F, bien)
+    et dans G['ref'] la vraie taille du plat : son bord mesure taille_cm, ou la taille habituelle. None si rien ne dépasse de la table."""
+    F = np.asarray(m.faces); haut = np.where(G['plein'])[2].max() * G['vs']; taille = (taille_cm or taille_habituelle(G['S'], 0, haut)) / 100
+    G['ref'] = taille / G['S'], np.zeros(3); V = vers_glb(m.vertices, G); bien = bord.bien_vues(V, F); a, b, c = bord.aplanir(V, F, bien)
     n = G['haut'] - a * G['e1'] + b * G['e2']; G['base'] = G['base'] + c / G['ref'][0] * G['haut']; G['haut'] = n / np.linalg.norm(n)
     e = np.cross(G['e2'], G['haut']); G['e1'] = e / np.linalg.norm(e); G['e2'] = np.cross(G['haut'], G['e1']); V = vers_glb(m.vertices, G)
-    vues = photos(cams, G); r = bord.chercher(V, F, vues, bien, taille_cm / 100)
+    vues = photos(cams, G); r = bord.chercher(V, F, vues, bien, taille)
     if r is None: return None, None
-    C, y, note = r; k = taille_cm / 100 / bord.longueur(C); o = (C.min(0) + C.max(0)) / 2 * k; C, y = C * k - o, y * k; G['ref'] = k * G['ref'][0], np.array([o[0], 0, o[1]]); V = vers_glb(m.vertices, G)
+    C, y, note = r; l = bord.longueur(C); taille = (taille_cm or taille_habituelle(l, np.median(y), haut * G['ref'][0])) / 100; k = taille / l; o = (C.min(0) + C.max(0)) / 2 * k; C, y = C * k - o, y * k; G['ref'] = k * G['ref'][0], np.array([o[0], 0, o[1]]); V = vers_glb(m.vertices, G)
+    print(f'largeur : {taille * 100:.0f} cm', '' if taille_cm else '(taille habituelle)', flush=True)
     vues = [dict(v, **x) for v, x in zip(vues, photos(cams, G))]      # chercher y a noté où l'on voit la table
     print(f'bord du plat : à {np.median(y) * 100:.1f} cm de la table, netteté {note:.2f}', flush=True)
     marges = bord.marges(note); garde, faire = bord.garder(V, F, bien, C, y, vues, *marges)

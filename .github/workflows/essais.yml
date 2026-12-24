@@ -57,7 +57,7 @@ jobs:
       - name: Calcul
         run: |
           mkdir -p "essais/resultats/${{ matrix.scene }}"
-          python3 pipeline/build.py /tmp/film "essais/resultats/${{ matrix.scene }}/fini.glb" "$(node -p "({pates:27,pates2:27,pates3:27,prise:27.2,film:26,couscous:25,burger:27.2,pizza:33.6,bol:17.3,tasse:15.1,blanc:30})['${{ matrix.scene }}']")" 2>&1 | tee "essais/resultats/${{ matrix.scene }}/journal.txt"
+          python3 pipeline/build.py /tmp/film "essais/resultats/${{ matrix.scene }}/fini.glb" "" 2>&1 | tee "essais/resultats/${{ matrix.scene }}/journal.txt"
       - name: Garder le résultat brut
         if: always()
         run: python3 essais/brut.py "essais/resultats/${{ matrix.scene }}"

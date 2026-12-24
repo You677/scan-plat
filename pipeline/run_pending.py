@@ -38,7 +38,7 @@ for p in a_faire:
     print('=== plat', i, flush=True); os.makedirs('plats/vignettes', exist_ok=True)
     if not os.path.exists(source(p)): print('film introuvable', source(p)); resultats[i] = None; continue
     photographe = subprocess.Popen(['node', 'pipeline/vignette.js', '.', i, '--attendre'], stdin=subprocess.PIPE, env=dict(os.environ, NODE_PATH=OUTILS))
-    if not lancer('modèle', sys.executable, 'pipeline/build.py', source(p), glb, p.get('taille') or 25, WORK=W, TOUCHES=f'{sys.executable} pipeline/touches.py {i}') or not os.path.exists(glb):
+    if not lancer('modèle', sys.executable, 'pipeline/build.py', source(p), glb, p.get('taille') or '', WORK=W, TOUCHES=f'{sys.executable} pipeline/touches.py {i}') or not os.path.exists(glb):
         photographe.communicate(); resultats[i] = None; continue
     def ingredients():
         doigts = lire(W + '/ingredients.json')

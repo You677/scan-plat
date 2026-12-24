@@ -198,7 +198,7 @@ def autour_du_bord(vues, C, R, bord, pres, V, F, teintes):
     de chaque colonne. R : les tours de la paroi ; bord : la couleur du bord à chaque colonne ; pres : les couleurs des faces du bord.
     La sauce touche souvent le bord par endroits : on sépare ses couleurs en deux groupes, et on garde celui qui ressemble au dehors. Une paroi blanche
     paraît grise sur les photos, parce qu'elle est à l'ombre : on ne la grise pas une deuxième fois, la 3D a déjà ses ombres."""
-    K = len(C); n = normales(np.gradient(R, axis=0), np.roll(R, -1, 1) - np.roll(R, 1, 1)); n *= np.sign((n * (R - R.mean((0, 1)))).sum()); R, n = R[6:].reshape(-1, 3), n[6:].reshape(-1, 3)
+    K = len(C); n = normales(np.gradient(R, axis=0), np.roll(R, -1, 1) - np.roll(R, 1, 1)); n *= np.sign((n * (R - R.mean((0, 1)))).sum()); bas = R[..., 1] < 0.7 * (R[4, :, 1] if len(R) > 6 else 0); R, n = R[bas], n[bas]      # plus bas que le liseré de couleur que beaucoup d'assiettes ont au bord
     k = slice(None, None, max(len(F) // 6000, 1)); T = V[F[k]]; clair = teintes[k]; dessus = normales(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0]); T = T.mean(1)
     q = C + 0.02 * vers_dehors(C); table = np.c_[q[:, 0], np.zeros(K), q[:, 1]]; autres, tables = [], []
     for v in vues:
