@@ -1,0 +1,43 @@
+[   0.5 s] 72 photos choisies : 0.5 s
+[  10.2 s] points de repère : 9.7 s
+[  19.6 s] comparaison de 587 paires : 9.4 s
+photos mal placées, écartées : p_042.jpg p_041.jpg p_056.jpg
+photos mal placées, écartées : p_072.jpg p_057.jpg p_058.jpg p_059.jpg p_060.jpg p_061.jpg p_062.jpg p_063.jpg p_064.jpg p_065.jpg p_066.jpg p_067.jpg p_068.jpg p_069.jpg p_070.jpg p_071.jpg
+[  34.0 s] positions du téléphone (45 photos sur 72) : 14.4 s
+[  64.6 s] points de repère : 30.6 s
+[ 150.2 s] comparaison de 1626 paires : 85.6 s
+[ 167.9 s] positions du téléphone (47 photos sur 72) : 17.7 s
+[0;93m2026-12-24 16:29:16.787547430 [W:onnxruntime:Default, device_discovery.cc:95 GetPciBusId] Skipping pci_bus_id for PCI path at "/sys/devices/LNXSYSTM:00/LNXSYBUS:00/ACPI0004:00/MSFT1000:00/5620e0c7-8062-4dce-aeb7-520c7ef76171" because filename "5620e0c7-8062-4dce-aeb7-520c7ef76171" did not match expected pattern of [0-9a-f]+:[0-9a-f]+:[0-9a-f]+[.][0-9a-f]+[m
+cadrage : taille 5.482, flou 0.101, 10 silhouettes fausses, 10 gardées
+cadrage : taille 3.642, flou 0.086, 5 silhouettes fausses, 15 gardées
+cadrage : taille 3.761, flou 0.134, 1 silhouettes fausses, 19 gardées
+[ 196.1 s] détourage : 28.2 s
+table : 177 repères, à 0.5° de la verticale du téléphone
+taille du plat 3.761 cubes 113220 hauteur 0.416 emprise [1.   1.18]
+[ 197.6 s] silhouette : 1.5 s
+le plat occupe 48 % des photos
+[ 199.6 s] préparation du relief : 2.0 s
+[ 245.6 s] relief : 46.0 s
+[ 250.5 s] surface : 5.0 s
+surface brute 182358 faces
+/opt/plat3d/py/numpy/lib/_nanfunctions_impl.py:1593: RuntimeWarning: All-NaN slice encountered
+  return fnb._ureduce(a,
+courbe libre 0.73, forme simple 0.58
+bord du plat : à 4.1 cm de la table, netteté 0.73
+côtés du plat vus sur 0 % du tour
+[ 260.4 s] découpe : 9.8 s
+faces rendues sans couleur par OpenMVS : 0
+[ 272.4 s] couleurs : 12.1 s
+faces sans photo : 820
+silhouettes justes : 14
+paroi mesurée sur 14 silhouettes : écart 8.7 % (de 8.7 à 42.3 %)
+dehors du plat : [400. 233. 169.] sur les photos, [153.  91.  66.] au bord, donc la même
+paroi : bord à 4.0 cm, pied en retrait de 4.0 cm, arrondi 1.1
+points parasites corrigés : 0.0 % des pixels
+texture refaite : 76904 faces, 2048 x 2048
+[ 281.6 s] finition : 9.2 s
+Warning: in _EnqueueDependency at line 145 of /opt/USD/pxr/usd/usdUtils/assetLocalization.cpp -- Failed to resolve reference @0/texture.jpg@ with computed asset path @0/texture.jpg@ found in layer @/tmp/tmpf_akxxwf/plat.usdc@.
+matières corrigées, 3.1 Mo essais/resultats/pates2/fini.glb
+usdz True /home/runner/work/scan-plat/scan-plat/essais/resultats/pates2/fini.usdz 2850940
+[ 282.8 s] fichiers : 1.2 s
+ok essais/resultats/pates2/fini.glb
