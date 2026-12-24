@@ -6,7 +6,7 @@ Repère et vues : comme dans assiette.py (y vers le haut, en mètres, la table �
 from concurrent.futures import ThreadPoolExecutor
 from heapq import heapify, heappop, heappush
 from itertools import product
-import numpy as np
+import json, numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 from scipy import ndimage as nd
 from scipy.optimize import least_squares, minimize
@@ -15,7 +15,7 @@ from scipy.sparse.csgraph import connected_components
 from scipy.sparse.linalg import spsolve
 from scipy.spatial import ConvexHull, Delaunay, cKDTree
 from skimage import measure
-import open3d as o3d, trimesh
+import json, open3d as o3d, trimesh
 
 from assiette import aire, aretes_libres, dessus, lisser, morceaux, normales, projeter, repartir, sans_dents, scene, vers_dehors, vu_de_haut
 
@@ -244,10 +244,14 @@ def assembler(libre, simple, hauteur):
     du relief juste à l'intérieur. hauteur : celle du relief, à une place (x, z).
     Un plat d'une autre forme (une tasse et son anse) garde la courbe libre."""
     C, y, note = libre; q, h, autre = simple; S = tracer(q); n = vers_dehors(S); print(f'courbe libre {note:.2f}, forme simple {autre:.2f}', flush=True)
+    print('COURBE', json.dumps([np.c_[C, y].round(4).tolist(), q.round(4).tolist(), h, note, autre]))
     if note < CLAIR:
         r = hauteur(S - 0.005 * n)
         return S, np.full(POINTS, max(h, np.nanmedian(r)) if np.isfinite(r).mean() > 0.3 else h), autre
-    if autre < note - 0.15: return libre
+    if autre < note - 0.15:      # vue de trop peu de côtés, la forme simple n'accroche pas : on la reprend de la courbe libre, qui s'est trompée là où elle s'en écarte
+        q = simplifier(C)[0]; t = lisser(nd.median_filter((rayon(q, C) - 1) * q[3:5].mean(), 9, mode='wrap'), 3); print(f'courbe à moins de 5 mm de sa forme simple : {np.mean(np.abs(t) < 0.005):.0%}', flush=True)
+        if np.mean(np.abs(t) < 0.005) < 0.6: return libre
+        k = np.abs(t) < 0.005; i = np.arange(POINTS); return C - vers_dehors(C) * (t - np.clip(t, -0.003, 0.003))[:, None], lisser(np.interp(i, i[k], y[k], period=POINTS), 3, 8), note
     c, u = serrer(C, y, 10); k = cKDTree(c).query(S)[1]; e = np.c_[((c[k] - S) * n).sum(1), u[k] - h]; e = lisser(nd.median_filter(e, (9, 1), mode='wrap'), 3, 8); return S + n * e[:, :1], h + e[:, 1], note
 
 

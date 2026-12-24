@@ -248,15 +248,18 @@ def cadrer(cams, pts, combien):
             if mieux is None or flou < mieux[0]: mieux = flou, h, plat
         if mieux is None: break
         flou, h, plat = mieux; i = np.argwhere(plat); q = np.c_[a[i[:, 0]], a[i[:, 1]]]; t = np.radians(np.arange(0, 180, 10)); etendue = np.ptp(q @ np.array([np.cos(t), np.sin(t)]), axis=0)
-        X0, S = milieu + h * n + np.array([f, g]).T @ ((q.min(0) + q.max(0)) / 2), float(np.median(etendue)); P = plan[plat] + h * n; faux = []
+        X1, S1 = milieu + h * n + np.array([f, g]).T @ ((q.min(0) + q.max(0)) / 2), float(np.median(etendue)); P = plan[plat] + h * n; faux = []
         for c in cams:
             u, v, z = projeter(P, c); k = (u >= 0) & (u < c['L'] - 1) & (v >= 0) & (v < c['H'] - 1) & (z > 0); c['part'] = k.mean()
             if 'mask' not in c: continue
-            ici = np.zeros((c['H'] // 8 + 1, c['L'] // 8 + 1), bool)      # où la photo doit montrer le plat, et ce qui dépasse au-dessus
-            for e in (0, 0.25, 0.5): x, y, z2 = projeter(P + e * S * n, c); j = (x >= 0) & (x < c['L']) & (y >= 0) & (y < c['H']) & (z2 > 0); ici[(y[j] / 8).astype(int), (x[j] / 8).astype(int)] = True
+            ici = np.zeros((c['H'] // 8 + 1, c['L'] // 8 + 1), bool)      # où la photo peut montrer le plat : ce qui dépasse au-dessus, et le dehors d'un bol
+            for e in (-0.45, -0.3, -0.15, 0, 0.25, 0.5): x, y, z2 = projeter(P + e * S1 * n, c); j = (x >= 0) & (x < c['L']) & (y >= 0) & (y < c['H']) & (z2 > 0); ici[(y[j] / 8).astype(int), (x[j] / 8).astype(int)] = True
             ici = nd.binary_dilation(ici, iterations=4); m = c['mask'][::8, ::8]; plein = c['mask'][v[k].astype(int), u[k].astype(int)].mean() if k.any() else 0
             if c['part'] < 0.4 or plein < 0.75 or (m & ~ici[:m.shape[0], :m.shape[1]]).sum() > 0.2 * m.sum(): faux.append(c)
-        if len(faux) > sum('mask' in c for c in cams) - 5: break      # le vote ne convainc personne : on garde tout
+        if len(faux) > sum('mask' in c for c in cams) - 5:      # le vote ne convainc personne (une tasse vue sans sa soucoupe) : on garde tout
+            for c in cams: c['part'] = 1
+            break
+        X0, S = X1, S1
         for c in faux: del c['mask']
         print(f"cadrage : taille {S:.3f}, flou {flou:.3f}, {len(faux)} silhouettes fausses, {sum('mask' in c for c in cams)} gardées", flush=True)
         if not faux: break
