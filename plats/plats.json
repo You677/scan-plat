@@ -82,10 +82,14 @@
   "nom": "Plat de démo",
   "description": "",
   "prix": "",
-  "images": "scans/d-cpi35qzc",
-  "statut": "calcul",
+  "statut": "pret",
   "demo": "dt37bawq",
   "cree": "2026-12-24T20:04:27.341Z",
-  "touches": []
+  "modele": "plats/d-cpi35qzc.glb",
+  "usdz": "plats/d-cpi35qzc.usdz",
+  "vue": [
+   0.1345,
+   0.1013
+  ]
  }
 ]
