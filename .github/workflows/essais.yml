@@ -53,11 +53,11 @@ jobs:
           sudo mkdir -p /opt/plat3d && sudo chown "$USER" /opt/plat3d
           curl -sSfL --retry 3 "https://github.com/${{ github.repository }}/releases/download/outils-v1/outils-plat3d.tar.zst" | tar --zstd -x -C /opt
       - name: Film
-        run: if [ "${{ matrix.scene }}" = couscous ]; then cp -r scans/couscous-s9sf /tmp/film; elif [ -d "scans/${{ matrix.scene }}" ]; then cp -r "scans/${{ matrix.scene }}" /tmp/film; else node essais/filmer.js ${{ matrix.scene }} /tmp/film; fi   # le couscous est le vrai film
+        run: if [[ "${{ matrix.scene }}" = pates* ]]; then mkdir /tmp/film; for i in 1 2; do curl -sSfL -o /tmp/film/photos-$i.tar "https://raw.githubusercontent.com/${{ github.repository }}/retire/scans/d-7kz8qcp3/photos-$i.tar"; done; elif [ "${{ matrix.scene }}" = couscous ]; then cp -r scans/couscous-s9sf /tmp/film; elif [ -d "scans/${{ matrix.scene }}" ]; then cp -r "scans/${{ matrix.scene }}" /tmp/film; else node essais/filmer.js ${{ matrix.scene }} /tmp/film; fi   # le couscous est le vrai film
       - name: Calcul
         run: |
           mkdir -p "essais/resultats/${{ matrix.scene }}"
-          python3 pipeline/build.py /tmp/film "essais/resultats/${{ matrix.scene }}/fini.glb" "$(node -p "({prise:27.2,film:26,couscous:25,burger:27.2,pizza:33.6,bol:17.3,tasse:15.1,blanc:30})['${{ matrix.scene }}']")" 2>&1 | tee "essais/resultats/${{ matrix.scene }}/journal.txt"
+          python3 pipeline/build.py /tmp/film "essais/resultats/${{ matrix.scene }}/fini.glb" "$(node -p "({pates:27,pates2:27,pates3:27,prise:27.2,film:26,couscous:25,burger:27.2,pizza:33.6,bol:17.3,tasse:15.1,blanc:30})['${{ matrix.scene }}']")" 2>&1 | tee "essais/resultats/${{ matrix.scene }}/journal.txt"
       - name: Garder le résultat brut
         if: always()
         run: python3 essais/brut.py "essais/resultats/${{ matrix.scene }}"

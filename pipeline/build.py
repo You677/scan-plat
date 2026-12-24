@@ -156,11 +156,21 @@ def cameras(rec):
 
 
 # ---- 3. Détourage : quelques photos suffisent pour sculpter la silhouette ----
-def detourer(cams, combien):
-    import onnxruntime as ort
-    modele = os.environ.get('U2NET') or os.path.expanduser('~/.u2net/u2net.onnx')
-    s = ort.InferenceSession(modele, providers=['CPUExecutionProvider']); entree = s.get_inputs()[0].name
-    for c in [cams[k] for k in np.unique(np.linspace(0, len(cams) - 1, min(combien, len(cams))).round().astype(int))]:
+detoureur = None
+
+
+def espacer(L, combien):
+    """Autant d'éléments de la liste, bien répartis."""
+    return [L[k] for k in np.unique(np.linspace(0, len(L) - 1, min(combien, len(L))).round().astype(int))] if L else []
+
+
+def detourer(choisies):
+    global detoureur
+    if detoureur is None:
+        import onnxruntime as ort
+        detoureur = ort.InferenceSession(os.environ.get('U2NET') or os.path.expanduser('~/.u2net/u2net.onnx'), providers=['CPUExecutionProvider'])
+    s, entree = detoureur, detoureur.get_inputs()[0].name
+    for c in choisies:
         im = Image.open(W + '/images/' + c['name']).convert('RGB'); a = np.asarray(im.resize((320, 320), Image.LANCZOS), np.float32); a /= max(a.max(), 1e-6)
         a = ((a - (.485, .456, .406)) / (.229, .224, .225)).transpose(2, 0, 1)[None].astype(np.float32)
         m = s.run(None, {entree: a})[0][0, 0]; m = (m - m.min()) / max(np.ptp(m), 1e-6)
@@ -204,13 +214,56 @@ def centrer(cams):
     return X0, float(np.median([max(np.ptp(np.where(c['mask'])[1]), np.ptp(np.where(c['mask'])[0])) * (c['R'] @ X0 + c['t'])[2] / c['K'][0, 0] for c in vues]))
 
 
-def trouver_table(cams, pts, X0, S):
-    """Le plan de la table : n (vers le haut) et d, avec x . n + d = 0. La verticale vient du téléphone : on le tient droit en tournant autour du plat.
-    La hauteur vient des repères vus à côté du plat, car une pizza a souvent plus de repères que la table qui la porte."""
+def verticale(cams, X0):
+    """Vers le haut : on tient le téléphone droit en tournant autour du plat. Rend aussi si le tour est assez large pour s'y fier."""
     C, X = (np.array([c[k] if k == 'C' else c['R'][0] for c in cams]) for k in 'CR'); k = np.ones(len(X), bool)
     for _ in range(4): _, w, v = np.linalg.svd(X[k], full_matrices=False); n = v[2]; x = np.abs(X @ n); k = x <= np.percentile(x, 75)      # sans les photos les plus penchées
-    part, vu = dedans(pts, cams); autour = (part < 0.4) & (vu >= 4) & (np.linalg.norm(pts - X0, axis=1) < 3 * S)
-    if w[1] < 0.25 * w[0] and autour.sum() > 50:      # filmé d'un seul côté : la verticale vient alors des repères eux-mêmes
+    return n * np.sign(np.median((C - X0) @ n)), w[1] >= 0.25 * w[0]
+
+
+def cadrer(cams, combien):
+    """Détoure des photos bien réparties, puis cherche le plat entier : son centre X0 et sa taille S. Une photo prise de tout près montre un bout du plat, et le
+    détourage n'y garde parfois qu'un piment : aucune silhouette n'est sûre à elle seule. Mises à plat, à la bonne hauteur, celles qui montrent le plat
+    entier se superposent. On les fait voter, puis on oublie celles qui contredisent le vote et on en détoure d'autres à leur place.
+    Chaque photo garde `part`, la part du plat qu'elle montre."""
+    for tour in range(3):
+        detourer(espacer([c for c in cams if 'essayee' not in c and c.get('part', 1) > 0.4], combien - sum('mask' in c for c in cams)))
+        for c in cams:
+            if 'mask' in c: c['essayee'] = True
+        if not tour:
+            X0, S = centrer(cams); n, large = verticale(cams, X0)
+            if not large: break      # filmé d'un seul côté
+        f = np.cross(n, cams[0]['R'][0]); f /= np.linalg.norm(f); g = np.cross(f, n); a = ((np.arange(150) + 0.5) / 75 - 1) * 2.5 * S; A, B = np.meshgrid(a, a, indexing='ij'); plan = X0 + A[..., None] * f + B[..., None] * g
+        mieux = None
+        for h in np.arange(-0.5, 0.51, 0.05) * S:
+            part, vu = dedans((plan + h * n).reshape(-1, 3), cams); vote = np.where(vu >= 0.4 * sum('mask' in c for c in cams), part, 0).reshape(A.shape); lab, k = nd.label(vote > 0.4)
+            if not k: continue
+            plat = nd.binary_fill_holes(lab == 1 + np.argmax(nd.sum(vote, lab, range(1, k + 1))))
+            if plat[[0, -1]].any() or plat[:, [0, -1]].any(): continue      # une silhouette couchée jusqu'au loin : bien trop bas
+            flou = ((vote > 0.2) & (vote < 0.6)).sum() / 75 / np.sqrt(plat.sum())      # à la bonne hauteur, le bord du vote est net
+            if mieux is None or flou < mieux[0]: mieux = flou, h, plat
+        if mieux is None: break
+        flou, h, plat = mieux; i = np.argwhere(plat); q = np.c_[a[i[:, 0]], a[i[:, 1]]]; t = np.radians(np.arange(0, 180, 10)); etendue = np.ptp(q @ np.array([np.cos(t), np.sin(t)]), axis=0)
+        X0, S = X0 + h * n + np.array([f, g]).T @ ((q.min(0) + q.max(0)) / 2), float(np.median(etendue)); P = plan[plat] + h * n; faux = []
+        for c in cams:
+            u, v, z = projeter(P, c); k = (u >= 0) & (u < c['L'] - 1) & (v >= 0) & (v < c['H'] - 1) & (z > 0); c['part'] = k.mean()
+            if 'mask' not in c: continue
+            ici = np.zeros((c['H'] // 8 + 1, c['L'] // 8 + 1), bool)      # où la photo doit montrer le plat, et ce qui dépasse au-dessus
+            for e in (0, 0.25, 0.5): x, y, z2 = projeter(P + e * S * n, c); j = (x >= 0) & (x < c['L']) & (y >= 0) & (y < c['H']) & (z2 > 0); ici[(y[j] / 8).astype(int), (x[j] / 8).astype(int)] = True
+            ici = nd.binary_dilation(ici, iterations=4); m = c['mask'][::8, ::8]; plein = c['mask'][v[k].astype(int), u[k].astype(int)].mean() if k.any() else 0
+            if c['part'] < 0.4 or plein < 0.75 or (m & ~ici[:m.shape[0], :m.shape[1]]).sum() > 0.2 * m.sum(): faux.append(c)
+        if len(faux) > sum('mask' in c for c in cams) - 5: break      # le vote ne convainc personne : on garde tout
+        for c in faux: del c['mask']
+        print(f"cadrage : taille {S:.3f}, flou {flou:.3f}, {len(faux)} silhouettes fausses, {sum('mask' in c for c in cams)} gardées", flush=True)
+        if not faux: break
+    return X0, S
+
+
+def trouver_table(cams, pts, X0, S):
+    """Le plan de la table : n (vers le haut) et d, avec x . n + d = 0. La verticale vient du téléphone.
+    La hauteur vient des repères vus à côté du plat, car une pizza a souvent plus de repères que la table qui la porte."""
+    C = np.array([c['C'] for c in cams]); n, large = verticale(cams, X0); part, vu = dedans(pts, cams); autour = (part < 0.4) & (vu >= 4) & (np.linalg.norm(pts - X0, axis=1) < 3 * S)
+    if not large and autour.sum() > 50:      # filmé d'un seul côté : la verticale vient alors des repères eux-mêmes
         n = np.array(o3d.geometry.PointCloud(o3d.utility.Vector3dVector(pts[autour])).segment_plane(S * 0.03, 3, 3000)[0][:3])
     droit = n = n * np.sign(np.median((C - X0) @ n)); h = (pts - X0) @ n / S; loin = np.linalg.norm(pts - X0 - h[:, None] * S * n, axis=1) / S
     k = autour & (loin < 2.2) & (h > -1.1) & (h < 0.25); P, poids = pts[k], 1 / (1 + loin[k] ** 2)
@@ -246,8 +299,8 @@ def emprise(cams, base, e1, e2, n, S, N=200, portee=1.6):
     return nd.binary_fill_holes(lab == 1 + np.argmax(nd.sum((part >= 0.5) & (r < 0.6), lab, range(1, k + 1)))), pas
 
 
-def sculpter(cams, pts):
-    X0, S = centrer(cams); n, d = trouver_table(cams, pts, X0, S); base = X0 - (X0 @ n + d) * n; vues = [c for c in cams if 'mask' in c and c['mask'].sum() >= 200]
+def sculpter(cams, pts, X0, S):
+    n, d = trouver_table(cams, pts, X0, S); base = X0 - (X0 @ n + d) * n; vues = [c for c in cams if 'mask' in c and c['mask'].sum() >= 200]
     # le devant du plat est le côté d'où part le tour
     f = cams[0]['C'] - X0; f -= (f @ n) * n; f /= np.linalg.norm(f); e2 = -f; e1 = np.cross(e2, n); plat, pas = emprise(cams, base, e1, e2, n, S)
     sol = nd.distance_transform_edt(~convex_hull_image(plat)) * pas < 0.1      # le plat et ses alentours
@@ -407,8 +460,9 @@ if rec is None or rec.num_reg_images() < 0.7 * len(L):   # photos difficiles : o
     if r2 is not None and (rec is None or r2.num_reg_images() > rec.num_reg_images()): rec = r2
 if rec is None: sys.exit('photos impossibles à relier entre elles')
 os.makedirs(W + '/modele'); rec.write(W + '/modele'); cams = cameras(rec)
-detourer(cams, N['masques']); etape('détourage')
-G = sculpter(cams, np.array([p.xyz for p in rec.points3D.values()])); etape('silhouette')
+X0, S = cadrer(cams, N['masques']); etape('détourage'); toutes = cams
+cams = [c for c in cams if c.get('part', 1) >= 0.3]      # les photos où le plat est presque hors du cadre n'apprennent rien sur lui
+G = sculpter(cams, np.array([p.xyz for p in rec.points3D.values()]), X0, S); etape('silhouette')
 preparer(cams, G); etape('préparation du relief')
 for essai in 1, 2:      # le relief n'est jamais deux fois le même : une seconde tentative suffit souvent
     try:
@@ -418,7 +472,7 @@ else: sys.exit('aucun relief propre pour ce plat')
 etape('finition')
 finir('fixmat.py', sortie)
 if os.environ.get('TOUCHES'):
-    try: retrouver(json.loads(subprocess.check_output(shlex.split(os.environ['TOUCHES']))), cams, G)
+    try: retrouver(json.loads(subprocess.check_output(shlex.split(os.environ['TOUCHES']))), toutes, G)
     except Exception as e: print('ingrédients ignorés :', e, flush=True)
     etape('ingrédients')
 try: finir('usdz.py', sortie, sortie[:-4] + '.usdz')   # fichier spécial iPhone
