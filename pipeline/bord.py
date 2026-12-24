@@ -229,7 +229,9 @@ def chercher(V, F, vues, bien, S, ombre):
             simples = [x for x in differents(simples, lambda x: tracer(x[0]))[:2] if x[2] > simples[0][2] - 0.2]
         # la suite part de la meilleure courbe, de la forme simple, et de la même courbe sans ses bosses
         if etape < 2: L = differents([L[0], (tracer(simples[0][0]), np.full(POINTS, simples[0][1])), raboter(*L[0][:2]), *L[1:]], lambda x: np.c_[x[0], x[1]])[:3 - etape]; L = [(*x[:2], 0) for x in L]
-    print(f'bord : {aire(L[0][0]) / aire(ombre):.0%} de la surface des silhouettes', flush=True); return assembler(L[0], simples[0], lambda P: lire(Z, o, P))
+    print(f'bord : {aire(L[0][0]) / aire(ombre):.0%} de la surface des silhouettes', flush=True)
+    if petit(L[0][0]) > 0.3: q = simplifier(ombre)[0]; L, simples = [(tracer(q), np.full(POINTS, 0.005), 0.2)], [(q, 0.005, 0.2)]      # l'assiette ne se voit nulle part assez bien : on garde la forme des silhouettes
+    return assembler(L[0], simples[0], lambda P: lire(Z, o, P))
 
 
 def differents(L, points):

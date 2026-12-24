@@ -212,7 +212,7 @@ def autour_du_bord(vues, C, R, bord, pres, V, F, teintes):
         c, vus = lire(T, dessus, 0.5, plein)
         if len(c) < 200: continue
         gain = np.median((clair[vus] + 8) / (c + 8), axis=0); c, vus = lire(table, np.array([[0, 1, 0]]), 0.1, vide)      # toutes les photos à la lumière du scan
-        x = np.full((K, 3), np.nan); x[vus] = c * gain; tables.append(x); c, vus = lire(R, n, 0.35, plein)
+        x = np.full((K, 3), np.nan); x[vus] = c * gain; tables.append(x); c, vus = lire(R, n, 0.12, plein)      # une paroi évasée ne se voit jamais de face
         if v['C'][1] < 0.8 * np.linalg.norm(v['C']) and len(c) > 30: autres.append(c * gain)
     table = 0.5 * bord
     if tables:
