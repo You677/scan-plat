@@ -124,7 +124,7 @@ async function traiter(video, duree, couvert = 1, chemin = null) {
     direFilm(e.code === 'court' ? 'La vidéo est trop courte. Il faut au moins un tour complet du plat.' : 'Cette vidéo ne s’ouvre pas sur cet appareil. Essaie depuis le téléphone qui l’a filmée.', 'ko');
   } finally { occupee = false; veiller(); montre('pellicule', false); montre('filFilm', false); dessiner(); }
 }
-const ficheDe = (P) => ({ id: P.id, nom: 'Plat de démo', description: '', prix: '', taille: +$('taille').value || 26, images: 'scans/' + P.id, statut: 'calcul', attend: true, demo: D.id, cree: P.cree });
+const ficheDe = (P) => ({ id: P.id, nom: 'Plat de démo', description: '', prix: '', taille: +$('taille').value || undefined, images: 'scans/' + P.id, statut: 'calcul', attend: true, demo: D.id, cree: P.cree });
 const fichiersDe = (id) => (c) => c === `plats/${id}.glb` || c === `plats/${id}.usdz` || c === `plats/etiquettes/${id}.json` || c.startsWith(`plats/vignettes/${id}.`) || c.startsWith(`scans/${id}/`) || c === `demos/${D.id}/${id}.bin`;
 // Le calcul démarre dès que les photos sont là. Les ingrédients suivront, avec la carte (champ « attend »).
 function envoyerPhotos(P) {

@@ -207,25 +207,30 @@ def ajuster_forme(q, h, D, Y, N, hasard):
     q = q + e[:6]; q[3:5], q[5] = np.maximum(q[3:5], 0.01), np.clip(q[5], 1.8, 14); return q, max(h + e[6], 0.001), float(valeur(e))
 
 
-def chercher(V, F, vues, bien, S):
-    """Le bord du plat : C (x, z), y, et sa netteté de 0 à 1. None si rien ne dépasse de la table. S : la taille du plat, à peu près."""
+def chercher(V, F, vues, bien, S, ombre):
+    """Le bord du plat : C (x, z), y, et sa netteté de 0 à 1. None si rien ne dépasse de la table. S : la taille du plat, à peu près ; ombre : son contour
+    d'après les silhouettes. Un bord bien plus petit qu'elle est celui de la nourriture, plus net que celui d'une assiette blanche sur une nappe blanche."""
+    ombre = repartir(ombre if aire(ombre) > 0 else ombre[::-1], POINTS); petit = lambda C: 0.6 * np.clip((0.85 - aire(C) / aire(ombre)) / 0.15, 0, 1)
     ids, o = dessus(V, F[bien], CASE, (np.full(2, -0.9 * S), np.full(2, 0.9 * S))); Z = np.where(ids >= 0, V[F[bien]].mean(1)[:, 1][ids], np.nan); L = []
     vues = vues[::max(len(vues) // 24, 1)]; rayons = scene(V, F)
     d = nd.distance_transform_edt(~(np.nan_to_num(Z) > 0.0035)) * CASE; i, j = np.nonzero((np.abs(Z) < 0.003) & (d > 0.01) & (d < 0.1)); k = slice(None, None, max(len(i) // 4000, 1)); P = np.c_[o[0] + (j[k] + 0.5) * CASE, Z[i[k], j[k]], o[1] + (i[k] + 0.5) * CASE]
     for v, x in zip(vues, vus(rayons, vues, P, 0.005)): v['table'] = couleurs_table(v, P, x)
-    for C in departs(Z, o):      # hauteur de départ : celle du plat juste à l'intérieur du contour
+    for C in departs(Z, o) + [ombre]:      # hauteur de départ : celle du plat juste à l'intérieur du contour
         h = lire(Z, o, C - vers_dehors(C) * np.arange(.002, .02, .001)[:, None, None]); h = np.nanpercentile(np.where(h > 0.003, h, np.nan), 60, axis=0); k = np.nonzero(~np.isnan(h))[0]
         if len(k): L.append((C, lisser(np.interp(np.arange(POINTS), k, h[k], period=POINTS), 3, 8), 0))
     if not L: return None
     simples = differents([(q, np.median(y), 0) for C, y, _ in L for q in simplifier(C)], lambda x: tracer(x[0])); hasard = np.random.default_rng(0)
     for etape, (reduit, flou, D, Y, plat) in enumerate(ETAPES):
         with ThreadPoolExecutor() as fils: G = list(fils.map(lambda v: pentes(v, reduit, flou), vues))
-        notes = lambda C, y, D, Y: noter(C, y, vues, G, D, Y, plat, Z, o, rayons); L = sorted((ajuster(C, y, D, Y, notes(C, y, D, Y)) for C, y, _ in L), key=lambda x: -x[2])
+        notes = lambda C, y, D, Y: noter(C, y, vues, G, D, Y, plat, Z, o, rayons); L = sorted(((*x[:2], x[2] - petit(x[0])) for x in (ajuster(C, y, D, Y, notes(C, y, D, Y)) for C, y, _ in L)), key=lambda x: -x[2])
+        if etape < 2: simples = differents(simples + [(q, np.median(L[0][1]), 0) for q in simplifier(L[0][0])[:1]], lambda x: tracer(x[0]))      # la forme simple de la meilleure courbe concourt aussi
         for E in ([(D, Y)], [LARGE, (D, Y)], [])[etape]:      # sur les photos les plus fines, une forme simple n'accroche plus partout à la fois
-            simples = sorted((ajuster_forme(q, h, *E, notes(tracer(q), np.full(POINTS, h), *E), hasard) for q, h, _ in simples), key=lambda x: -x[2])
+            simples = sorted(((*x[:2], x[2] - petit(tracer(x[0]))) for x in (ajuster_forme(q, h, *E, notes(tracer(q), np.full(POINTS, h), *E), hasard) for q, h, _ in simples)), key=lambda x: -x[2])
             simples = [x for x in differents(simples, lambda x: tracer(x[0]))[:2] if x[2] > simples[0][2] - 0.2]
         # la suite part de la meilleure courbe, de la forme simple, et de la même courbe sans ses bosses
         if etape < 2: L = differents([L[0], (tracer(simples[0][0]), np.full(POINTS, simples[0][1])), raboter(*L[0][:2]), *L[1:]], lambda x: np.c_[x[0], x[1]])[:3 - etape]; L = [(*x[:2], 0) for x in L]
+    print(f'bord : {aire(L[0][0]) / aire(ombre):.0%} de la surface des silhouettes', flush=True)
+    if petit(L[0][0]) > 0.3: q = simplifier(ombre)[0]; L, simples = [(tracer(q), np.full(POINTS, 0.005), 0.2)], [(q, 0.005, 0.2)]      # l'assiette ne se voit nulle part assez bien : on garde la forme des silhouettes
     return assembler(L[0], simples[0], lambda P: lire(Z, o, P))
 
 
@@ -247,7 +252,10 @@ def assembler(libre, simple, hauteur):
     if note < CLAIR:
         r = hauteur(S - 0.005 * n)
         return S, np.full(POINTS, max(h, np.nanmedian(r)) if np.isfinite(r).mean() > 0.3 else h), autre
-    if autre < note - 0.15: return libre
+    if autre < note - 0.15:      # vue de trop peu de côtés, la forme simple n'accroche pas : on la reprend de la courbe libre, qui s'est trompée là où elle s'en écarte
+        q = simplifier(C)[0]; t = lisser(nd.median_filter((rayon(q, C) - 1) * q[3:5].mean(), 9, mode='wrap'), 3); print(f'courbe à moins de 5 mm de sa forme simple : {np.mean(np.abs(t) < 0.005):.0%}', flush=True)
+        if np.mean(np.abs(t) < 0.005) < 0.6: return libre
+        k = np.abs(t) < 0.005; i = np.arange(POINTS); return C - vers_dehors(C) * (t - np.clip(t, -0.003, 0.003))[:, None], lisser(np.interp(i, i[k], y[k], period=POINTS), 3, 8), note
     c, u = serrer(C, y, 10); k = cKDTree(c).query(S)[1]; e = np.c_[((c[k] - S) * n).sum(1), u[k] - h]; e = lisser(nd.median_filter(e, (9, 1), mode='wrap'), 3, 8); return S + n * e[:, :1], h + e[:, 1], note
 
 
@@ -302,7 +310,7 @@ def garder(V, F, bien, C, y, vues, coupe, depasse):
     # sous le bord, ce qui regarde vers le bas et que le plat cache est le dehors de l'assiette : la paroi le remplace
     cache = vu_de_haut(V, F[garde])[2] > 0.0015; garde = garde[~(cache & (haut[garde] < 0) & (n[garde] < 0.2))]
     garde = garde[~eclats(V, F, garde, m, loin, haut, vues, depasse)]
-    q = morceaux(F[garde], len(V))[F[garde][:, 0]]; return garde[(np.bincount(q) >= 150)[q]], True      # sans les miettes
+    q = morceaux(F[garde], len(V))[F[garde][:, 0]]; tient = np.bincount(q, loin[garde] > 0) > 0; return garde[((np.bincount(q) >= 150) & tient)[q]], True      # sans les miettes, ni ce qui flotte à côté du plat
 
 
 def eclats(V, F, garde, m, loin, haut, vues, depasse):

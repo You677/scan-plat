@@ -44,7 +44,7 @@ async function creer() {
   try {
     const id = Depot.identifiant(nom, 'plat'), F = await Film.photos(film.blob, { duree: film.dur, chemin: film.chemin, avance: (k) => dire(`Je garde les photos les plus nettes : ${Math.round(k * 100)} %`) });
     const photos = F.photos.map((p) => [p.nom, p.blob]), moitie = photos.length / 2;
-    const fiche = { id, nom, description: $('fDesc').value.trim(), prix: $('fPrix').value.trim(), taille: Number($('fTaille').value) || 25, images: `scans/${id}`, tour: `tours/${id}.jpg`, tourN: F.n, tourCols: F.colonnes, modele: '', statut: 'calcul', cree: new Date().toISOString() };
+    const fiche = { id, nom, description: $('fDesc').value.trim(), prix: $('fPrix').value.trim(), taille: Number($('fTaille').value) || undefined, images: `scans/${id}`, tour: `tours/${id}.jpg`, tourN: F.n, tourCols: F.colonnes, modele: '', statut: 'calcul', cree: new Date().toISOString() };
     await Depot.envoyer({
       fichiers: [[fiche.tour, F.tour], [`scans/${id}/photos-1.tar`, Depot.paquet(photos.slice(0, moitie))], [`scans/${id}/photos-2.tar`, Depot.paquet(photos.slice(moitie))]],
       modifier: { 'plats/plats.json': (l = []) => [...l, fiche] }, message: 'Nouveau plat : ' + nom, avance: (k) => dire(`J’envoie les photos sur ton site : ${Math.round(k * 100)} %. Garde l’écran allumé.`),

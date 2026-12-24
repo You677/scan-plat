@@ -64,7 +64,7 @@
   #affiche .deux{width:min(88vw,360px)}#affiche #afDl,#affiche .deux:has(#afEnvoyer.hide) button{grid-column:1/-1}
   #affiche .bouton,#affiche .deux button{background:rgb(127 127 127/.22);color:inherit}
 </style>
-<link rel="stylesheet" href="lib/braise.css?v=10">
+<link rel="stylesheet" href="lib/braise.css?v=11">
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -108,11 +108,11 @@
     <label for="pDesc">Ce qu’il y a dedans</label><input id="pDesc" maxlength="200" autocomplete="off" placeholder="Semoule, poulet, pois chiches">
   </div>
   <div id="avantFilm">
-    <p class="mesure"><label for="taille">L’assiette fait</label><input id="taille" type="number" inputmode="decimal" value="26" min="5" max="80"><span>cm de large</span></p>
     <p class="consigne" id="guide">Rien d’autre sur la table, et une bonne lumière. Pendant le film, l’écran et une voix te disent quoi faire à chaque moment.</p>
     <div class="relais hide" id="relais"><img id="relaisQr" alt="QR code pour ouvrir cette démo sur ton téléphone"><p class="sous">Scanne avec ton téléphone : cette démo s’ouvre dessus, et tu y filmes le plat.</p></div>
     <button type="button" class="principal" id="filmer">Filmer le plat</button><span class="texte choisir" id="importer">Prendre une vidéo déjà filmée<input type="file" id="video" accept="video/*" aria-label="Prendre une vidéo déjà filmée"></span>
-    <p class="sous" id="sansGuide">Là, pas de guidage : il faut trois tours sans couper, d’en haut, de biais, puis au ras de la table.</p>
+    <p class="sous" id="sansGuide">Là, pas de guidage : il faut trois tours sans couper, d’en haut, de biais, puis au ras de la table, avec l’assiette entière dans l’image.</p>
+    <details class="mesure"><summary>L’assiette est très grande ou très petite ?</summary><p><label for="taille">Elle fait</label><input id="taille" type="number" inputmode="decimal" min="5" max="80"><span>cm de large</span></p></details>
   </div>
   <canvas class="pellicule hide" id="pellicule"></canvas>
   <p class="msg" id="msgFilm" aria-live="polite"></p><div class="fil hide" id="filFilm"><i></i></div>
@@ -163,6 +163,6 @@
 <script src="lib/scan.js?v=4"></script>
 <script src="lib/film.js?v=2"></script>
 <script src="lib/montrer.js?v=1"></script>
-<script src="demo-page.js?v=25"></script>
+<script src="demo-page.js?v=26"></script>
 </body>
 </html>

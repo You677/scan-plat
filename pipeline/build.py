@@ -12,6 +12,7 @@ from PIL import Image
 from scipy import ndimage as nd
 from scipy.sparse.csgraph import connected_components
 from scipy.spatial import cKDTree
+from skimage import measure
 from skimage.morphology import convex_hull_image
 import open3d as o3d, pycolmap, trimesh
 
@@ -25,7 +26,7 @@ from rebake import refaire
 N = dict(photos=72, relief=40, cote=1200, points=4000, paires=12, masques=20, vues=4, dense=['--iters', '2', '--geometric-iters', '0'], faces=60000)
 N.update(json.loads(os.environ.get('REGLAGES', '{}')))
 source, sortie = sys.argv[1], sys.argv[2]
-taille_cm = float(sys.argv[3]) if len(sys.argv) > 3 and sys.argv[3] else 25.0
+taille_cm = float(sys.argv[3]) if len(sys.argv) > 3 and sys.argv[3] else None      # sans mesure, la taille habituelle d'un plat de cette forme
 W = os.environ.get('WORK', '/tmp/plat-work')
 pycolmap.logging.minloglevel = 2
 debut = chrono = time.time()
@@ -71,11 +72,13 @@ def choisir_photos():
 
 
 # ---- 2. Position du téléphone pour chaque photo ----
-def positions(L, points, octave, voisines):
+def positions(L, points, voisines, fin=False):
     db = W + '/db.db'
     if os.path.exists(db): os.remove(db)
     ex = pycolmap.FeatureExtractionOptions(); ex.use_gpu = False
-    ex.sift.max_num_features = points; ex.sift.peak_threshold = 0.0015; ex.sift.edge_threshold = 15; ex.sift.first_octave = octave
+    ex.sift.max_num_features = points; ex.sift.peak_threshold = 0.0015; ex.sift.edge_threshold = 15; ex.sift.first_octave = 0
+    # les repères suivent la pente : sans ça, un plat vu d'en haut et le même vu de côté n'ont plus rien en commun
+    ex.sift.estimate_affine_shape = True; ex.sift.domain_size_pooling = fin
     lecture = pycolmap.ImageReaderOptions(); lecture.camera_model = 'SIMPLE_RADIAL'
     pycolmap.extract_features(db, W + '/images', image_names=L, camera_mode=pycolmap.CameraMode.SINGLE, reader_options=lecture, extraction_options=ex, device=pycolmap.Device.cpu)
     etape('points de repère')
@@ -141,7 +144,7 @@ def ecarter(rec):
             P = [(p.xy, X[p.point3D_id]) for p in i.points2D if p.has_point3D()]; x, Y = (np.array(q) for q in zip(*P)); p = i.cam_from_world(); q = o.get_cam_cov_from_world(i.image_id)
             ecart[k] = np.median(np.linalg.norm(rec.cameras[i.camera_id].img_from_cam(Y @ p.rotation.matrix().T + p.translation) - x, axis=1))
             if q is not None: flou[k] = np.sqrt(np.trace(np.asarray(q)[3:, 3:])) / np.linalg.norm(i.projection_center() - milieu)
-        douteuse = (ecart > 2 * np.median(ecart)) | (flou > max(2.5 * np.median(flou), 0.008)); fausses = [i for i, k in zip(L, douteuse) if k]
+        douteuse = (ecart > 2 * np.median(ecart)) | (flou > max(2.5 * np.median(flou), 0.015)); fausses = [i for i, k in zip(L, douteuse) if k]
         if not fausses or len(L) - len(fausses) < 0.6 * n: break
 
 
@@ -221,10 +224,11 @@ def verticale(cams, X0):
     return n * np.sign(np.median((C - X0) @ n)), w[1] >= 0.25 * w[0]
 
 
-def cadrer(cams, combien):
+def cadrer(cams, pts, combien):
     """Détoure des photos bien réparties, puis cherche le plat entier : son centre X0 et sa taille S. Une photo prise de tout près montre un bout du plat, et le
     détourage n'y garde parfois qu'un piment : aucune silhouette n'est sûre à elle seule. Mises à plat, à la bonne hauteur, celles qui montrent le plat
     entier se superposent. On les fait voter, puis on oublie celles qui contredisent le vote et on en détoure d'autres à leur place.
+    La bonne hauteur est près de celle des repères du plat (pts), que presque toutes les silhouettes contiennent.
     Chaque photo garde `part`, la part du plat qu'elle montre."""
     for tour in range(3):
         detourer(espacer([c for c in cams if 'essayee' not in c and c.get('part', 1) > 0.4], combien - sum('mask' in c for c in cams)))
@@ -233,9 +237,10 @@ def cadrer(cams, combien):
         if not tour:
             X0, S = centrer(cams); n, large = verticale(cams, X0)
             if not large: break      # filmé d'un seul côté
-        f = np.cross(n, cams[0]['R'][0]); f /= np.linalg.norm(f); g = np.cross(f, n); a = ((np.arange(150) + 0.5) / 75 - 1) * 2.5 * S; A, B = np.meshgrid(a, a, indexing='ij'); plan = X0 + A[..., None] * f + B[..., None] * g
+        part, vu = dedans(pts, cams); k = (part > 0.7) & (vu >= 0.5 * sum('mask' in c for c in cams)); milieu = np.median(pts[k], axis=0) if k.sum() > 100 else X0
+        f = np.cross(n, cams[0]['R'][0]); f /= np.linalg.norm(f); g = np.cross(f, n); a = ((np.arange(150) + 0.5) / 75 - 1) * 2.5 * S; A, B = np.meshgrid(a, a, indexing='ij'); plan = milieu + A[..., None] * f + B[..., None] * g
         mieux = None
-        for h in np.arange(-0.5, 0.51, 0.05) * S:
+        for h in np.arange(-0.3, 0.21, 0.025) * S:
             part, vu = dedans((plan + h * n).reshape(-1, 3), cams); vote = np.where(vu >= 0.4 * sum('mask' in c for c in cams), part, 0).reshape(A.shape); lab, k = nd.label(vote > 0.4)
             if not k: continue
             plat = nd.binary_fill_holes(lab == 1 + np.argmax(nd.sum(vote, lab, range(1, k + 1))))
@@ -244,15 +249,18 @@ def cadrer(cams, combien):
             if mieux is None or flou < mieux[0]: mieux = flou, h, plat
         if mieux is None: break
         flou, h, plat = mieux; i = np.argwhere(plat); q = np.c_[a[i[:, 0]], a[i[:, 1]]]; t = np.radians(np.arange(0, 180, 10)); etendue = np.ptp(q @ np.array([np.cos(t), np.sin(t)]), axis=0)
-        X0, S = X0 + h * n + np.array([f, g]).T @ ((q.min(0) + q.max(0)) / 2), float(np.median(etendue)); P = plan[plat] + h * n; faux = []
+        X1, S1 = milieu + h * n + np.array([f, g]).T @ ((q.min(0) + q.max(0)) / 2), float(np.median(etendue)); P = plan[plat] + h * n; faux = []
         for c in cams:
             u, v, z = projeter(P, c); k = (u >= 0) & (u < c['L'] - 1) & (v >= 0) & (v < c['H'] - 1) & (z > 0); c['part'] = k.mean()
             if 'mask' not in c: continue
-            ici = np.zeros((c['H'] // 8 + 1, c['L'] // 8 + 1), bool)      # où la photo doit montrer le plat, et ce qui dépasse au-dessus
-            for e in (0, 0.25, 0.5): x, y, z2 = projeter(P + e * S * n, c); j = (x >= 0) & (x < c['L']) & (y >= 0) & (y < c['H']) & (z2 > 0); ici[(y[j] / 8).astype(int), (x[j] / 8).astype(int)] = True
+            ici = np.zeros((c['H'] // 8 + 1, c['L'] // 8 + 1), bool)      # où la photo peut montrer le plat : ce qui dépasse au-dessus, et le dehors d'un bol
+            for e in (-0.45, -0.3, -0.15, 0, 0.25, 0.5): x, y, z2 = projeter(P + e * S1 * n, c); j = (x >= 0) & (x < c['L']) & (y >= 0) & (y < c['H']) & (z2 > 0); ici[(y[j] / 8).astype(int), (x[j] / 8).astype(int)] = True
             ici = nd.binary_dilation(ici, iterations=4); m = c['mask'][::8, ::8]; plein = c['mask'][v[k].astype(int), u[k].astype(int)].mean() if k.any() else 0
             if c['part'] < 0.4 or plein < 0.75 or (m & ~ici[:m.shape[0], :m.shape[1]]).sum() > 0.2 * m.sum(): faux.append(c)
-        if len(faux) > sum('mask' in c for c in cams) - 5: break      # le vote ne convainc personne : on garde tout
+        if len(faux) > sum('mask' in c for c in cams) - 5:      # le vote ne convainc personne (une tasse vue sans sa soucoupe) : on garde tout
+            for c in cams: c['part'] = 1
+            break
+        X0, S = X1, S1
         for c in faux: del c['mask']
         print(f"cadrage : taille {S:.3f}, flou {flou:.3f}, {len(faux)} silhouettes fausses, {sum('mask' in c for c in cams)} gardées", flush=True)
         if not faux: break
@@ -266,14 +274,17 @@ def trouver_table(cams, pts, X0, S):
     if not large and autour.sum() > 50:      # filmé d'un seul côté : la verticale vient alors des repères eux-mêmes
         n = np.array(o3d.geometry.PointCloud(o3d.utility.Vector3dVector(pts[autour])).segment_plane(S * 0.03, 3, 3000)[0][:3])
     droit = n = n * np.sign(np.median((C - X0) @ n)); h = (pts - X0) @ n / S; loin = np.linalg.norm(pts - X0 - h[:, None] * S * n, axis=1) / S
-    k = autour & (loin < 2.2) & (h > -1.1) & (h < 0.25); P, poids = pts[k], 1 / (1 + loin[k] ** 2)
+    k = autour & (loin < 1) & (h > -1.1) & (h < 0.25)      # tout près du plat, il n'y a guère que la table
+    if k.sum() < 40: k = autour & (loin < 2.2) & (h > -1.1) & (h < 0.25)
+    P, poids = pts[k], 1 / (1 + loin[k] ** 2)
     if len(P) < 12: return n, 0.1 * S - X0 @ n
-    H, b = np.histogram(h[k], bins=270, range=(-1.1, 0.25), weights=poids); d = -(X0 @ n) - (b[nd.gaussian_filter1d(H, 3).argmax()] + 0.0025) * S
+    # une table unie a peu de repères, et les objets posés autour en ont beaucoup : la table est le plus bas des plans bien marqués, car rien ne se voit dessous
+    H, b = np.histogram(h[k], bins=270, range=(-1.1, 0.25), weights=poids); H = nd.gaussian_filter1d(H, 3); pics = np.nonzero((H >= nd.maximum_filter1d(H, 9)) & (H > 0.45 * H.max()))[0]; d = -(X0 @ n) - (b[pics[0]] + 0.0025) * S
     for tol in (.06, .04, .025, .015, .01, .01):
         i = np.abs(P @ n + d) < tol * S
         if i.sum() < 12: break
         c = np.average(P[i], axis=0, weights=poids[i]); q = np.linalg.svd((P[i] - c) * np.sqrt(poids[i])[:, None], full_matrices=False)[2][2]; q *= np.sign(q @ droit)
-        n = q if q @ droit > np.cos(np.radians(10)) else droit; d = -(n @ c)
+        n = q if q @ droit > np.cos(np.radians(10)) and i.sum() > 150 else droit; d = -(n @ c)      # trop peu de repères : la pente du téléphone est plus sûre
     print(f'table : {i.sum()} repères, à {np.degrees(np.arccos(min(n @ droit, 1))):.1f}° de la verticale du téléphone', flush=True)
     return n, d
 
@@ -335,15 +346,24 @@ def repartir(cams, G, combien):
     return {cams[i]['name'] for i in garde}
 
 
+def taille_habituelle(largeur, bord, haut):
+    """La largeur (cm) d'un plat d'après sa forme, car un film ordinaire ne dit pas l'échelle : une assiette fait 27 cm, un bol 17, une tasse 9, ou 15 avec sa
+    soucoupe. largeur, hauteur du bord et du plat entier : dans la même unité."""
+    return 15.0 if bord < 0.25 * largeur and haut > 0.75 * largeur else float(np.interp(bord / largeur, (0.25, 0.45, 0.9), (27, 17, 9)))
+
+
 def detacher(m, cams, G):
     """Le plat seul, séparé de la table et de tout ce qui l'entoure, et son bord (voir bord.py). G prend la hauteur et la pente exactes de la table,
-    et dans G['ref'] la vraie taille du plat : son bord mesure taille_cm. None si rien ne dépasse de la table."""
-    F = np.asarray(m.faces); G['ref'] = taille_cm / 100 / G['S'], np.zeros(3); V = vers_glb(m.vertices, G); bien = bord.bien_vues(V, F); a, b, c = bord.aplanir(V, F, bien)
+    et dans G['ref'] la vraie taille du plat : son bord mesure taille_cm, ou la taille habituelle. None si rien ne dépasse de la table."""
+    F = np.asarray(m.faces); haut = np.where(G['plein'])[2].max() * G['vs']; taille = (taille_cm or taille_habituelle(G['S'], 0, haut)) / 100
+    c = bord.lisser(max(measure.find_contours(np.pad(G['plein'].any(2), 1).astype(float), 0.5), key=len)[:-1], 2) - 1; ombre = G['base'] + (c * G['vs'] - G['half']) @ np.array([G['e1'], G['e2']])
+    G['ref'] = taille / G['S'], np.zeros(3); V = vers_glb(m.vertices, G); bien = bord.bien_vues(V, F); a, b, c = bord.aplanir(V, F, bien)
     n = G['haut'] - a * G['e1'] + b * G['e2']; G['base'] = G['base'] + c / G['ref'][0] * G['haut']; G['haut'] = n / np.linalg.norm(n)
     e = np.cross(G['e2'], G['haut']); G['e1'] = e / np.linalg.norm(e); G['e2'] = np.cross(G['haut'], G['e1']); V = vers_glb(m.vertices, G)
-    vues = photos(cams, G); r = bord.chercher(V, F, vues, bien, taille_cm / 100)
+    vues = photos(cams, G); r = bord.chercher(V, F, vues, bien, taille, vers_glb(ombre, G)[:, [0, 2]])
     if r is None: return None, None
-    C, y, note = r; k = taille_cm / 100 / bord.longueur(C); o = (C.min(0) + C.max(0)) / 2 * k; C, y = C * k - o, y * k; G['ref'] = k * G['ref'][0], np.array([o[0], 0, o[1]]); V = vers_glb(m.vertices, G)
+    C, y, note = r; l = bord.longueur(C); taille = (taille_cm or taille_habituelle(l, np.median(y), haut * G['ref'][0])) / 100; k = taille / l; o = (C.min(0) + C.max(0)) / 2 * k; C, y = C * k - o, y * k; G['ref'] = k * G['ref'][0], np.array([o[0], 0, o[1]]); V = vers_glb(m.vertices, G)
+    print(f'largeur : {taille * 100:.0f} cm', '' if taille_cm else '(taille habituelle)', flush=True)
     vues = [dict(v, **x) for v, x in zip(vues, photos(cams, G))]      # chercher y a noté où l'on voit la table
     print(f'bord du plat : à {np.median(y) * 100:.1f} cm de la table, netteté {note:.2f}', flush=True)
     marges = bord.marges(note); garde, faire = bord.garder(V, F, bien, C, y, vues, *marges)
@@ -454,15 +474,15 @@ def finir(script, *a):
 
 shutil.rmtree(W, ignore_errors=True); os.makedirs(W + '/images')
 L = choisir_photos(); etape(f'{len(L)} photos choisies')
-rec = positions(L, N['points'], 0, N['paires'])
-if rec is None or rec.num_reg_images() < 0.7 * len(L):   # photos difficiles : on cherche plus finement
-    r2 = positions(L, 8000, -1, 40)
+rec = positions(L, N['points'], N['paires'])
+if rec is None or rec.num_reg_images() < 0.55 * len(L):   # photos difficiles : on cherche plus finement
+    r2 = positions(L, 8000, 40, True)
     if r2 is not None and (rec is None or r2.num_reg_images() > rec.num_reg_images()): rec = r2
 if rec is None: sys.exit('photos impossibles à relier entre elles')
 os.makedirs(W + '/modele'); rec.write(W + '/modele'); cams = cameras(rec)
-X0, S = cadrer(cams, N['masques']); etape('détourage'); toutes = cams
+pts = np.array([p.xyz for p in rec.points3D.values()]); X0, S = cadrer(cams, pts, N['masques']); etape('détourage'); toutes = cams
 cams = [c for c in cams if c.get('part', 1) >= 0.3]      # les photos où le plat est presque hors du cadre n'apprennent rien sur lui
-G = sculpter(cams, np.array([p.xyz for p in rec.points3D.values()]), X0, S); etape('silhouette')
+G = sculpter(cams, pts, X0, S); etape('silhouette')
 preparer(cams, G); etape('préparation du relief')
 for essai in 1, 2:      # le relief n'est jamais deux fois le même : une seconde tentative suffit souvent
     try:
