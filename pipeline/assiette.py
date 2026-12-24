@@ -199,7 +199,7 @@ def autour_du_bord(vues, C, R, bord, pres, V, F, teintes):
     La sauce touche souvent le bord par endroits : on sépare ses couleurs en deux groupes, et on garde celui qui ressemble au dehors. Une paroi blanche
     paraît grise sur les photos, parce qu'elle est à l'ombre : on ne la grise pas une deuxième fois, la 3D a déjà ses ombres."""
     K = len(C); n = normales(np.gradient(R, axis=0), np.roll(R, -1, 1) - np.roll(R, 1, 1)); n *= np.sign((n * (R - R.mean((0, 1)))).sum()); bas = R[..., 1] < 0.7 * (R[4, :, 1] if len(R) > 6 else 0); R, n = R[bas], n[bas]      # plus bas que le liseré de couleur que beaucoup d'assiettes ont au bord
-    k = slice(None, None, max(len(F) // 6000, 1)); T = V[F[k]]; clair = teintes[k]; dessus = normales(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0]); T = T.mean(1)
+    k = slice(None, None, max(len(F) // 6000, 1)); T = V[F[k]]; clair = teintes[k]; dessus = normales(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0]); T = T.mean(1); de_biais = []
     q = C + 0.02 * vers_dehors(C); table = np.c_[q[:, 0], np.zeros(K), q[:, 1]]; autres, tables = [], []
     for v in vues:
         if v.get('mask') is None: continue
@@ -212,8 +212,11 @@ def autour_du_bord(vues, C, R, bord, pres, V, F, teintes):
         c, vus = lire(T, dessus, 0.5, plein)
         if len(c) < 200: continue
         gain = np.median((clair[vus] + 8) / (c + 8), axis=0); c, vus = lire(table, np.array([[0, 1, 0]]), 0.1, vide)      # toutes les photos à la lumière du scan
-        x = np.full((K, 3), np.nan); x[vus] = c * gain; tables.append(x); c, vus = lire(R, n, 0.12, plein)      # une paroi évasée ne se voit jamais de face
-        if v['C'][1] < 0.8 * np.linalg.norm(v['C']) and len(c) > 30: autres.append(c * gain)
+        x = np.full((K, 3), np.nan); x[vus] = c * gain; tables.append(x)
+        for face, L in ((0.35, autres), (0.12, de_biais)):
+            c, vus = lire(R, n, face, plein)
+            if v['C'][1] < 0.8 * np.linalg.norm(v['C']) and len(c) > 30: L.append(c * gain)
+    evasee = len(autres) < 2; autres = de_biais if evasee else autres      # une paroi très évasée ne se voit jamais de face
     table = 0.5 * bord
     if tables:
         x = np.stack(tables); k = ~np.isnan(x[..., 0]).all(0)
@@ -222,6 +225,7 @@ def autour_du_bord(vues, C, R, bord, pres, V, F, teintes):
     if len(autres) < 2: return np.median(pres[groupe == nb.argmax()], axis=0), table
     teinte = lambda c: c / np.maximum(c.mean(-1, keepdims=True), 1); vu = np.median(np.concatenate(autres), axis=0) / 0.6
     dehors = np.median(pres[groupe == (np.abs(teinte(deux) - teinte(vu)).max(1) + (nb < 0.15 * nb.sum())).argmin()], axis=0)
+    if evasee: vu *= dehors.mean() / vu.mean()      # vue d'aussi loin de face, elle est dans l'ombre : seule sa teinte est sûre
     r = vu / np.maximum(dehors, 20); clarte = r.mean(); autre = np.clip(max((0.65 - clarte) / 0.2, (np.abs(r / clarte - 1).max() - 0.15) / 0.1), 0, 1)
     print('dehors du plat :', vu.round(), 'sur les photos,', dehors.round(), 'au bord, donc', 'une autre couleur' if autre > 0.5 else 'la même', flush=True)
     return dehors * (1 + autre * (np.minimum(r, 1.3) - 1)), table
