@@ -223,6 +223,7 @@ def chercher(V, F, vues, bien, S, ombre):
     for etape, (reduit, flou, D, Y, plat) in enumerate(ETAPES):
         with ThreadPoolExecutor() as fils: G = list(fils.map(lambda v: pentes(v, reduit, flou), vues))
         notes = lambda C, y, D, Y: noter(C, y, vues, G, D, Y, plat, Z, o, rayons); L = sorted(((*x[:2], x[2] - petit(x[0])) for x in (ajuster(C, y, D, Y, notes(C, y, D, Y)) for C, y, _ in L)), key=lambda x: -x[2])
+        if etape < 2: simples = differents(simples + [(q, np.median(L[0][1]), 0) for q in simplifier(L[0][0])[:1]], lambda x: tracer(x[0]))      # la forme simple de la meilleure courbe concourt aussi
         for E in ([(D, Y)], [LARGE, (D, Y)], [])[etape]:      # sur les photos les plus fines, une forme simple n'accroche plus partout à la fois
             simples = sorted(((*x[:2], x[2] - petit(tracer(x[0]))) for x in (ajuster_forme(q, h, *E, notes(tracer(q), np.full(POINTS, h), *E), hasard) for q, h, _ in simples)), key=lambda x: -x[2])
             simples = [x for x in differents(simples, lambda x: tracer(x[0]))[:2] if x[2] > simples[0][2] - 0.2]
