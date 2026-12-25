@@ -87,19 +87,5 @@
    0.1345,
    0.1013
   ]
- },
- {
-  "id": "d-essaiauto",
-  "nom": "Essai",
-  "description": "",
-  "prix": "",
-  "statut": "pret",
-  "modele": "plats/d-essaiauto.glb",
-  "usdz": "plats/d-essaiauto.usdz",
-  "vue": [
-   0.1355,
-   0.0957
-  ],
-  "photos": "d9d7900d12c395ac78db134dd8c1b0990d69813b:scans/d-essaiauto"
  }
 ]
