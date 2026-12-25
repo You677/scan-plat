@@ -135,16 +135,14 @@
   "nom": "Essai",
   "description": "",
   "prix": "",
-  "images": "scans/e-pizza",
-  "statut": "calcul",
-  "noms": [
-   "Sauce tomate",
-   "Mozzarella",
-   "Pepperoni",
-   "Basilic"
+  "statut": "pret",
+  "modele": "plats/e-pizza.glb",
+  "usdz": "plats/e-pizza.usdz",
+  "vue": [
+   0.1383,
+   0.0268
   ],
-  "touches": [],
-  "essai": 1
+  "photos": "8235dd906c3274e1ce3888f7c8d6d4ae8a2275cb:scans/e-pizza"
  },
  {
   "id": "e-blanc",
