@@ -89,21 +89,6 @@
   ]
  },
  {
-  "id": "e-tasse",
-  "nom": "Essai",
-  "description": "",
-  "prix": "",
-  "statut": "pret",
-  "noms": [],
-  "modele": "plats/e-tasse.glb",
-  "usdz": "plats/e-tasse.usdz",
-  "vue": [
-   0.0751,
-   0.1304
-  ],
-  "photos": "bcac2a0f936010c5d9ca1a98ee304812f44a2418:scans/e-tasse"
- },
- {
   "id": "e-pizza",
   "nom": "Essai",
   "description": "",
@@ -142,6 +127,22 @@
   "images": "scans/e-bol",
   "statut": "calcul",
   "noms": [],
+  "touches": [],
+  "essai": 1
+ },
+ {
+  "id": "e-tasse",
+  "nom": "Essai",
+  "description": "",
+  "prix": "",
+  "images": "scans/e-tasse",
+  "statut": "calcul",
+  "noms": [
+   "Chocolat chaud",
+   "Chantilly",
+   "Cacao",
+   "Biscuit"
+  ],
   "touches": [],
   "essai": 1
  }
