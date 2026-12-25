@@ -1,0 +1,27 @@
+name: Clé des films
+# Crée une seule fois la clé qui ouvre les photos envoyées par le téléphone (voir pipeline/ouvrir.js). Elle est rangée dans un brouillon de
+# release, invisible du public : seules les personnes qui peuvent écrire dans le dépôt, et ses calculs, y ont accès.
+# Le journal n'affiche que la partie publique, à recopier dans lib/coffre.js. Une clé existante n'est jamais remplacée : les films déjà envoyés ne s'ouvriraient plus.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/cle-films.yml']
+permissions:
+  contents: write
+jobs:
+  cle:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: pipeline
+      - run: |
+          if gh release view cle-films --json isDraft --jq .isDraft 2>/dev/null; then echo "La clé existe déjà."; exit 0; fi
+          node pipeline/ouvrir.js --nouvelle /tmp/cle-films.json
+          gh release create cle-films /tmp/cle-films.json --draft --title "Clé des films (ne pas publier)" --notes "Ouvre les photos envoyées par le téléphone. À garder en brouillon : la publier rendrait ces photos lisibles par tout le monde."
+          test "$(gh release view cle-films --json isDraft --jq .isDraft)" = true
