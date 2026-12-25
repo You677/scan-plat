@@ -107,11 +107,14 @@
   "nom": "Essai",
   "description": "",
   "prix": "",
-  "images": "scans/e-bol",
-  "statut": "calcul",
-  "noms": [],
-  "touches": [],
-  "essai": 1
+  "statut": "pret",
+  "modele": "plats/e-bol.glb",
+  "usdz": "plats/e-bol.usdz",
+  "vue": [
+   0.087,
+   0.1189
+  ],
+  "photos": "314c2484b4bc0e20508277e736516a6c7c37f349:scans/e-bol"
  },
  {
   "id": "e-tasse",
