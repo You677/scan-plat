@@ -1,0 +1,72 @@
+[
+ {
+  "modele": "qwen35-2",
+  "image": "pates-a",
+  "quoi": "libre",
+  "s": 48.0,
+  "rep": "[\n  {\n    \"nom\": \"Viande\",\n    \"point_2d\": [\n      350, 280\n    ],\n    \"bbox_2d\": [\n      90, 190, 450, 450\n    ],\n    \"sur\": 95\n  },\n  {\n    \"nom\": \"Poivron\",\n    \"point_2d\": [\n      390, 420\n    ],\n    \"bbox_2d\": [\n      290, 310, 490, 550\n    ],\n    \"sur\": 90\n  },\n  {\n    \"nom\": \"Poivron\",\n    \"point_2d\": [\n      550, 450\n    ],\n    \"bbox_2d\": [\n      450, 350, 650, 730\n    ],\n    \"sur\": 95\n  },\n  {\n    \"nom\": \"Poivron\",\n    \"point_2d\": [\n      650, 550\n    ],\n    \"bbox_2d\": [\n      550, 450, 750, 830\n    ],\n    \"sur\": 90\n  },\n  {\n    \"nom\": \"Poivron\",\n    \"point_2d\": [\n      750, 650\n    ],\n    \"bbox_2d\": [\n      650, 550, 850, 930\n    ],\n    \"sur\": 95\n  },\n  {\n    \"nom\": \"Poivron\",\n    \"point_2d\": [\n      850, 750\n    ],\n    \"bbox_2d\": [\n      750, 650, 950, 950\n    ],\n    \"sur\": 90\n  }\n]"
+ },
+ {
+  "modele": "qwen35-2",
+  "image": "pates-a",
+  "quoi": "carte",
+  "s": 31.4,
+  "rep": "[\n  {\"nom\": \"pâtes\", \"point_2d\": [500, 500], \"bbox_2d\": [0, 0, 1000, 1000], \"sur\": 100},\n  {\"nom\": \"viande\", \"point_2d\": [300, 300], \"bbox_2d\": [0, 0, 1000, 1000], \"sur\": 100},\n  {\"nom\": \"piment vert\", \"point_2d\": [450, 200], \"bbox_2d\": [0, 0, 1000, 1000], \"sur\": 100},\n  {\"nom\": \"carotte\", \"point_2d\": [350, 400], \"bbox_2d\": [0, 0, 1000, 1000], \"sur\": 100}\n]"
+ },
+ {
+  "modele": "qwen35-2",
+  "image": "couscous-a",
+  "quoi": "libre",
+  "s": 24.1,
+  "rep": "[\n{\n  \"nom\": \"poulet\",\n  \"point_2d\": [\n    520, 450\n  ],\n  \"bbox_2d\": [\n    470, 260, 680, 650\n  ],\n  \"sur\": 95\n}\n]"
+ },
+ {
+  "modele": "qwen35-2",
+  "image": "couscous-a",
+  "quoi": "carte",
+  "s": 50.3,
+  "rep": "[\n  {\"nom\": \"poulet\", \"point_2d\": [520, 450], \"bbox_2d\": [470, 260, 683, 656], \"sur\": 95},\n  {\"nom\": \"poulet\", \"point_2d\": [350, 300], \"bbox_2d\": [188, 210, 492, 420], \"sur\": 90},\n  {\"nom\": \"pomme de terre\", \"point_2d\": [340, 720], \"bbox_2d\": [290, 690, 430, 780], \"sur\": 90},\n  {\"nom\": \"pomme de terre\", \"point_2d\": [130, 640], \"bbox_2d\": [100, 600, 240, 700], \"sur\": 90},\n  {\"nom\": \"semoule\", \"point_2d\": [300, 150], \"bbox_2d\": [240, 100, 480, 200], \"sur\": 90},\n  {\"nom\": \"semoule\", \"point_2d\": [400, 400], \"bbox_2d\": [340, 350, 580, 450], \"sur\": 90},\n  {\"nom\": \"sauce tomate\", \"point_2d\": [300, 800], \"bbox_2d\": [240, 750, 480, 850], \"sur\": 90},\n  {\"nom\": \"sauce tomate\", \"point_2d\": [100, 850], \"bbox_2d\": [40, 800, 240, 900], \"sur\": 90}\n]"
+ },
+ {
+  "modele": "qwen35-2",
+  "image": "bol-3d",
+  "quoi": "libre",
+  "s": 52.0,
+  "rep": "[\n  {\n    \"nom\": \"Viande\",\n    \"point_2d\": [\n      290, 570\n    ],\n    \"bbox_2d\": [\n      165, 432, 497, 770\n    ],\n    \"sur\": 95\n  },\n  {\n    \"nom\": \"Viande\",\n    \"point_2d\": [\n      380, 650\n    ],\n    \"bbox_2d\": [\n      255, 532, 497, 770\n    ],\n    \"sur\": 95\n  },\n  {\n    \"nom\": \"Viande\",\n    \"point_2d\": [\n      550, 650\n    ],\n    \"bbox_2d\": [\n      465, 592, 620, 770\n    ],\n    \"sur\": 95\n  },\n  {\n    \"nom\": \"Viande\",\n    \"point_2d\": [\n      680, 600\n    ],\n    \"bbox_2d\": [\n      597, 500, 797, 700\n    ],\n    \"sur\": 95\n  },\n  {\n    \"nom\": \"Viande\",\n    \"point_2d\": [\n      500, 350\n    ],\n    \"bbox_2d\": [\n      200, 200, 780, 550\n    ],\n    \"sur\": 95\n  },\n  {\n    \"nom\": \"Viande\",\n    \"point_2d\": [\n      500, 200\n    ],\n    \"bbox_2d\": [\n      200, 150, 780, 400\n    ],\n    \"sur\": 95\n  }\n]"
+ },
+ {
+  "modele": "qwen35-2",
+  "image": "bol-3d",
+  "quoi": "carte",
+  "s": 52.7,
+  "rep": "[\n  {\"nom\": \"nourriture\", \"point_2d\": [497, 497], \"bbox_2d\": [97, 107, 899, 847], \"sur\": 100},\n  {\"nom\": \"nourriture\", \"point_2d\": [308, 597], \"bbox_2d\": [164, 432, 497, 770], \"sur\": 100},\n  {\"nom\": \"nourriture\", \"point_2d\": [583, 597], \"bbox_2d\": [464, 497, 797, 770], \"sur\": 100},\n  {\"nom\": \"nourriture\", \"point_2d\": [583, 297], \"bbox_2d\": [197, 197, 783, 532], \"sur\": 100},\n  {\"nom\": \"nourriture\", \"point_2d\": [583, 107], \"bbox_2d\": [464, 77, 708, 250], \"sur\": 100},\n  {\"nom\": \"nourriture\", \"point_2d\": [583, 597], \"bbox_2d\": [464, 497, 797, 770], \"sur\": 100},\n  {\"nom\": \"nourriture\", \"point_2d\": [308, 597], \"bbox_2d\": [164, 432, 497, 770], \"sur\": 100},\n  {\"nom\": \"nourriture\", \"point_2d\": [583, 297], \"bbox_2d\": [197, 197, 783, 532], \"sur\": 100}\n]"
+ },
+ {
+  "modele": "qwen35-2",
+  "image": "pizza-3d",
+  "quoi": "libre",
+  "s": 52.0,
+  "rep": "[\n{\"nom\": \"Pain\", \"point_2d\": [500, 500], \"bbox_2d\": [100, 140, 890, 850], \"sur\": 100},\n{\"nom\": \"Tomate\", \"point_2d\": [450, 450], \"bbox_2d\": [170, 350, 830, 770], \"sur\": 100},\n{\"nom\": \"Molène\", \"point_2d\": [550, 350], \"bbox_2d\": [180, 250, 820, 670], \"sur\": 100},\n{\"nom\": \"Pépin\", \"point_2d\": [400, 250], \"bbox_2d\": [380, 300, 440, 370], \"sur\": 100},\n{\"nom\": \"Pépin\", \"point_2d\": [500, 300], \"bbox_2d\": [480, 220, 550, 310], \"sur\": 100},\n{\"nom\": \"Pépin\", \"point_2d\": [550, 220], \"bbox_2d\": [530, 240, 580, 300], \"sur\": 100},\n{\"nom\": \"Pépin\", \"point_2d\": [400, 370], \"bbox_2d\": [380, 420, 440, 490], \"sur\": 100},\n{\"nom\": \"Pépin\", \"point_2d\": [550, 490], \"bbox_2d\": [530, 410, 590, 480], \"sur\": 100}\n]"
+ },
+ {
+  "modele": "qwen35-2",
+  "image": "pizza-3d",
+  "quoi": "carte",
+  "s": 51.6,
+  "rep": "[\n  {\"nom\": \"tomate\", \"point_2d\": [450, 440], \"bbox_2d\": [388, 227, 527, 312], \"sur\": 90},\n  {\"nom\": \"mozzarella\", \"point_2d\": [500, 312], \"bbox_2d\": [438, 312, 577, 400], \"sur\": 90},\n  {\"nom\": \"basilic\", \"point_2d\": [450, 512], \"bbox_2d\": [438, 512, 577, 600], \"sur\": 90},\n  {\"nom\": \"tomate\", \"point_2d\": [500, 440], \"bbox_2d\": [438, 440, 577, 527], \"sur\": 90},\n  {\"nom\": \"mozzarella\", \"point_2d\": [500, 512], \"bbox_2d\": [438, 512, 577, 600], \"sur\": 90},\n  {\"nom\": \"basilic\", \"point_2d\": [450, 612], \"bbox_2d\": [438, 612, 577, 700], \"sur\": 90},\n  {\"nom\": \"tomate\", \"point_2d\": [500, 612], \"bbox_2d\": [438, 612, 577, 700], \"sur\": 90},\n  {\"nom\": \"tomate\", \"point_2d\": [500, 712], \"bbox_2d\": [438, 712, 577, 800], \"sur\": 90}\n]"
+ },
+ {
+  "modele": "qwen35-2",
+  "image": "burger-b",
+  "quoi": "libre",
+  "s": 45.9,
+  "rep": "[\n{\n  \"nom\": \"burger\",\n  \"point_2d\": [\n    477, 333\n  ],\n  \"bbox_2d\": [\n    200, 200, 670, 640\n  ],\n  \"sur\": 95\n},\n{\n  \"nom\": \"frites\",\n  \"point_2d\": [\n    650, 750\n  ],\n  \"bbox_2d\": [\n    350, 550, 900, 900\n  ],\n  \"sur\": 90\n},\n{\n  \"nom\": \"saucisse\",\n  \"point_2d\": [\n    477, 500\n  ],\n  \"bbox_2d\": [\n    380, 480, 660, 620\n  ],\n  \"sur\": 95\n},\n{\n  \"nom\": \"tomate\",\n  \"point_2d\": [\n    477, 550\n  ],\n  \"bbox_2d\": [\n    380, 500, 660, 640\n  ],\n  \"sur\": 90\n},\n{\n  \"nom\": \"salade\",\n  \"point_2d\": [\n    477, 600\n  ],\n  \"bbox_2d\": [\n    350, 550, 670, 640\n  ],\n  \"sur\": 95\n},\n{\n  \"nom\": \"biscuit\",\n  \"point_2d\": [\n    477, 250\n  ],\n  \"bbox_2d\": [\n    350, 200, 670, 350\n  ],\n  \"sur\": 95\n}\n]"
+ },
+ {
+  "modele": "qwen35-2",
+  "image": "burger-b",
+  "quoi": "carte",
+  "s": 34.4,
+  "rep": "[\n  {\"nom\": \"burger\", \"point_2d\": [458, 333], \"bbox_2d\": [197, 203, 708, 642], \"sur\": 100},\n  {\"nom\": \"steak\", \"point_2d\": [458, 483], \"bbox_2d\": [208, 519, 697, 642], \"sur\": 100},\n  {\"nom\": \"cheddar\", \"point_2d\": [377, 519], \"bbox_2d\": [197, 483, 697, 642], \"sur\": 100},\n  {\"nom\": \"salade\", \"point_2d\": [377, 519], \"bbox_2d\": [197, 483, 697, 642], \"sur\": 100},\n  {\"nom\": \"frites\", \"point_2d\": [683, 683], \"bbox_2d\": [327, 519, 927, 908], \"sur\": 100}\n]"
+ }
+]
