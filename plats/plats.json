@@ -131,5 +131,16 @@
   "noms": [],
   "touches": [],
   "essai": 0
+ },
+ {
+  "id": "e-pizza",
+  "nom": "Essai",
+  "description": "",
+  "prix": "",
+  "images": "scans/e-pizza",
+  "statut": "calcul",
+  "noms": [],
+  "touches": [],
+  "essai": 0
  }
 ]
