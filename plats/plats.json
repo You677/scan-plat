@@ -89,20 +89,6 @@
   ]
  },
  {
-  "id": "e-bol",
-  "nom": "Essai",
-  "description": "",
-  "prix": "",
-  "statut": "pret",
-  "modele": "plats/e-bol.glb",
-  "usdz": "plats/e-bol.usdz",
-  "vue": [
-   0.087,
-   0.1189
-  ],
-  "photos": "314c2484b4bc0e20508277e736516a6c7c37f349:scans/e-bol"
- },
- {
   "id": "e-tasse",
   "nom": "Essai",
   "description": "",
@@ -156,6 +142,23 @@
    "Cheddar",
    "Salade",
    "Frites"
+  ],
+  "touches": [],
+  "essai": 2
+ },
+ {
+  "id": "e-bol",
+  "nom": "Essai",
+  "description": "",
+  "prix": "",
+  "images": "scans/e-bol",
+  "statut": "calcul",
+  "noms": [
+   "Nouilles",
+   "Porc",
+   "Œuf",
+   "Algue nori",
+   "Cébette"
   ],
   "touches": [],
   "essai": 2
