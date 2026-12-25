@@ -22,8 +22,9 @@ jobs:
       - env: {GH_TOKEN: '${{ github.token }}'}
         run: |
           mkdir -p /tmp/ia/llama; cd /tmp/ia; T=$(date +%s)
-          V=$(gh release view --repo ggml-org/llama.cpp --json tagName --jq .tagName); echo "llama.cpp $V"; gh release view $V --repo ggml-org/llama.cpp --json assets --jq '.assets[].name' | grep ubuntu
-          gh release download $V --repo ggml-org/llama.cpp --pattern "*bin-ubuntu-x64.*"; ls -la; tar xf *ubuntu-x64.tar.gz -C llama --strip-components=1 || (unzip -q *ubuntu-x64.zip -d z && cp -r z/build/bin/* llama/); ls llama | head -50
+          gh api "repos/ggml-org/llama.cpp/releases?per_page=15" --jq '.[]|.tag_name+" "+([.assets[].name|select(test("ubuntu"))]|join(","))' | tee /tmp/versions.txt | cut -c1-300
+          U=$(gh api "repos/ggml-org/llama.cpp/releases?per_page=30" --jq '[.[].assets[]|select(.name|test("bin-ubuntu-x64\\.(tar.gz|zip)$"))|.browser_download_url][0]'); echo "$U"; curl -sSfLO "$U"
+          case "$U" in *.zip) unzip -q *.zip -d z;; *) mkdir z; tar xf *.tar.gz -C z;; esac; cp -a $(dirname $(find z -name llama-server | head -1))/. llama/; ls llama | head -40; ./llama/llama-server --version
           curl -sSfL -o ${{ matrix.n }}.gguf "https://huggingface.co/${{ matrix.g }}" & curl -sSfL -o ${{ matrix.n }}-mm.gguf "https://huggingface.co/${{ matrix.mm }}"; wait; ls -la; echo "tout téléchargé en $(( $(date +%s) - T )) s"
       - run: python3 essais/ia/essai.py ${{ matrix.n }}
       - if: always()
