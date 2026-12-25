@@ -1,7 +1,7 @@
 """Les ingrédients d'un plat, posés sur ses photos : ceux montrés du doigt (champ « touches » de plats.json), sinon ceux que la petite IA
 a reconnus pendant le calcul, sur une autre machine (reconnaitre.py, tâche « noms » de plat-3d.yml).
 On lit la version la plus récente du site : la personne a pu montrer ses ingrédients pendant le calcul (champ « attend » tant qu'elle n'a pas fini).
-Usage : python touches.py IDENTIFIANT -> liste JSON [{nom, img, x, y}], avec en plus vue et carte quand c'est l'IA"""
+Usage : python touches.py IDENTIFIANT -> liste JSON [{nom, img, x, y}], avec en plus vue (le numéro de la photo) quand c'est l'IA"""
 import io, json, os, subprocess, sys, time, zipfile
 
 ident, branche = sys.argv[1], os.environ.get('GITHUB_REF_NAME')

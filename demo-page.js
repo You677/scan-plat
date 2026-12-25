@@ -124,7 +124,7 @@ async function traiter(video, duree, couvert = 1, chemin = null) {
     direFilm(e.code === 'court' ? 'La vidéo est trop courte. Il faut au moins un tour complet du plat.' : 'Cette vidéo ne s’ouvre pas sur cet appareil. Essaie depuis le téléphone qui l’a filmée.', 'ko');
   } finally { occupee = false; veiller(); montre('pellicule', false); montre('filFilm', false); dessiner(); }
 }
-const ficheDe = (P) => ({ id: P.id, nom: 'Plat de démo', description: '', prix: '', taille: +$('taille').value || undefined, images: 'scans/' + P.id, statut: 'calcul', noms: nomsDeLaCarte(), demo: D.id, cree: P.cree });
+const ficheDe = (P) => ({ id: P.id, nom: 'Plat de démo', description: '', prix: '', taille: +$('taille').value || undefined, images: 'scans/' + P.id, statut: 'calcul', ...indices(), demo: D.id, cree: P.cree });
 const fichiersDe = (id) => (c) => c === `plats/${id}.glb` || c === `plats/${id}.usdz` || c === `plats/etiquettes/${id}.json` || c.startsWith(`plats/vignettes/${id}.`) || c.startsWith(`scans/${id}/`) || c === `demos/${D.id}/${id}.bin`;
 // Le calcul démarre dès que les photos sont là. Il place les flèches tout seul, sur ce que dit la carte (champ « noms »), sinon sur ce qu’il reconnaît.
 function envoyerPhotos(P) {
@@ -152,6 +152,8 @@ function ingredientsDe(texte) {
 }
 const noms = () => [...new Set($('noms').value.split(/\s*[,;\n]\s*/).map((s) => s.trim()).filter(Boolean).map(majuscule))].slice(0, 8);
 const nomsDeLaCarte = () => ingredientsDe((choisi() || {}).description);
+// de quoi reconnaître les ingrédients : ceux que la carte cite, sinon le nom du plat
+const indices = () => { const noms = nomsDeLaCarte(); return { noms, titre: noms.length ? undefined : (choisi() || {}).nom }; };
 const proposerNoms = () => { $('noms').value = nomsDeLaCarte().join(', '); suivant(); };
 const suivantNom = () => noms().find((n) => !D.faits.some((f) => f.nom === n) && !D.passes.includes(n));
 const annotes = () => D.faits.map(({ nom, vue, chemin }) => { const [x, y] = chemin[chemin.length >> 1]; return { nom, vue, x: +x.toFixed(4), y: +y.toFixed(4) }; });
@@ -240,7 +242,7 @@ $('creer').onclick = async () => {
     await MesDemos.retrouver(); MesDemos.noter({ id: D.id, cle: D.cle, nom: nomResto(), cree: D.cree, plat: P ? P.id : '', nomPlat: P ? (choisi() || {}).nom || 'Plat du jour' : '', envoye: P ? P.cree : '', pret: !!(P && P.etat === 'pret') }); fichiers.push(await MesDemos.fichier());
     if (relancer) fichiers.push(...P.sha.map((s, k) => [`scans/${P.id}/photos-${k + 1}.tar`, s]));
     await Depot.envoyer({ fichiers, message: 'Démo', avance: (k) => { fil.style.width = 4 + k * 92 + '%'; }, retirer: vieux.length || relancer ? (c) => vieux.some((v) => fichiersDe(v)(c)) || (relancer && c === `plats/etiquettes/${P.id}.json`) : null,
-      modifier: neuf || autres || vieux.length ? { 'plats/plats.json': (l = []) => l.filter((x) => !vieux.includes(x.id)).map((x) => { if (!(neuf || autres) || x.id !== P.id) return x; const y = { ...x, noms: nomsDeLaCarte(), touches: doigts }; return relancer ? { ...y, statut: 'calcul', essai: (x.essai || 0) + 1, images: 'scans/' + P.id } : y; }) } : {} });
+      modifier: neuf || autres || vieux.length ? { 'plats/plats.json': (l = []) => l.filter((x) => !vieux.includes(x.id)).map((x) => { if (!(neuf || autres) || x.id !== P.id) return x; const y = { ...x, ...indices(), touches: doigts }; return relancer ? { ...y, statut: 'calcul', essai: (x.essai || 0) + 1, images: 'scans/' + P.id } : y; }) } : {} });
     if (neuf) P.range = true; if (P) P.doigts = code; if (relancer) P.etat = 'calcul'; D.vieux = []; D.enLigne = true; D.change = false; history.replaceState(null, '', Demo.adresse(D, 'demo.html')); dire('La démo est en ligne.', 'ok'); if (P && P.etat !== 'pret') suivre();
   } catch (e) {
     console.error(e); if (Depot.refuse(e)) { dire('Remets une clé, puis recommence : rien n’est perdu.', 'ko'); cleRefusee(e); } else dire('L’envoi a échoué. Vérifie la connexion et réessaie : rien n’est perdu tant que cette page reste ouverte.', 'ko');
