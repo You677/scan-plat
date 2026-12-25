@@ -89,26 +89,6 @@
   ]
  },
  {
-  "id": "e-prise",
-  "nom": "Essai",
-  "description": "",
-  "prix": "",
-  "statut": "pret",
-  "noms": [
-   "Steak haché",
-   "Cheddar",
-   "Salade",
-   "Frites"
-  ],
-  "modele": "plats/e-prise.glb",
-  "usdz": "plats/e-prise.usdz",
-  "vue": [
-   0.1355,
-   0.0958
-  ],
-  "photos": "30d74b6dac768a9f6e2cf28a81d4be692081f104:scans/e-prise"
- },
- {
   "id": "e-bol",
   "nom": "Essai",
   "description": "",
@@ -158,5 +138,21 @@
    0.0268
   ],
   "photos": "a3502311cb52453edf85a362d0907172dd10cb74:scans/e-pizza"
+ },
+ {
+  "id": "e-prise",
+  "nom": "Essai",
+  "description": "",
+  "prix": "",
+  "images": "scans/e-prise",
+  "statut": "calcul",
+  "noms": [
+   "Steak haché",
+   "Cheddar",
+   "Salade",
+   "Frites"
+  ],
+  "touches": [],
+  "essai": 1
  }
 ]
