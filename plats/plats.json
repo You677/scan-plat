@@ -146,5 +146,23 @@
   ],
   "touches": [],
   "essai": 1
+ },
+ {
+  "id": "e-blanc",
+  "nom": "Essai",
+  "description": "",
+  "prix": "",
+  "images": "scans/e-blanc",
+  "statut": "calcul",
+  "noms": [
+   "Saumon",
+   "Thon",
+   "Riz",
+   "Avocat",
+   "Wasabi",
+   "Gingembre"
+  ],
+  "touches": [],
+  "essai": 1
  }
 ]
