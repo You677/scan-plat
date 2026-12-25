@@ -19,6 +19,7 @@ import open3d as o3d, pycolmap, trimesh
 
 ICI = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, ICI)
 import bord, film
+from accorder import accorder
 from assiette import LEVRE, vers_dehors
 from rebake import refaire
 # photos : nombre gardé pour retrouver les positions ; relief : parmi elles, celles qui servent au relief et aux couleurs ; cote : grand côté
@@ -404,24 +405,6 @@ def couleur(c, x, y):
     """La couleur d'une photo autour d'un point (Lab)."""
     im = Image.open(W + '/images/' + c['name']).convert('RGB'); r = max(im.size) // 100; a, b = x * im.width, y * im.height
     return np.median(rgb2lab(np.asarray(im.crop((int(a) - r, int(b) - r, int(a) + r + 1, int(b) + r + 1))) / 255).reshape(-1, 3), axis=0)
-
-
-def accorder(points, D):
-    """La petite IA a cherché chaque ingrédient sur trois photos (reconnaitre.py). On garde ceux que deux photos au moins placent au même endroit,
-    ou sur la même matière quand il y en a partout (des pâtes, des frites), et jamais deux noms au même endroit. D : taille du plat."""
-    loin = lambda a, b: np.linalg.norm(np.subtract(a['pos'], b['pos'])) / D
-    pareil = lambda a, b: a['vue'] != b['vue'] and (loin(a, b) < 0.13 or np.linalg.norm((a['couleur'] - b['couleur']) * (0.5, 1, 1)) < 9)
-    noms = list(dict.fromkeys(p['nom'] for p in points)); choix = {}
-    for n in noms:
-        L = [p for p in points if p['nom'] == n]
-        for p in L: p['note'] = sum(pareil(p, q) for q in L)
-        choix[n] = sorted((p for p in L if p['note']), key=lambda p: (-p['note'], p['vue'])); print(n, 'confirmé' if choix[n] else 'pas confirmé', [p['note'] for p in L], flush=True)
-    gardes = []
-    for n in sorted(noms, key=lambda n: len(choix[n])):      # celui qui n'a qu'une place possible choisit d'abord
-        p = next((p for p in choix[n] if all(loin(p, q) > 0.06 for q in gardes)), None)
-        if p: gardes.append(p)
-        elif choix[n]: print(n, ': même endroit qu’un autre, laissé de côté', flush=True)
-    return sorted(gardes, key=lambda p: noms.index(p['nom']))
 
 
 def retrouver(touches, cams, G):

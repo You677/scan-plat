@@ -1,6 +1,6 @@
 """Trouve tout seul les ingrédients d'un plat sur trois photos du film, avec une petite IA libre (Qwen3-VL-4B) qui tourne sur cette machine.
 Les noms viennent de la carte quand elle les donne (champ « noms » du plat). Sinon l'IA les choisit dans VOCABULAIRE, une liste de noms
-simples : elle ne peut donc rien écrire d'autre. Le nom du plat (champ « titre ») l'aide alors à choisir. Les autres photos servent à vérifier la première (voir accorder() dans build.py).
+simples : elle ne peut donc rien écrire d'autre. Le nom du plat (champ « titre ») l'aide alors à choisir. Les autres photos servent à vérifier la première (voir accorder.py).
 Le calcul 3D tourne pendant ce temps sur une autre machine et lit la réponse à la fin (voir touches.py).
 Usage : reconnaitre.py [avant.json]   écrit dans /tmp/noms.json { id: [{nom, img, x, y, vue}] }, x et y de 0 à 1 sur la photo img
 Variables : IA (dossier de llama.cpp et du modèle, voir outils-ia.yml), U2NET."""
@@ -13,7 +13,7 @@ from run_pending import a_calculer, preparer_film, source
 
 IA = os.environ.get('IA', '/opt/plat3d-ia')
 PORT = 8099
-COTE = 640          # grand côté de l'image montrée à l'IA : au-delà, elle est bien plus lente sans mieux voir
+COTE = 768          # grand côté de l'image montrée à l'IA : au-delà, elle est bien plus lente sans mieux voir
 VOCABULAIRE = """Viande, Poulet, Poisson, Saucisse, Merguez, Boulettes, Steak, Jambon, Bacon, Pepperoni, Crevettes, Moules, Calamars, Saumon, Thon, Œuf, Tofu, Falafel,
 Pâtes, Nouilles, Riz, Semoule, Lentilles, Pois chiches, Haricots, Maïs, Frites, Pommes de terre, Purée, Pain, Brioche, Galette, Pâte à pizza, Pâte feuilletée,
 Tomate, Salade verte, Carotte, Courgette, Aubergine, Poivron, Piment vert, Piment rouge, Oignon, Concombre, Brocoli, Champignons, Épinards, Petits pois, Haricots verts, Chou, Navet, Potiron, Avocat, Olives, Cornichons, Radis, Betterave, Asperges, Algue nori, Gingembre, Wasabi,
