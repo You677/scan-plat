@@ -118,16 +118,14 @@
   "nom": "Essai",
   "description": "",
   "prix": "",
-  "images": "scans/e-tasse",
-  "statut": "calcul",
-  "noms": [
-   "Chocolat chaud",
-   "Chantilly",
-   "Cacao",
-   "Biscuit"
+  "statut": "pret",
+  "modele": "plats/e-tasse.glb",
+  "usdz": "plats/e-tasse.usdz",
+  "vue": [
+   0.0752,
+   0.1306
   ],
-  "touches": [],
-  "essai": 1
+  "photos": "8a9d38d4ddd0035d8426688b9b94182f3dee8634:scans/e-tasse"
  },
  {
   "id": "e-pizza",
