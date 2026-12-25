@@ -164,15 +164,13 @@
   "nom": "Essai",
   "description": "",
   "prix": "",
-  "images": "scans/e-scelle",
-  "statut": "calcul",
-  "noms": [
-   "Steak",
-   "Salade",
-   "Cheddar",
-   "Tomate"
+  "statut": "pret",
+  "modele": "plats/e-scelle.glb",
+  "usdz": "plats/e-scelle.usdz",
+  "vue": [
+   0.1354,
+   0.0956
   ],
-  "touches": [],
-  "essai": 1
+  "photos": "266917794e91bf784864f4b4293e10538fb20452:scans/e-scelle"
  }
 ]
