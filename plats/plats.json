@@ -89,20 +89,6 @@
   ]
  },
  {
-  "id": "e-tasse",
-  "nom": "Essai",
-  "description": "",
-  "prix": "",
-  "statut": "pret",
-  "modele": "plats/e-tasse.glb",
-  "usdz": "plats/e-tasse.usdz",
-  "vue": [
-   0.0752,
-   0.1306
-  ],
-  "photos": "8a9d38d4ddd0035d8426688b9b94182f3dee8634:scans/e-tasse"
- },
- {
   "id": "e-pizza",
   "nom": "Essai",
   "description": "",
@@ -159,6 +145,22 @@
    "Œuf",
    "Algue nori",
    "Cébette"
+  ],
+  "touches": [],
+  "essai": 2
+ },
+ {
+  "id": "e-tasse",
+  "nom": "Essai",
+  "description": "",
+  "prix": "",
+  "images": "scans/e-tasse",
+  "statut": "calcul",
+  "noms": [
+   "Chocolat chaud",
+   "Chantilly",
+   "Cacao",
+   "Biscuit"
   ],
   "touches": [],
   "essai": 2
