@@ -89,20 +89,6 @@
   ]
  },
  {
-  "id": "e-blanc",
-  "nom": "Essai",
-  "description": "",
-  "prix": "",
-  "statut": "pret",
-  "modele": "plats/e-blanc.glb",
-  "usdz": "plats/e-blanc.usdz",
-  "vue": [
-   0.1428,
-   0.0321
-  ],
-  "photos": "4ec3a2becb64a31c9c3a72e31b99120b8b8641cb:scans/e-blanc"
- },
- {
   "id": "e-prise",
   "nom": "Essai",
   "description": "",
@@ -163,6 +149,24 @@
    "Mozzarella",
    "Pepperoni",
    "Basilic"
+  ],
+  "touches": [],
+  "essai": 2
+ },
+ {
+  "id": "e-blanc",
+  "nom": "Essai",
+  "description": "",
+  "prix": "",
+  "images": "scans/e-blanc",
+  "statut": "calcul",
+  "noms": [
+   "Saumon",
+   "Thon",
+   "Riz",
+   "Avocat",
+   "Wasabi",
+   "Gingembre"
   ],
   "touches": [],
   "essai": 2
