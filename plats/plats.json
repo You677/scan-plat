@@ -170,5 +170,21 @@
   ],
   "touches": [],
   "essai": 2
+ },
+ {
+  "id": "e-scelle",
+  "nom": "Essai",
+  "description": "",
+  "prix": "",
+  "images": "scans/e-scelle",
+  "statut": "calcul",
+  "noms": [
+   "Steak",
+   "Salade",
+   "Cheddar",
+   "Tomate"
+  ],
+  "touches": [],
+  "essai": 1
  }
 ]

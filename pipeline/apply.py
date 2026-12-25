@@ -1,5 +1,5 @@
 """Reporte les résultats de run_pending.py dans plats.json (relu juste avant, pour ne rien écraser).
-Les paquets de photos envoyés par le téléphone (scans/<id>/*.tar) ne servent plus une fois le plat calculé : leur dossier est noté dans
+Les paquets de photos envoyés par le téléphone (scans/<id>/*.tar.scelle) ne servent plus une fois le plat calculé : leur dossier est noté dans
 /tmp/a_retirer.txt pour alléger le site. Ils restent dans l'historique du dépôt, à la version notée dans « photos »."""
 import datetime, json, os, subprocess
 

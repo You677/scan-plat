@@ -23,7 +23,8 @@ def lancer(nom, *a, **env):
     return r.returncode == 0
 
 
-REPRISES = '/tmp/reprises/'
+REPRISES, FILMS, CLE_FILMS = '/tmp/reprises/', '/tmp/films/', os.environ.get('CLE_FILMS', '/tmp/cle-films/cle-films.json')
+scelle = lambda d: os.path.isdir(d) and any(f.endswith('.scelle') for f in os.listdir(d))      # photos verrouillées par le téléphone (voir ouvrir.js)
 source = lambda p: p.get('images') or p.get('video') or (REPRISES + p['id'] if p.get('photos') else '')
 
 
@@ -45,18 +46,22 @@ def a_calculer():
 
 
 def preparer_film(p):
-    """Vrai si le film du plat est là, au besoin relu dans l'historique."""
+    """Le dossier (ou la vidéo) du film, au besoin relu dans l'historique et descellé. Rien si on ne peut pas le lire."""
     if source(p).startswith(REPRISES): reprendre(p)
-    return os.path.exists(source(p))
+    if not os.path.exists(source(p)): return ''
+    if not scelle(source(p)): return source(p)
+    ouvert = FILMS + p['id']      # hors du dépôt : les photos en clair n'y retournent jamais
+    return ouvert if lancer('ouverture des photos', 'node', 'pipeline/ouvrir.js', CLE_FILMS, source(p), ouvert) else ''
 
 
 def calculer(p):
     """Le modèle d'un plat, ses ingrédients et sa petite version : rend les fichiers écrits, ou rien si le calcul a échoué."""
     i = p['id']; glb = f'plats/{i}.glb'; petit = f'plats/vignettes/{i}.glb'; zones = f'plats/etiquettes/{i}.json'
     print('=== plat', i, flush=True); os.makedirs('plats/vignettes', exist_ok=True)
-    if not preparer_film(p): print('film introuvable', source(p)); return None
+    film = preparer_film(p)
+    if not film: print('film introuvable ou illisible', source(p)); return None
     photographe = subprocess.Popen(['node', 'pipeline/vignette.js', '.', i, '--attendre'], stdin=subprocess.PIPE, env=dict(os.environ, NODE_PATH=OUTILS))
-    if not lancer('modèle', sys.executable, 'pipeline/build.py', source(p), glb, p.get('taille') or '', WORK=W, TOUCHES=f'{sys.executable} pipeline/touches.py {i}') or not os.path.exists(glb):
+    if not lancer('modèle', sys.executable, 'pipeline/build.py', film, glb, p.get('taille') or '', WORK=W, TOUCHES=f'{sys.executable} pipeline/touches.py {i}') or not os.path.exists(glb):
         photographe.communicate(); return None
     def ingredients():
         doigts = lire(W + '/ingredients.json')
@@ -80,5 +85,5 @@ if __name__ == '__main__':
         json.dump({p['id']: None for p in a_faire}, open('/tmp/resultats.json', 'w')); json.dump({}, open('/tmp/paquets.json', 'w')); sys.exit()
     resultats = {p['id']: calculer(p) for p in a_faire}
     json.dump(resultats, open('/tmp/resultats.json', 'w'))
-    json.dump({p['id']: p['images'] for p in a_faire if os.path.isdir(p.get('images') or '') and any(f.endswith('.tar') for f in os.listdir(p['images']))}, open('/tmp/paquets.json', 'w'))
+    json.dump({p['id']: p['images'] for p in a_faire if os.path.isdir(p.get('images') or '') and any(f.endswith(('.tar', '.scelle')) for f in os.listdir(p['images']))}, open('/tmp/paquets.json', 'w'))
     print(json.dumps(resultats, indent=1), flush=True)
