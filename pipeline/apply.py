@@ -12,7 +12,7 @@ for p in plats:
     if i not in resultats: continue
     r = resultats[i]
     if not r: p['statut'] = 'echec'; continue      # le film et les ingrédients touchés restent là, pour pouvoir relancer
-    for k in ('touches', 'attend', 'essai'): p.pop(k, None)
+    for k in ('touches', 'attend', 'essai', 'noms', 'titre'): p.pop(k, None)
     p['modele'] = r[0]; p['statut'] = 'pret'
     if f'plats/{i}.usdz' in r: p['usdz'] = f'plats/{i}.usdz'
     if i in vues: p['vue'] = vues[i]
