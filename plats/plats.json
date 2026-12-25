@@ -93,14 +93,13 @@
   "nom": "Essai",
   "description": "",
   "prix": "",
-  "images": "scans/d-essaiauto",
-  "statut": "calcul",
-  "noms": [
-   "Steak haché",
-   "Cheddar",
-   "Salade",
-   "Frites"
+  "statut": "pret",
+  "modele": "plats/d-essaiauto.glb",
+  "usdz": "plats/d-essaiauto.usdz",
+  "vue": [
+   0.1355,
+   0.0957
   ],
-  "touches": []
+  "photos": "d9d7900d12c395ac78db134dd8c1b0990d69813b:scans/d-essaiauto"
  }
 ]
