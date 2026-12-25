@@ -9,7 +9,7 @@ on:
 permissions:
   contents: write
 env:
-  OUTILS: outils-v1
+  OUTILS: outils-v2
 jobs:
   calcul:
     runs-on: ubuntu-24.04
