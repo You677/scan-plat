@@ -44,9 +44,10 @@ async function creer() {
   try {
     const id = Depot.identifiant(nom, 'plat'), F = await Film.photos(film.blob, { duree: film.dur, chemin: film.chemin, avance: (k) => dire(`Je garde les photos les plus nettes : ${Math.round(k * 100)} %`) });
     const photos = F.photos.map((p) => [p.nom, p.blob]), moitie = photos.length / 2;
-    const fiche = { id, nom, description: $('fDesc').value.trim(), prix: $('fPrix').value.trim(), taille: Number($('fTaille').value) || undefined, images: `scans/${id}`, tour: `tours/${id}.jpg`, tourN: F.n, tourCols: F.colonnes, modele: '', statut: 'calcul', cree: new Date().toISOString() };
+    const fiche = { id, nom, description: $('fDesc').value.trim(), prix: $('fPrix').value.trim(), taille: Number($('fTaille').value) || undefined, images: `scans/${id}`, modele: '', statut: 'calcul', cree: new Date().toISOString() };
     await Depot.envoyer({
-      fichiers: [[fiche.tour, F.tour], [`scans/${id}/photos-1.tar`, Depot.paquet(photos.slice(0, moitie))], [`scans/${id}/photos-2.tar`, Depot.paquet(photos.slice(moitie))]],
+      // scellées : ces photos montrent aussi ce qu’il y a autour du plat, et le site est public
+      fichiers: await Promise.all([photos.slice(0, moitie), photos.slice(moitie)].map(async (l, k) => [`scans/${id}/photos-${k + 1}.tar.scelle`, await Coffre.sceller(Depot.paquet(l))])),
       modifier: { 'plats/plats.json': (l = []) => [...l, fiche] }, message: 'Nouveau plat : ' + nom, avance: (k) => dire(`J’envoie les photos sur ton site : ${Math.round(k * 100)} %. Garde l’écran allumé.`),
     });
     const url = `${Depot.SITE}voir.html?p=${id}`, q = qrcode(0, 'M'); q.addData(url); q.make(); const image = q.createDataURL(10, 4), i = new Image(); i.alt = 'QR code du plat'; i.src = image;

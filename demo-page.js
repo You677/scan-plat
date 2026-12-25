@@ -104,9 +104,9 @@ $('filmer').onclick = async () => {
 $('video').onclick = (e) => { if (!Depot.cle()) { e.preventDefault(); demanderCle(); } };
 $('video').onchange = () => { const f = $('video').files[0]; $('video').value = ''; if (f) traiter(f); };
 
-// Un paquet de photos part vers le site. On garde la main : un raté se voit dans envoyerPhotos.
+// Un paquet de photos part vers le site, scellé : personne d’autre que le calcul ne peut les regarder. On garde la main : un raté se voit dans envoyerPhotos.
 function partir(P, k, photos) {
-  const envoi = Depot.deposer(Depot.paquet(photos.map((p) => [p.nom, p.blob])), (x) => { P.parts[k] = x; direEtat(); }); envoi.catch(() => {}); return envoi;
+  const envoi = Coffre.sceller(Depot.paquet(photos.map((p) => [p.nom, p.blob]))).then((b) => Depot.deposer(b, (x) => { P.parts[k] = x; direEtat(); })); envoi.catch(() => {}); return envoi;
 }
 async function traiter(video, duree, couvert = 1, chemin = null) {
   if (D.plat) D.vieux.push(D.plat.id); if (T) { T.finir(); T = null; }
@@ -133,7 +133,7 @@ function envoyerPhotos(P) {
     try {
       P.paquets = P.paquets || [0, 1].map((k) => partir(P, k, D.film.photos.slice(k * PAQUET, (k + 1) * PAQUET)));   // après un raté, tout repart
       const sha = P.sha = await Promise.all(P.paquets); if (D.plat !== P) return; P.cree = new Date().toISOString(); const vieux = [...D.vieux];
-      await Depot.envoyer({ fichiers: sha.map((s, k) => [`scans/${P.id}/photos-${k + 1}.tar`, s]), message: 'Plat de démo', retirer: vieux.length ? (c) => vieux.some((v) => fichiersDe(v)(c)) : null,
+      await Depot.envoyer({ fichiers: sha.map((s, k) => [`scans/${P.id}/photos-${k + 1}.tar.scelle`, s]), message: 'Plat de démo', retirer: vieux.length ? (c) => vieux.some((v) => fichiersDe(v)(c)) : null,
         modifier: { 'plats/plats.json': (l = []) => [...l.filter((x) => x.id !== P.id && !vieux.includes(x.id)), ficheDe(P)] } });
       P.cree = new Date().toISOString(); P.etat = 'calcul'; D.vieux = D.vieux.filter((v) => !vieux.includes(v));
     } catch (e) { console.error(e); Object.assign(P, { etat: 'rate', erreur: e, paquets: null, parts: {} }); if (Depot.refuse(e) && !occupe) cleRefusee(e); }
@@ -240,7 +240,7 @@ $('creer').onclick = async () => {
     const fichiers = [[`demos/${D.id}/carte.bin`, await Coffre.fermer(carteComplete(), [...D.fichiers], D.cle)]];
     if (P && D.film) { const v = vueAuxFleches(); fichiers.push([`demos/${D.id}/${P.id}.bin`, await Coffre.fermer({}, [['tour.jpg', D.film.tour], ['nette.jpg', D.film.photos[v * D.film.parVue].blob]], D.cle)]); }
     await MesDemos.retrouver(); MesDemos.noter({ id: D.id, cle: D.cle, nom: nomResto(), cree: D.cree, plat: P ? P.id : '', nomPlat: P ? (choisi() || {}).nom || 'Plat du jour' : '', envoye: P ? P.cree : '', pret: !!(P && P.etat === 'pret') }); fichiers.push(await MesDemos.fichier());
-    if (relancer) fichiers.push(...P.sha.map((s, k) => [`scans/${P.id}/photos-${k + 1}.tar`, s]));
+    if (relancer) fichiers.push(...P.sha.map((s, k) => [`scans/${P.id}/photos-${k + 1}.tar.scelle`, s]));
     await Depot.envoyer({ fichiers, message: 'Démo', avance: (k) => { fil.style.width = 4 + k * 92 + '%'; }, retirer: vieux.length || relancer ? (c) => vieux.some((v) => fichiersDe(v)(c)) || (relancer && c === `plats/etiquettes/${P.id}.json`) : null,
       modifier: neuf || autres || vieux.length ? { 'plats/plats.json': (l = []) => l.filter((x) => !vieux.includes(x.id)).map((x) => { if (!(neuf || autres) || x.id !== P.id) return x; const y = { ...x, ...indices(), touches: doigts }; return relancer ? { ...y, statut: 'calcul', essai: (x.essai || 0) + 1, images: 'scans/' + P.id } : y; }) } : {} });
     if (neuf) P.range = true; if (P) P.doigts = code; if (relancer) P.etat = 'calcul'; D.vieux = []; D.enLigne = true; D.change = false; history.replaceState(null, '', Demo.adresse(D, 'demo.html')); dire('La démo est en ligne.', 'ok'); if (P && P.etat !== 'pret') suivre();

@@ -9,7 +9,7 @@ import numpy as np
 from PIL import Image
 
 import film
-from run_pending import a_calculer, preparer_film, source
+from run_pending import a_calculer, preparer_film
 
 IA = os.environ.get('IA', '/opt/plat3d-ia')
 PORT = 8099
@@ -93,8 +93,10 @@ if __name__ == '__main__':
     try:
         for p in a_calculer():
             if p.get('touches'): continue      # déjà montrés à la main
-            serveur = serveur or demarrer(); preparer_film(p); print('=== plat', p['id'], p.get('noms') or 'sans carte', flush=True)
-            resultats[p['id']] = reconnaitre(source(p), p.get('noms') or [], '/tmp/ia-work', p.get('titre') or '')
+            dossier = preparer_film(p)
+            if not dossier: continue
+            serveur = serveur or demarrer(); print('=== plat', p['id'], p.get('noms') or 'sans carte', flush=True)
+            resultats[p['id']] = reconnaitre(dossier, p.get('noms') or [], '/tmp/ia-work', p.get('titre') or '')
     finally:
         if serveur: serveur.kill()
         json.dump(resultats, open('/tmp/noms.json', 'w'), ensure_ascii=False)

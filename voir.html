@@ -90,7 +90,7 @@ document.documentElement.style.setProperty('--souligne',Pinceau.image(110,6));
       scene=Ingredients.fiche(mv,{id,liste,description:p.description,desc:$('desc'),bouton:$('ingr'),tourne:true,marges:{haut:62,bas:10,cote:16}});
       mv.addEventListener('load',()=>{ requestAnimationFrame(()=>requestAnimationFrame(()=>{ mv.classList.add('pret'); aff.classList.add('fini'); })); scene.jouer(C&&[PlatVivant.BASE,PlatVivant.PHI,C.d]); },{once:true});
       mv.src=p.modele;
-    } else if(p.tour){ $('gyro').classList.remove('hide'); tour(p.tour,p.tourN||24,p.tourCols||6); $('bientot').classList.remove('hide'); suivi(p); }
+    } else { if(p.tour){ $('gyro').classList.remove('hide'); tour(p.tour,p.tourN||24,p.tourCols||6); } $('bientot').classList.remove('hide'); suivi(p); }
   }catch(e){ console.error(e); document.body.innerHTML='<p class="err">Ce plat est introuvable. Vérifie le lien ou le QR code.</p>'; }
 })();
 // AR du téléphone (Apple Quick Look / Google Scene Viewer) ; sinon notre mode caméra

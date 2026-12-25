@@ -42,6 +42,12 @@ jobs:
           if [ -n "$AVANT" ] && git fetch -q --depth=1 --filter=blob:none origin "$AVANT" 2>/dev/null; then git show FETCH_HEAD:plats/plats.json > /tmp/avant.json || echo '[]' > /tmp/avant.json; fi
           python3 pipeline/run_pending.py --liste /tmp/avant.json > /tmp/sources.txt
           cat /tmp/sources.txt; echo "n=$(wc -l < /tmp/sources.txt)" >> "$GITHUB_OUTPUT"
+      - &cle
+        name: Clé des films      # sans elle, les photos envoyées par le téléphone restent illisibles (voir cle-films.yml)
+        if: steps.liste.outputs.n != '0'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release download cle-films --repo "$GITHUB_REPOSITORY" --dir /tmp/cle-films
       - name: Film du plat et petite IA, en même temps
         if: steps.liste.outputs.n != '0'
         run: |
@@ -70,6 +76,7 @@ jobs:
     steps:
       - *site
       - *liste
+      - *cle
       - name: Film du plat et outils, en même temps
         if: steps.liste.outputs.n != '0'
         run: |

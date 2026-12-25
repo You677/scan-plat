@@ -389,7 +389,7 @@ function invite(d){
 
 // ---- Une démo ----
 const script=(src)=>new Promise((ok,ko)=>{ const x=document.createElement('script'); x.src=src; x.onload=ok; x.onerror=ko; document.head.append(x); });
-const outils=()=>Promise.all(['depot.js?v=3','coffre.js?v=2','tour.js?v=1','demo.js?v=4'].map((n)=>script('lib/'+n)));
+const outils=()=>Promise.all(['depot.js?v=3','coffre.js?v=3','tour.js?v=1','demo.js?v=4'].map((n)=>script('lib/'+n)));
 async function lireDemo(){
   const m=el('meta'); m.name='robots'; m.content='noindex'; document.head.append(m);
   if(!DEMO.cle) throw { cle:true };
