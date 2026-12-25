@@ -87,5 +87,20 @@
    0.1345,
    0.1013
   ]
+ },
+ {
+  "id": "d-essaiauto",
+  "nom": "Essai",
+  "description": "",
+  "prix": "",
+  "images": "scans/d-essaiauto",
+  "statut": "calcul",
+  "noms": [
+   "Steak haché",
+   "Cheddar",
+   "Salade",
+   "Frites"
+  ],
+  "touches": []
  }
 ]
