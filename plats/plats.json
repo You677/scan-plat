@@ -113,8 +113,7 @@
   "nom": "Essai",
   "description": "",
   "prix": "",
-  "images": "scans/e-bol",
-  "statut": "calcul",
+  "statut": "pret",
   "noms": [
    "Nouilles",
    "Porc",
@@ -122,8 +121,13 @@
    "Algue nori",
    "Cébette"
   ],
-  "touches": [],
-  "essai": 0
+  "modele": "plats/e-bol.glb",
+  "usdz": "plats/e-bol.usdz",
+  "vue": [
+   0.0866,
+   0.1184
+  ],
+  "photos": "9faf4d23604941ad72110e10ba565e2fda2b6101:scans/e-bol"
  },
  {
   "id": "e-tasse",
