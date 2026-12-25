@@ -3,7 +3,7 @@ name: Calcul 3D des plats
 # Les programmes sont déjà prêts dans une « release » du dépôt (voir outils.yml) : rien à installer ici.
 on:
   push:
-    branches: [main]
+    branches: [essai-fleches]
     paths: ['plats/plats.json']
   workflow_dispatch:
 permissions:
