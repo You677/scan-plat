@@ -103,5 +103,22 @@
   ],
   "touches": [],
   "essai": 0
+ },
+ {
+  "id": "e-bol",
+  "nom": "Essai",
+  "description": "",
+  "prix": "",
+  "images": "scans/e-bol",
+  "statut": "calcul",
+  "noms": [
+   "Nouilles",
+   "Porc",
+   "Œuf",
+   "Algue nori",
+   "Cébette"
+  ],
+  "touches": [],
+  "essai": 0
  }
 ]
