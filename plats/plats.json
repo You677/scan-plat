@@ -87,5 +87,21 @@
    0.1345,
    0.1013
   ]
+ },
+ {
+  "id": "e-prise",
+  "nom": "Essai",
+  "description": "",
+  "prix": "",
+  "images": "scans/e-prise",
+  "statut": "calcul",
+  "noms": [
+   "Steak haché",
+   "Cheddar",
+   "Salade",
+   "Frites"
+  ],
+  "touches": [],
+  "essai": 0
  }
 ]
