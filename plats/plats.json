@@ -89,27 +89,6 @@
   ]
  },
  {
-  "id": "e-bol",
-  "nom": "Essai",
-  "description": "",
-  "prix": "",
-  "statut": "pret",
-  "noms": [
-   "Nouilles",
-   "Porc",
-   "Œuf",
-   "Algue nori",
-   "Cébette"
-  ],
-  "modele": "plats/e-bol.glb",
-  "usdz": "plats/e-bol.usdz",
-  "vue": [
-   0.0866,
-   0.1184
-  ],
-  "photos": "9faf4d23604941ad72110e10ba565e2fda2b6101:scans/e-bol"
- },
- {
   "id": "e-tasse",
   "nom": "Essai",
   "description": "",
@@ -152,6 +131,17 @@
    "Salade",
    "Frites"
   ],
+  "touches": [],
+  "essai": 1
+ },
+ {
+  "id": "e-bol",
+  "nom": "Essai",
+  "description": "",
+  "prix": "",
+  "images": "scans/e-bol",
+  "statut": "calcul",
+  "noms": [],
   "touches": [],
   "essai": 1
  }
