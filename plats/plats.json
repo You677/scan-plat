@@ -120,5 +120,16 @@
   ],
   "touches": [],
   "essai": 0
+ },
+ {
+  "id": "e-tasse",
+  "nom": "Essai",
+  "description": "",
+  "prix": "",
+  "images": "scans/e-tasse",
+  "statut": "calcul",
+  "noms": [],
+  "touches": [],
+  "essai": 0
  }
 ]
