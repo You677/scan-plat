@@ -149,10 +149,14 @@
   "nom": "Essai",
   "description": "",
   "prix": "",
-  "images": "scans/e-pizza",
-  "statut": "calcul",
+  "statut": "pret",
   "noms": [],
-  "touches": [],
-  "essai": 0
+  "modele": "plats/e-pizza.glb",
+  "usdz": "plats/e-pizza.usdz",
+  "vue": [
+   0.1378,
+   0.0268
+  ],
+  "photos": "a3502311cb52453edf85a362d0907172dd10cb74:scans/e-pizza"
  }
 ]
