@@ -8,14 +8,20 @@ on:
   workflow_dispatch:
 permissions:
   contents: write
+  actions: read
 env:
   OUTILS: outils-v2
+  OUTILS_IA: ia-v1
+  TELECHARGER: https://github.com/${{ github.repository }}/releases/download
 jobs:
-  calcul:
+  # pendant le calcul, une seconde machine cherche les ingrédients sur les photos ; touches.py lit sa réponse à la fin du calcul
+  noms:
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
+    timeout-minutes: 8
+    continue-on-error: true      # sans elle, le plat sort quand même, sans flèches
     steps:
-      - uses: actions/checkout@v4
+      - &site
+        uses: actions/checkout@v4
         with:      # seulement ce qui sert au calcul : les films et les modèles des autres plats restent où ils sont
           filter: blob:none
           sparse-checkout-cone-mode: false
@@ -26,7 +32,8 @@ jobs:
             /lib/plat-vivant.js
             /plats/plats.json
             /plats/etiquettes/
-      - name: Quels plats sont arrivés ?
+      - &liste
+        name: Quels plats sont arrivés ?
         id: liste
         env:
           AVANT: ${{ github.event.before }}
@@ -35,11 +42,39 @@ jobs:
           if [ -n "$AVANT" ] && git fetch -q --depth=1 --filter=blob:none origin "$AVANT" 2>/dev/null; then git show FETCH_HEAD:plats/plats.json > /tmp/avant.json || echo '[]' > /tmp/avant.json; fi
           python3 pipeline/run_pending.py --liste /tmp/avant.json > /tmp/sources.txt
           cat /tmp/sources.txt; echo "n=$(wc -l < /tmp/sources.txt)" >> "$GITHUB_OUTPUT"
+      - name: Film du plat et petite IA, en même temps
+        if: steps.liste.outputs.n != '0'
+        run: |
+          sudo mkdir -p /opt/plat3d /opt/plat3d-ia && sudo chown "$USER" /opt/plat3d /opt/plat3d-ia
+          (curl -sSfL --retry 3 "$TELECHARGER/$OUTILS/outils-plat3d.tar.zst" | tar --zstd -x -C /opt) & outils=$!
+          for m in aa ab ac; do curl -sSfL --retry 3 -o "/tmp/ia.$m" "$TELECHARGER/$OUTILS_IA/outils-ia.tar.$m" & ia="${ia:-} $!"; done
+          git sparse-checkout add --stdin < /tmp/sources.txt
+          for p in $outils $ia; do wait $p; done
+          cat /tmp/ia.a? | tar x -C /opt; rm /tmp/ia.a?
+          command -v ffmpeg > /dev/null || ! grep -qE '\.(mp4|mov|webm)$' /tmp/sources.txt || sudo apt-get install -y -q ffmpeg
+      - name: Reconnaissance
+        if: steps.liste.outputs.n != '0'
+        env:
+          U2NET: /opt/plat3d/u2net.onnx
+          PYTHONPATH: /opt/plat3d/py
+        run: timeout -s INT 240 python3 pipeline/reconnaitre.py /tmp/avant.json
+      - uses: actions/upload-artifact@v4
+        if: always() && steps.liste.outputs.n != '0'
+        with:
+          name: noms
+          path: /tmp/noms.json
+          retention-days: 1
+  calcul:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - *site
+      - *liste
       - name: Film du plat et outils, en même temps
         if: steps.liste.outputs.n != '0'
         run: |
           sudo mkdir -p /opt/plat3d && sudo chown "$USER" /opt/plat3d
-          (curl -sSfL --retry 3 "https://github.com/${{ github.repository }}/releases/download/$OUTILS/outils-plat3d.tar.zst" | tar --zstd -x -C /opt) & outils=$!
+          (curl -sSfL --retry 3 "$TELECHARGER/$OUTILS/outils-plat3d.tar.zst" | tar --zstd -x -C /opt) & outils=$!
           git sparse-checkout add --stdin < /tmp/sources.txt
           wait $outils
           command -v ffmpeg > /dev/null || ! grep -qE '\.(mp4|mov|webm)$' /tmp/sources.txt || sudo apt-get install -y -q ffmpeg
@@ -49,6 +84,7 @@ jobs:
           OPENMVS_BIN: /opt/plat3d/bin
           U2NET: /opt/plat3d/u2net.onnx
           PYTHONPATH: /opt/plat3d/py
+          GH_TOKEN: ${{ github.token }}
         run: python3 pipeline/run_pending.py /tmp/avant.json
       - name: Enregistrer
         if: steps.liste.outputs.n != '0'

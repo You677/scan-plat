@@ -125,11 +125,11 @@
     <label for="noms">Ingrédients à montrer</label><input id="noms" maxlength="200" autocomplete="off" placeholder="Semoule, poulet, pois chiches">
   </div>
   <div id="fleches" class="hide">
-    <p class="consigne">Ce que le client voit en attendant la 3D.</p>
+    <p class="consigne">Ce que le client voit en attendant la 3D. <span id="fleDit"></span></p>
     <div class="vue-client" id="vueClient"></div>
     <div class="liens"><button type="button" class="texte" id="refaireDoigt">Refaire les flèches</button><button type="button" class="texte" id="refaireFilm">Refaire le film</button></div>
   </div>
-  <div id="platPret" class="liens hide" style="margin-top:12px"><a class="texte" id="ajuster">Ajuster les flèches</a><button type="button" class="texte" id="refaireFilm2">Refaire le film</button></div>
+  <div id="platPret" class="hide"><p class="consigne" id="trouves" aria-live="polite"></p><div class="liens"><a class="texte" id="ajuster">Corriger les flèches</a><button type="button" class="texte" id="refaireFilm2">Refaire le film</button></div></div>
 </section>
 <section class="part hide" id="mes"><h2>Mes démos</h2><div id="liste"></div></section>
 <button type="button" class="texte hide" id="supprimer">Supprimer cette démo</button>
@@ -163,6 +163,6 @@
 <script src="lib/scan.js?v=4"></script>
 <script src="lib/film.js?v=2"></script>
 <script src="lib/montrer.js?v=1"></script>
-<script src="demo-page.js?v=26"></script>
+<script src="demo-page.js?v=27"></script>
 </body>
 </html>

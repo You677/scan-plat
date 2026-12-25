@@ -6,24 +6,25 @@ SOURCE : un dossier de photos (.jpg, ou paquets .tar envoyés par le téléphone
 Si aucun relief propre ne sort, le programme s'arrête en erreur : la démo garde alors les photos du plat, sans montrer un modèle raté.
 Variables : OPENMVS_BIN (dossier des programmes OpenMVS), WORK (dossier de travail), REGLAGES (JSON qui remplace des réglages),
 TOUCHES (commande qui donne les ingrédients touchés sur les photos : [{nom, img, x, y}], x et y de 0 à 1) -> WORK/ingredients.json."""
-import glob, json, os, runpy, shlex, shutil, subprocess, sys, tarfile, time
+import glob, json, os, runpy, shlex, shutil, subprocess, sys, time
 import numpy as np
 from PIL import Image
 from scipy import ndimage as nd
 from scipy.sparse.csgraph import connected_components
 from scipy.spatial import cKDTree
 from skimage import measure
+from skimage.color import rgb2lab
 from skimage.morphology import convex_hull_image
 import open3d as o3d, pycolmap, trimesh
 
 ICI = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, ICI)
-import bord
+import bord, film
 from assiette import LEVRE, vers_dehors
 from rebake import refaire
 # photos : nombre gardé pour retrouver les positions ; relief : parmi elles, celles qui servent au relief et aux couleurs ; cote : grand côté
 # en pixels ; points : repères par photo ; paires : photos comparées à chacune ; masques : photos détourées ; vues : photos voisines comparées
 # pour le relief ; faces : triangles du modèle. Essayé sur le couscous : davantage de photos et de passes prend 10 minutes pour le même rendu.
-N = dict(photos=72, relief=40, cote=1200, points=4000, paires=12, masques=20, vues=4, dense=['--iters', '2', '--geometric-iters', '0'], faces=60000)
+N = dict(photos=film.PHOTOS, relief=40, cote=film.COTE, points=4000, paires=12, masques=20, vues=4, dense=['--iters', '2', '--geometric-iters', '0'], faces=60000)
 N.update(json.loads(os.environ.get('REGLAGES', '{}')))
 source, sortie = sys.argv[1], sys.argv[2]
 taille_cm = float(sys.argv[3]) if len(sys.argv) > 3 and sys.argv[3] else None      # sans mesure, la taille habituelle d'un plat de cette forme
@@ -46,32 +47,7 @@ def run(*a):
         print('>', ' '.join(a), '\n', r.stdout[-4000:], flush=True); raise subprocess.CalledProcessError(r.returncode, a)
 
 
-# ---- 1. Photos : réparties sur tout le tour, la plus nette de chaque intervalle ----
-def choisir_photos():
-    if not os.path.isdir(source):
-        dur = float(subprocess.check_output(['ffprobe', '-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', source]).strip() or 40)
-        run('ffmpeg', '-loglevel', 'error', '-i', source, '-vf', f"fps={min(5, max(1, 110 / dur)):.3f},scale='if(gt(iw,ih),min(1600,iw),-2)':'if(gt(iw,ih),-2,min(1600,ih))'", '-q:v', '2', W + '/video_%04d.jpg')
-        dossier, L = W, sorted(f for f in os.listdir(W) if f.startswith('video_'))
-    else:
-        dossier = source; paquets = sorted(f for f in os.listdir(source) if f.endswith('.tar'))
-        if paquets:
-            dossier = W + '/film'; os.makedirs(dossier)
-            for f in paquets:
-                with tarfile.open(os.path.join(source, f)) as t: t.extractall(dossier, filter='data')
-        L = sorted(f for f in os.listdir(dossier) if f.lower().endswith(('.jpg', '.jpeg', '.png')))
-    def nettete(f):
-        im = Image.open(os.path.join(dossier, f)); im.draft('L', (400, 400)); return nd.laplace(np.asarray(im.convert('L'), np.float32)).var()
-    if len(L) > N['photos']:
-        garde = {max(g, key=nettete) for g in np.array_split(L, N['photos'])}
-        L = [f for f in L if f in garde]
-    for f in L:
-        im = Image.open(os.path.join(dossier, f)).convert('RGB')
-        if max(im.size) > N['cote']: im.thumbnail((N['cote'], N['cote']), Image.LANCZOS)
-        im.save(f'{W}/images/{os.path.splitext(f)[0]}.jpg', quality=95)
-    return [os.path.splitext(f)[0] + '.jpg' for f in L]
-
-
-# ---- 2. Position du téléphone pour chaque photo ----
+# ---- 2. Position du téléphone pour chaque photo (le choix des photos, étape 1, est dans film.py) ----
 def positions(L, points, voisines, fin=False):
     db = W + '/db.db'
     if os.path.exists(db): os.remove(db)
@@ -159,28 +135,13 @@ def cameras(rec):
 
 
 # ---- 3. Détourage : quelques photos suffisent pour sculpter la silhouette ----
-detoureur = None
-
-
 def espacer(L, combien):
     """Autant d'éléments de la liste, bien répartis."""
     return [L[k] for k in np.unique(np.linspace(0, len(L) - 1, min(combien, len(L))).round().astype(int))] if L else []
 
 
 def detourer(choisies):
-    global detoureur
-    if detoureur is None:
-        import onnxruntime as ort
-        detoureur = ort.InferenceSession(os.environ.get('U2NET') or os.path.expanduser('~/.u2net/u2net.onnx'), providers=['CPUExecutionProvider'])
-    s, entree = detoureur, detoureur.get_inputs()[0].name
-    for c in choisies:
-        im = Image.open(W + '/images/' + c['name']).convert('RGB'); a = np.asarray(im.resize((320, 320), Image.LANCZOS), np.float32); a /= max(a.max(), 1e-6)
-        a = ((a - (.485, .456, .406)) / (.229, .224, .225)).transpose(2, 0, 1)[None].astype(np.float32)
-        m = s.run(None, {entree: a})[0][0, 0]; m = (m - m.min()) / max(np.ptp(m), 1e-6)
-        m = np.asarray(Image.fromarray((m * 255).astype(np.uint8), 'L').resize(im.size, Image.LANCZOS)) > 127
-        lab, k = nd.label(m)
-        if k > 1: m = lab == (np.argmax(nd.sum(m, lab, range(1, k + 1))) + 1)   # la tache la plus grosse
-        c['mask'] = nd.binary_dilation(nd.binary_fill_holes(m), iterations=2)
+    for c in choisies: c['mask'] = nd.binary_dilation(nd.binary_fill_holes(film.silhouette(Image.open(W + '/images/' + c['name']).convert('RGB'))), iterations=2)
 
 
 # ---- 4. Centre du plat, table, puis sculpture : ce qui est dans presque toutes les silhouettes ----
@@ -439,6 +400,30 @@ def reporter(t, cams):
     d.close(); return mieux[1:] if mieux else (None, t)
 
 
+def couleur(c, x, y):
+    """La couleur d'une photo autour d'un point (Lab)."""
+    im = Image.open(W + '/images/' + c['name']).convert('RGB'); r = max(im.size) // 100; a, b = x * im.width, y * im.height
+    return np.median(rgb2lab(np.asarray(im.crop((int(a) - r, int(b) - r, int(a) + r + 1, int(b) + r + 1))) / 255).reshape(-1, 3), axis=0)
+
+
+def accorder(points, D):
+    """La petite IA a cherché chaque ingrédient sur trois photos (reconnaitre.py). On garde ceux que deux photos au moins placent au même endroit,
+    ou sur la même matière quand il y en a partout (des pâtes, des frites), et jamais deux noms au même endroit. D : taille du plat."""
+    loin = lambda a, b: np.linalg.norm(np.subtract(a['pos'], b['pos'])) / D
+    pareil = lambda a, b: a['vue'] != b['vue'] and (loin(a, b) < 0.13 or np.linalg.norm((a['couleur'] - b['couleur']) * (0.5, 1, 1)) < 9)
+    noms = list(dict.fromkeys(p['nom'] for p in points)); choix = {}
+    for n in noms:
+        L = [p for p in points if p['nom'] == n]
+        for p in L: p['note'] = sum(pareil(p, q) for q in L)
+        choix[n] = sorted((p for p in L if p['note']), key=lambda p: (-p['note'], p['vue'])); print(n, 'confirmé' if choix[n] else 'pas confirmé', [p['note'] for p in L], flush=True)
+    gardes = []
+    for n in sorted(noms, key=lambda n: len(choix[n])):      # celui qui n'a qu'une place possible choisit d'abord
+        p = next((p for p in choix[n] if all(loin(p, q) > 0.06 for q in gardes)), None)
+        if p: gardes.append(p)
+        elif choix[n]: print(n, ': même endroit qu’un autre, laissé de côté', flush=True)
+    return sorted(gardes, key=lambda p: noms.index(p['nom']))
+
+
 def retrouver(touches, cams, G):
     """Chaque doigt posé sur une photo devient un point sur le modèle."""
     m = trimesh.load(sortie, force='mesh', process=False); scene = o3d.t.geometry.RaycastingScene(); trouves = []
@@ -454,6 +439,8 @@ def retrouver(touches, cams, G):
             v = m.vertices - o; ecart = np.linalg.norm(v - (v @ d)[:, None] * d, axis=1); ici = m.vertices[ecart.argmin()]
             if ecart.min() > 0.02: print('à côté du plat :', t['nom'], flush=True); continue
         trouves.append(dict(nom=t['nom'], pos=[round(float(v), 4) for v in ici]))
+        if 'vue' in t: trouves[-1].update(vue=t['vue'], couleur=couleur(c, t['x'], t['y']))
+    if any('vue' in t for t in trouves): trouves = [dict(nom=t['nom'], pos=t['pos']) for t in accorder(trouves, max(m.extents[0], m.extents[2]))]
     json.dump(trouves, open(W + '/ingredients.json', 'w'), ensure_ascii=False)
     print(len(trouves), 'ingrédients replacés sur', len(touches), flush=True)
 
@@ -473,7 +460,7 @@ def finir(script, *a):
 
 
 shutil.rmtree(W, ignore_errors=True); os.makedirs(W + '/images')
-L = choisir_photos(); etape(f'{len(L)} photos choisies')
+L = film.choisir(source, W, N['photos'], N['cote']); etape(f'{len(L)} photos choisies')
 rec = positions(L, N['points'], N['paires'])
 if rec is None or rec.num_reg_images() < 0.55 * len(L):   # photos difficiles : on cherche plus finement
     r2 = positions(L, 8000, 40, True)

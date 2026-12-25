@@ -35,22 +35,29 @@ def reprendre(p):
 
 
 marque = lambda p: (p['id'], p.get('essai', 0))      # « essai » augmente quand on relance le calcul d'un plat
-avant = [a for a in sys.argv[1:] if not a.startswith('--')]
-deja = {marque(p) for p in lire(avant[0]) if p.get('statut') == 'calcul'} if avant else set()
-a_faire = [p for p in lire('plats/plats.json') if p.get('statut') == 'calcul' and marque(p) not in deja and source(p)]
-if '--liste' in sys.argv:
-    print(''.join(f'/{source(p)}\n' for p in a_faire), end=''); sys.exit()
-if '--echec' in sys.argv:
-    json.dump({p['id']: None for p in a_faire}, open('/tmp/resultats.json', 'w')); json.dump({}, open('/tmp/paquets.json', 'w')); sys.exit()
-resultats = {}
-for p in a_faire:
+
+
+def a_calculer():
+    """Les plats en attente de calcul ; avec la version précédente de plats.json (en argument), seulement ceux arrivés depuis."""
+    avant = [a for a in sys.argv[1:] if not a.startswith('--')]
+    deja = {marque(p) for p in lire(avant[0]) if p.get('statut') == 'calcul'} if avant else set()
+    return [p for p in lire('plats/plats.json') if p.get('statut') == 'calcul' and marque(p) not in deja and source(p)]
+
+
+def preparer_film(p):
+    """Vrai si le film du plat est là, au besoin relu dans l'historique."""
+    if source(p).startswith(REPRISES): reprendre(p)
+    return os.path.exists(source(p))
+
+
+def calculer(p):
+    """Le modèle d'un plat, ses ingrédients et sa petite version : rend les fichiers écrits, ou rien si le calcul a échoué."""
     i = p['id']; glb = f'plats/{i}.glb'; petit = f'plats/vignettes/{i}.glb'; zones = f'plats/etiquettes/{i}.json'
     print('=== plat', i, flush=True); os.makedirs('plats/vignettes', exist_ok=True)
-    if source(p).startswith(REPRISES): reprendre(p)
-    if not os.path.exists(source(p)): print('film introuvable', source(p)); resultats[i] = None; continue
+    if not preparer_film(p): print('film introuvable', source(p)); return None
     photographe = subprocess.Popen(['node', 'pipeline/vignette.js', '.', i, '--attendre'], stdin=subprocess.PIPE, env=dict(os.environ, NODE_PATH=OUTILS))
     if not lancer('modèle', sys.executable, 'pipeline/build.py', source(p), glb, p.get('taille') or '', WORK=W, TOUCHES=f'{sys.executable} pipeline/touches.py {i}') or not os.path.exists(glb):
-        photographe.communicate(); resultats[i] = None; continue
+        photographe.communicate(); return None
     def ingredients():
         doigts = lire(W + '/ingredients.json')
         if doigts and not os.path.exists(zones): lancer('ingrédients', 'node', 'pipeline/zones.js', glb, W + '/ingredients.json', zones)
@@ -62,7 +69,16 @@ for p in a_faire:
             photographe.communicate()
             if os.path.exists(petit): os.remove(petit)      # une petite 3D à moitié faite ferait un trou dans la carte
     with ThreadPoolExecutor() as e: list(e.map(lambda f: f(), (ingredients, vignette)))
-    resultats[i] = [f for f in (glb, glb[:-4] + '.usdz', zones, petit, f'plats/vignettes/{i}.webp') if os.path.exists(f)]
-json.dump(resultats, open('/tmp/resultats.json', 'w'))
-json.dump({p['id']: p['images'] for p in a_faire if os.path.isdir(p.get('images') or '') and any(f.endswith('.tar') for f in os.listdir(p['images']))}, open('/tmp/paquets.json', 'w'))
-print(json.dumps(resultats, indent=1), flush=True)
+    return [f for f in (glb, glb[:-4] + '.usdz', zones, petit, f'plats/vignettes/{i}.webp') if os.path.exists(f)]
+
+
+if __name__ == '__main__':
+    a_faire = a_calculer()
+    if '--liste' in sys.argv:
+        print(''.join(f'/{source(p)}\n' for p in a_faire), end=''); sys.exit()
+    if '--echec' in sys.argv:
+        json.dump({p['id']: None for p in a_faire}, open('/tmp/resultats.json', 'w')); json.dump({}, open('/tmp/paquets.json', 'w')); sys.exit()
+    resultats = {p['id']: calculer(p) for p in a_faire}
+    json.dump(resultats, open('/tmp/resultats.json', 'w'))
+    json.dump({p['id']: p['images'] for p in a_faire if os.path.isdir(p.get('images') or '') and any(f.endswith('.tar') for f in os.listdir(p['images']))}, open('/tmp/paquets.json', 'w'))
+    print(json.dumps(resultats, indent=1), flush=True)
