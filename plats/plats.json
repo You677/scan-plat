@@ -93,80 +93,68 @@
   "nom": "Essai",
   "description": "",
   "prix": "",
-  "images": "scans/e-prise",
-  "statut": "calcul",
-  "noms": [
-   "Steak haché",
-   "Cheddar",
-   "Salade",
-   "Frites"
+  "statut": "pret",
+  "modele": "plats/e-prise.glb",
+  "usdz": "plats/e-prise.usdz",
+  "vue": [
+   0.1352,
+   0.0953
   ],
-  "touches": [],
-  "essai": 2
+  "photos": "8a005d0891e6a192a4f5c617b0be1598c18e4b2f:scans/e-prise"
  },
  {
   "id": "e-bol",
   "nom": "Essai",
   "description": "",
   "prix": "",
-  "images": "scans/e-bol",
-  "statut": "calcul",
-  "noms": [
-   "Nouilles",
-   "Porc",
-   "Œuf",
-   "Algue nori",
-   "Cébette"
+  "statut": "pret",
+  "modele": "plats/e-bol.glb",
+  "usdz": "plats/e-bol.usdz",
+  "vue": [
+   0.0871,
+   0.1188
   ],
-  "touches": [],
-  "essai": 2
+  "photos": "e8396aba69ab6a98f7badb239b09df780e414406:scans/e-bol"
  },
  {
   "id": "e-tasse",
   "nom": "Essai",
   "description": "",
   "prix": "",
-  "images": "scans/e-tasse",
-  "statut": "calcul",
-  "noms": [
-   "Chocolat chaud",
-   "Chantilly",
-   "Cacao",
-   "Biscuit"
+  "statut": "pret",
+  "modele": "plats/e-tasse.glb",
+  "usdz": "plats/e-tasse.usdz",
+  "vue": [
+   0.0751,
+   0.1304
   ],
-  "touches": [],
-  "essai": 2
+  "photos": "71aa5a3965e17eb182635e1590ebab1aa5b52150:scans/e-tasse"
  },
  {
   "id": "e-pizza",
   "nom": "Essai",
   "description": "",
   "prix": "",
-  "images": "scans/e-pizza",
-  "statut": "calcul",
-  "noms": [
-   "Sauce tomate",
-   "Mozzarella",
-   "Pepperoni",
-   "Basilic"
+  "statut": "pret",
+  "modele": "plats/e-pizza.glb",
+  "usdz": "plats/e-pizza.usdz",
+  "vue": [
+   0.1381,
+   0.0268
   ],
-  "touches": [],
-  "essai": 2
+  "photos": "d6e773bd320d101a512eafa8760557d38002420e:scans/e-pizza"
  },
  {
   "id": "e-blanc",
   "nom": "Essai",
   "description": "",
   "prix": "",
-  "images": "scans/e-blanc",
-  "statut": "calcul",
-  "noms": [
-   "Saumon",
-   "Thon",
-   "Riz",
-   "Avocat",
-   "Wasabi",
-   "Gingembre"
+  "statut": "pret",
+  "modele": "plats/e-blanc.glb",
+  "usdz": "plats/e-blanc.usdz",
+  "vue": [
+   0.1428,
+   0.0273
   ],
   "touches": [],
   "essai": 2
