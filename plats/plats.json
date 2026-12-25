@@ -154,17 +154,13 @@
   "nom": "Essai",
   "description": "",
   "prix": "",
-  "images": "scans/e-blanc",
-  "statut": "calcul",
-  "noms": [
-   "Saumon",
-   "Thon",
-   "Riz",
-   "Avocat",
-   "Wasabi",
-   "Gingembre"
+  "statut": "pret",
+  "modele": "plats/e-blanc.glb",
+  "usdz": "plats/e-blanc.usdz",
+  "vue": [
+   0.1428,
+   0.0273
   ],
-  "touches": [],
-  "essai": 2
+  "photos": "6863ff60745ce04bf553994a4fdd4a99c13e3e64:scans/e-blanc"
  }
 ]
